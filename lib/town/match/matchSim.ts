@@ -9,11 +9,12 @@ import { Combos, comboSettings } from "./combos"; // [combos]
 import { sevenOffside, sevenOnsideDepth, sevenWideX, SEVEN_NOTES } from "./sevenAI"; // 7v7 lane (formatAI "7v7")
 import { formatAI, sweeperOffset, onsideDepth, type FormatAI } from "./formatAI"; // per-format rules & coaching (9v9 lane)
 import { ringPush, markSpot, assignMarks, chanceQuality, laneFactor, isBetterChance, FUTSAL_NOTES, MARK_GAP, MARK_SAG } from "./futsalAI"; // futsal laws & habits (ai-futsal lane)
-import { createHumanInput, writeHumanInput, tickHumanInput, tickHumanTimers, stepSprint, PASS_POWER_MAX, SPRINT_BOOST, TRICK, TRICK_KINDS, TRICK_MOVES, TRICK_BEAT, HUMAN_BODY, shieldOn, PRESS, TACKLE, TACKLE_ASSIST, INPUT_BUFFER, LONG_BALL, HUMAN_FEEL, SHOT_AIM, POWER_SHOT, HUMAN_GUARD, PASS_HELP, shotPace, type HumanInput, type HumanFrame } from "./humanInputs"; // join a live game
+import { createHumanInput, writeHumanInput, tickHumanInput, tickHumanTimers, stepSprint, PASS_POWER_MAX, SPRINT_BOOST, TRICK, TRICK_KINDS, TRICK_MOVES, TRICK_BEAT, HUMAN_BODY, shieldOn, PRESS, TACKLE, TACKLE_ASSIST, INPUT_BUFFER, LONG_BALL, HUMAN_FEEL, SHOT_AIM, aimAcross, POWER_SHOT, HUMAN_GUARD, PASS_HELP, shotPace, type HumanInput, type HumanFrame } from "./humanInputs"; // join a live game
 import { PASS_ASSIST, pickPassTarget, scorePassTarget, stickyTarget, leadPoint, passSpeedFor, shotAim, segmentDistance, type PassContext, type StickyTarget, type PassMode } from "./passAssist";
 import { createRunContext, pickOffBallRun, supportOffset, RUN, RUNS, TEAM_CALL } from "./offBallRuns";
 const RUNS_SUPPORT = RUNS.supportRadius;
-import { HUMAN_DEFENCE, defenceStrength, atStrength, HUMAN_CHASE, HUMAN_CONTEST, HUMAN_FEED, HUMAN_SIDE, chaseStrength, HUMAN_DEFENCE_ADULT_11, HUMAN_SIDE_NEUTRAL, type ElevenMode, type HumanDefence, type HumanChase, type HumanContest, type HumanFeed, type HumanSide } from "./humanDefence";
+import { HUMAN_DEFENCE, EASY_DEFENCE, EASY_GUARD, EASY_BOX, defenceStrength, atStrength, HUMAN_CHASE, HUMAN_CONTEST, HUMAN_FEED, HUMAN_SIDE, chaseStrength, HUMAN_DEFENCE_ADULT_11, HUMAN_SIDE_NEUTRAL, type ElevenMode, type HumanDefence, type HumanChase, type HumanContest, type HumanFeed, type HumanSide } from "./humanDefence";
+import { EASY, meetPoint, createLed, ledStart, ledStep, type LedState } from "./easyMatch";
 import { TACKLE_FX, TACKLE_TUNE, TACKLE_KINDS, THROUGH, POST_CROSS, ASSIST, postSpot, type TackleFxKind } from "./liveMechanics"; // Nov 7 2026: tackle wind-up, through balls, post crosses, assists (human-gated) // QA round 2 (balance): the AI against a human side
 import { ELEVEN_FORMAT_AI, defendAI, recoveryDepth, formatNotes, type DefendAI, type CoachNotes } from "./elevenAI"; // 11v11 lane
 /** Lane B: xG multiplier of an acrobatic first-time finish (volley, scissor, bicycle, diving header). */
@@ -377,6 +378,13 @@ export class MatchSim {
   private tackleTune = TACKLE_TUNE["9v9"];
   /** 11v11 kid / adult (settings key fi2-match-11-mode-v1; setElevenMode). Other formats ignore it. */
   elevenMode: ElevenMode = "kid";
+  /** Easy live matches (easyMatch.ts, owner Dec 29 2026; setEasy). Read only with a human joined: AI-only matches stay byte-identical. */
+  easy = false;
+  private easyGuard = { tackle: 0, box: 1, chase: 1 }; // EASY_GUARD of this format while `easy` (tackle 0 = the rate of the game before it)
+  private chaseMul0 = 1; // humanChaseMul of the game before it
+  private led = new Map<string, LedState & { kick: number }>(); // per human: his run to meet a pass (EASY.led)
+  private meetAt = { x: 0, y: 0 };
+  private slotLast = new Map<string, HumanInput>(); // the last human state of each slot: its serials go on when a human comes back to it
   /** Last "call for the ball": who called and whether the lane was open (the HUD shows "Not open: move into space"). */
   lastCall: { id: string; open: boolean; time: number } | null = null;
   /** Off-ball runs in behind chosen on the think clock (offBallRuns.ts): a Forward pass prefers these runners. */
@@ -883,7 +891,10 @@ export class MatchSim {
     if (!p || (p.isGK && !this.humanKeepers)) return false;
     if (!this.humans.has(id)) {
       if (!this.humans.size) { this.humanSince = this.clock; this.humanScore0.gold = this.score.gold; this.humanScore0.blue = this.score.blue; }
-      this.humans.set(id, createHumanInput(id, p.team));
+      const nh = createHumanInput(id, p.team), was = this.easy ? this.slotLast.get(id) : undefined;
+      // (easy: players change hands all the time. Friends' screens read serial DIFFERENCES per slot (matchNet), so a slot goes on counting.)
+      if (was) { nh.trickSerial = was.trickSerial; nh.shotSerial = was.shotSerial; nh.slipSerial = was.slipSerial; nh.diveSerial = was.diveSerial; nh.saveSerial = was.saveSerial; nh.shoulderSerial = was.shoulderSerial; nh.pressSerial = was.pressSerial; nh.trickKind = was.trickKind; nh.trickSide = was.trickSide; nh.shotPw = was.shotPw; nh.shotAimed = was.shotAimed; nh.saveKind = was.saveKind; }
+      this.humans.set(id, nh);
       this.humanTargets.set(id, { pass: { id: null, age: 0 }, forward: { id: null, age: 0 } });
       this.humanOn[p.team]++;
       const b = this.brain[id]; if (b) { b.lapse = 0; b.ox = 0; b.oy = 0; b.mode = 0; }
@@ -901,13 +912,31 @@ export class MatchSim {
     const h = this.humans.get(id);
     if (!h) return;
     this.humans.delete(id); this.humanTargets.delete(id); this.humanOn[h.team] = Math.max(0, this.humanOn[h.team] - 1);
-    this.hkStretch.delete(id); this.hkSmother.delete(id); this.hIdle.delete(id); this.hBallAt.delete(id); this.tackleWinds.delete(id);
+    this.hkStretch.delete(id); this.hkSmother.delete(id); this.hIdle.delete(id); this.hBallAt.delete(id); this.led.delete(id);
+    if (this.easy) { this.slotLast.set(id, h); const w = this.tackleWinds.get(id); if (w) { w.armed = false; w.t = 0; } } else this.tackleWinds.delete(id);
     if (h.pressT > 0) { if (h.pressA) this.pressSet.delete(h.pressA); if (h.pressB) this.pressSet.delete(h.pressB); }
     if (!this.humans.size) { this.dazed.clear(); this.stumbled.clear(); this.teamCallers.clear(); this.humanSince = -1; this.aiWindBy = ""; this.aiWindT = 0; this.tackleWindup = null; }
     if (this.passTargetId && this.ball.owner === id) this.passTargetId = null;
     this.syncPrimaryHuman();
   }
   isHuman(id: string) { return this.humans.has(id); }
+  /** Easy matches (easyMatch.ts): the human on slot `from` becomes team-mate `to` (same side, both outfielders, `to` nobody's). The new slot is
+   *  taken before the old one is freed, so the match never stands without a human (the score since the join, the first human); he keeps his
+   *  stick and his stride, not what he pressed for the old player. False = not allowed. */
+  switchHuman(from: string, to: string): boolean {
+    const h = this.humans.get(from), q = this.players[from], p = this.players[to];
+    if (!h || !p || !q || p.team !== h.team || p.isGK || q.isGK || this.humans.has(to)) return false;
+    const order = [...this.humans.keys()];
+    this.lockHuman(to);
+    const n = this.humans.get(to)!, v = Math.hypot(p.vx, p.vy);
+    n.moveX = h.moveX; n.moveY = h.moveY; n.mag = h.mag; n.sprint = h.sprint; n.sprintE = h.sprintE;
+    if (h.mag > 0.05) { n.faceX = h.moveX; n.faceY = h.moveY; } else if (v > 8) { n.faceX = p.vx / v; n.faceY = p.vy / v; }
+    this.releaseHuman(from);
+    const all = new Map(this.humans); this.humans.clear(); // the first human stays the first
+    for (const id of order) { const k = id === from ? to : id, x = all.get(k); if (x) this.humans.set(k, x); }
+    this.syncPrimaryHuman();
+    return true;
+  }
   // ---- Teammates call for the ball (owner Nov 5 2026; offBallRuns.TEAM_CALL) ----
   /** Off: no AI teammate ever calls (the before / after harness baseline). */
   teamCalls = true;
@@ -1024,6 +1053,9 @@ export class MatchSim {
     // No stick → no aim: the assist picks the most open teammate ahead.
     c.aimX = h.mag > 0.05 ? h.moveX : 0; c.aimY = h.mag > 0.05 ? h.moveY : 0;
     c.offsideY = this.offsideLineY(from.team);
+    c.near = this.easy ? EASY.near.m * 250 / this.goalVenue.width : undefined; // easy: rather a team-mate the child can see
+    c.side = this.easy && h.narrow ? EASY.near.side * 250 / this.goalVenue.width : undefined; // … which on an upright phone means: beside me, not across the pitch
+    c.seen = this.easy && h.seen ? h.seen : undefined; // … and best of all one who really is in the picture
     return c;
   }
   /** Sim y a receiver must not be beyond (the second-last defender / ball / halfway, as isOffside), null if none. */
@@ -1227,6 +1259,18 @@ export class MatchSim {
     this.humanSide = adult ? HUMAN_SIDE_NEUTRAL : HUMAN_SIDE["11v11"];
     this.humanPace = this.humanSide.pace; this.humanSprintBoost = 1.3 / this.humanSide.pace; this.humanLungeCap = !adult;
   }
+  /** Easy live matches (`?match_easy`, easyMatch.ts): set by fieldRuntime.joinMatch before the first human joins (after setElevenMode).
+   *  On: he is led to a pass, a first-time strike is his own choice (Shoot), the keeper has no extra reach and the side against him plays
+   *  this format's EASY_DEFENCE. The adult 11v11 keeps its own defence. Never changes an AI-only match. */
+  setEasy(on: boolean) {
+    if (!this.easy) this.chaseMul0 = this.humanChaseMul;
+    this.easy = on;
+    const f = simFormat(this.goalVenue.id), G = this.easyGuard, adult = this.goalVenue.id === "11v11" && this.elevenMode === "adult";
+    const E = on && !adult ? EASY_GUARD[f] : null;
+    G.tackle = E ? E.tackle : 0; G.box = E ? E.box : 1; G.chase = E ? E.chase : 1;
+    this.humanChaseMul = this.chaseMul0 * G.chase;
+    if (!adult) this.humanDefence = (on ? EASY_DEFENCE : HUMAN_DEFENCE)[f];
+  }
   /** Tackle telegraph for the rig / HUD: 0 = not winding up, else 0.01..1 through the set (TACKLE_FX.wind). */
   tackleWindupOf(id: string) { const w = this.tackleWinds.get(id); return w && w.armed ? Math.max(0.01, Math.min(1, 1 - w.t / TACKLE_FX.wind)) : 0; }
   /** The HUD's "Tackle coming!" cue (feature-detected by the live HUD): a tackle being set right now, or null. `on` = the carrier's
@@ -1300,6 +1344,16 @@ export class MatchSim {
     if (r < p && h.slipCd <= 0) { h.slipSerial++; h.slipCd = HUMAN_GUARD.slipCd; }
     return false;
   }
+  /** Easy matches (EASY_GUARD): the same single roll, at a rate per REAL second a defender stands right on him, harder in front of their own
+   *  goal; the rubber band (defenceStrength) still eases it for a side that is behind. */
+  private easyTackle(h: HumanInput, mul: number) {
+    const G = this.easyGuard, d = this.humanDefence, foe: Team = h.team === "gold" ? "blue" : "gold";
+    const k = defenceStrength(d, this.humanSince < 0 ? 0 : this.clock - this.humanSince, this.humanGoalLead(h.team), this.humanOn[foe] > 0);
+    const p = G.tackle * k * this.realDt * mul * (Math.abs(this.players[h.id].y - this.atkGoalY(h.team)) < EASY_BOX ? G.box : 1), r = this.rng();
+    if (r < p) return true;
+    if (r < p * 2 && h.slipCd <= 0) { h.slipSerial++; h.slipCd = HUMAN_GUARD.slipCd; }
+    return false;
+  }
   /** Body play (HUMAN_BODY, owner Nov 5 2026; humans only): the cut's tight window, the shield (back turned to a close
    *  opponent) and the shoulder challenge (Stay held, stick at an AI carrier in reach). No allocation. */
   private humanBody(h: HumanInput, owner: string | null, carrier: SimPlayer | null, rdt: number) {
@@ -1335,6 +1389,13 @@ export class MatchSim {
       tickHumanTimers(h, rdt);
       { const w = this.tackleWinds.get(h.id); if (w && w.armed) { w.t = Math.max(0, w.t - rdt); if (owner !== w.on) w.armed = false; } }
       this.humanBody(h, owner, carrier, rdt);
+      if (this.easy) {
+        // Easy: hitting it first time is the child's choice. Shoot pressed while a high ball is on its way arms the volley (choreo times the
+        // move to the contact; on sand it may be met in the air); no press = he brings it down, whatever the dice or a planned combo said.
+        const b = this.ball, coming = !owner && b.target === h.id && !this.players[h.id].isGK;
+        if (coming && h.shoot > 0) { if (b.lofted && !this.acro) { this.acro = { to: h.id }; if (this.beach) this.headerBall = true; } }
+        else if (this.acro && this.acro.to === h.id) this.acro = null;
+      }
       // A short protection window after he gets the ball (HUMAN_GUARD.receive): nobody can tackle him at once.
       if (owner === h.id) { if (!h.hadBall) { h.hadBall = true; h.guard = HUMAN_GUARD.receive; } } else h.hadBall = false;
       if (h.pressT > 0) {
@@ -1446,8 +1507,10 @@ export class MatchSim {
   private applyHumanTargets() {
     for (const h of this.humans.values()) {
       const id = h.id, p = this.players[id];
+      h.led = false;
       if (this.restart && this.restart.taker === id) continue;
       const own = this.ball.owner, b = this.ball;
+      if (this.easy && !own && (b.target === id || b.intBy === id) && !p.isGK && !this.restart && !(this.goalHold > 0) && this.ledRun(h, p)) continue;
       if (h.lunge > 0 && own && this.players[own].team !== h.team && !p.isGK) {
         // TACKLE ASSIST lunge (owner Nov 5 2026): straight at the carrier's next step, whatever the stick says.
         const c = this.players[own];
@@ -1498,6 +1561,20 @@ export class MatchSim {
       const retreat = this.buildOutTeam;
       if (retreat && p.team !== retreat) this.targets[id].y = retreatBuildOutY(this.targets[id].y, retreat);
     }
+  }
+  /** Easy (EASY.led): the ball is on its way to him and he runs to meet it, unless the stick is pulled clearly away. */
+  private ledRun(h: HumanInput, p: SimPlayer): boolean {
+    let s = this.led.get(h.id);
+    if (!s) this.led.set(h.id, s = { ...createLed(), kick: -1 });
+    if (s.kick !== this.kicks) { s.kick = this.kicks; ledStart(s, h.moveX, h.moveY); }
+    const b = this.ball, T = this.loftDur - this.loftT, air = this.loftDur > 0 && T > 0, m = this.meetAt;
+    const low = air && this.loftPeak > 1.2 ? Math.max(0, this.loftDur * (1 - Math.asin(1.2 / this.loftPeak) / Math.PI) - this.loftT) : 0; // a high ball can be played once it is under 1.2 m
+    meetPoint(m, p.x, p.y, b.x, b.y, b.vx, b.vy, air ? P.friction * 0.35 : this.groundFriction, P.runSpeed * ROLE_MOVEMENT[p.role].speed * this.legs * this.humanPace, P.ctrlRadius * 0.5, low, air ? T : Infinity);
+    const mx = m.x - p.x, my = m.y - p.y, near = Math.hypot(mx, my) < 4;
+    if (!ledStep(s, h.moveX, h.moveY, near ? b.x - p.x : mx, near ? b.y - p.y : my)) return false;
+    h.led = true;
+    this.setTarget(h.id, clamp(m.x, 14, 256), clamp(m.y, 12, 388));
+    return true;
   }
   /** Where the (human) keeper of `team` stands across his goal (sim x; 135 without one). */
   private humanKeeperX(team: Team) {
@@ -2012,7 +2089,7 @@ export class MatchSim {
    *  game, explained in the feed. Neutral (releaseRead 0) for every other format: no check, no rng draw. */
   private reReadRun(fromId: string, toId: string): string | null {
     const read = this.defend.releaseRead, t = this.players[toId];
-    if (read <= 0 || fromId === this.userId || !t || t.isGK || !this.isOffside(t.team, t.y) || this.rng() >= read) return null; // the human's pass is his own
+    if (read <= 0 || this.humans.has(fromId) || !t || t.isGK || !this.isOffside(t.team, t.y) || this.rng() >= read) return null; // the human's pass is his own
     const alt = this.safePass(fromId);
     return alt && alt !== toId ? alt : null;
   }
@@ -2250,10 +2327,10 @@ export class MatchSim {
     const pw = clamp(h.shootPower, 0, 1), aimed = Number.isFinite(h.aimX) && Number.isFinite(h.aimH);
     // Aimed (Shoot held, a corner picked on the goal mouth, owner Nov 4 2026): the mark, always inside the posts (the
     // forgiveness), tighter with more charge; else the auto-aim above (the 1-tap shot for little kids).
-    const aimx = aimed ? 135 + clamp(h.aimX, -1, 1) * GHALF * (SHOT_AIM.inLow + (SHOT_AIM.inFull - SHOT_AIM.inLow) * pw) : shotAim(clamp(raw, 135 - GHALF * 2, 135 + GHALF * 2), keeperX, GHALF);
+    const aimx = aimed ? 135 + clamp(h.aimX, -1, 1) * GHALF * aimAcross(pw) : shotAim(clamp(raw, 135 - GHALF * 2, 135 + GHALF * 2), keeperX, GHALF);
     // ~20% over the original (1.25 + 0.55·pw) so the human's strike rips too; a full charge is the power shot (shotPace).
     // The compact courts snap like their AI strikes (doShot: futsal ×1.3, beach ×1.2).
-    this.launch(fromId, aimx, gy, P.shotSpeed * shotPace(pw) * (this.goalVenue.id === 'futsal' ? 1.3 : this.beach ? 1.2 : 1) * this.humanBallPace, 0.5 + 0.6 * pw, null);
+    this.launch(fromId, aimx, gy, P.shotSpeed * shotPace(pw) * (this.goalVenue.id === 'futsal' ? 1.3 : this.beach ? 1.2 : this.easy && simFormat(this.goalVenue.id) === '11v11' ? EASY.shot.big : 1) * this.humanBallPace, 0.5 + 0.6 * pw, null);
     this.lastKick.shotHeight = aimed ? (h.aimH >= 0.75 ? SHOT_AIM.high : h.aimH <= 0.25 ? SHOT_AIM.low : SHOT_AIM.mid) : .22+.74*pw;
     this.powerShot = pw >= POWER_SHOT.full; h.shotSerial++; h.shotPw = pw; h.shotAimed = aimed; h.aimX = h.aimH = NaN;
     this.saveRoll = this.rng();
@@ -2423,7 +2500,11 @@ export class MatchSim {
     this.integrate(dt);
     // input buffering: an action pressed just before you can act is held for a short window
     // so it fires the instant it's legal (instead of being dropped).
-    for (const h of this.humans.values()) tickHumanInput(h, dt, this.ball.owner === h.id);
+    for (const h of this.humans.values()) {
+      const wait = this.easy && this.ball.target === h.id && !this.ball.owner, s = h.shoot, p = h.pass; // easy: Pass and Shoot wait for the ball that is on its way
+      tickHumanInput(h, dt, this.ball.owner === h.id);
+      if (wait) { h.shoot = s; h.pass = p; }
+    }
   }
   // ---- carry telemetry ----
   // bank the current carry episode: only a sustained drive (>= 15 units) counts as a
@@ -2656,7 +2737,7 @@ export class MatchSim {
     // expose the reception read (mutate in place — zero allocations)
     this.recv.id = id; this.recv.t = dur; this.recv.dur = dur;
     // [motion] receive settle: a slow arrival controls the ball before moving off (AI only; the human keeps his pace).
-    if (this.receiveSettle > 0 && id !== this.userId && Math.hypot(p.vx, p.vy) <= this.receiveSettle * 2) { this.settleId = id; this.settleT = dur + this.receiveSettleTime; } else this.settleId = null;
+    if (this.receiveSettle > 0 && !this.humans.has(id) && Math.hypot(p.vx, p.vy) <= this.receiveSettle * 2) { this.settleId = id; this.settleT = dur + this.receiveSettleTime; } else this.settleId = null;
     this.recv.foot = foot; this.recv.faceX = fx; this.recv.faceY = fy;
   }
   // cancel any in-progress trap (ball released / dead-ball placement owns the ball)
@@ -2813,7 +2894,7 @@ export class MatchSim {
         } else if (hu.trickReq > 0) {
           hu.trickReq = 0;
           if (hu.trickCd <= 0) this.humanTrick(o, hu);
-        } else if (hu.trick <= 0 && hu.guard <= 0 && this.protect <= 0 && nfu && nfu.d < P.tackleDist && this.aiSet(nfu.p.id, owner) && this.slipOrTackle(hu, P.tackleChance * dt * this.bodyTackleMul(hu))) {
+        } else if (hu.trick <= 0 && hu.guard <= 0 && this.protect <= 0 && nfu && nfu.d < P.tackleDist && this.aiSet(nfu.p.id, owner) && (this.easyGuard.tackle > 0 ? this.easyTackle(hu, this.bodyTackleMul(hu)) : this.slipOrTackle(hu, P.tackleChance * dt * this.bodyTackleMul(hu)))) {
           // a defender right on the human can still win it (keeps the game a challenge), a third as often (HUMAN_GUARD)
           this.ball.owner = nfu.p.id; this.possession = nfu.p.team;
           this.startTrap(nfu.p.id); // the steal eases across to the winner's feet
@@ -3263,10 +3344,10 @@ export class MatchSim {
         const stretch = defGk && this.hkStretch.size && (this.hkStretch.get(defGk) ?? 0) > 0 && !(this.gkDive?.id === defGk && (this.gkDive.wait ?? 0) > 0) ? HUMAN_KEEPER.diveReach : 0;
         const gd = g ? dist(g.x, g.y, this.ball.x, this.ball.y) : Infinity;
         const humanGk = this.humans.size > 0 && !!defGk && this.humans.has(defGk);
-        // QA round 2 (balance): an AI keeper facing a human's AIMED strike (a picked corner is never wide: SHOT_AIM) reaches
-        // humanDefence.keeper × as far (the HUD 1-tap shot sends an aim mark, so it counts as aimed; only a no-mark shot does not); AI-only matches unchanged
+        // QA round 2 (balance), the game before the easy one: an AI keeper facing a human's AIMED strike (a picked corner, held: it is never
+        // wide) reaches humanDefence.keeper x as far, 10 to 35 % further. A tap sends no mark there and meets the plain keeper.
         const shooter = !humanGk && this.humans.size > 0 && g && this.lastFrom ? this.humans.get(this.lastFrom) : undefined;
-        const keeperMul = shooter && shooter.shotAimed ? this.humanDefenceMul("keeper", shooter.team) : 1;
+        const keeperMul = shooter && shooter.shotAimed && !this.easy ? this.humanDefenceMul("keeper", shooter.team) : 1; // easy: the plain keeper (EASY_DEFENCE balances through the defenders)
         if (!this.shotIsGoal && g && this.ballFlight <= 0 && gd < P.gkReach * keeperMul + 1 + stretch) {
           // ~1 in 5 stops is a PARRY, not a catch: the keeper touches it last (so a ball
           // over the line is a CORNER) and a deflection kept in play is a live rebound —
@@ -3355,7 +3436,17 @@ export class MatchSim {
         // First-time acrobatic finish: the target strikes the dropping ball at once (no trap), from where he met it.
         // [combos] a planned first-time finish (rebound, cut-back, near/far post, lay-off, one-two): see combos.ts
         const comboFinish = this.combos ? this.combos.finishOnClaim(claimer, claimVia) : 0;
-        if (((this.acro && this.acro.to === claimer && claimVia === "recv") || comboFinish > 0) && !cp.isGK) {
+        const ht = this.easy && claimVia === "recv" && !cp.isGK ? this.humans.get(claimer) : undefined;
+        if (ht && ht.shoot > 0) { // easy: Shoot was pressed while it came: struck first time, at the mark
+          const bh = this.ball.height;
+          this.acro = null; this.possession = cp.team; this.ball.owner = claimer; this.ball.target = null; this.ball.intBy = null;
+          this.passIntended = null; this.stats.recvOwn++; this.stats.firstTime++;
+          ht.shoot = ht.pass = ht.through = 0;
+          this.doUserShot(claimer, ht);
+          this.ball.height = Math.max(this.ball.height, bh);
+          return;
+        }
+        if (((this.acro && this.acro.to === claimer && claimVia === "recv" && !ht) || comboFinish > 0) && !cp.isGK) {
           const h = this.ball.height;
           this.acro = null; this.possession = cp.team; this.ball.owner = claimer; this.ball.target = null; this.ball.intBy = null;
           this.passIntended = null; this.stats.recvOwn++; this.stats.firstTime++;
@@ -3373,7 +3464,7 @@ export class MatchSim {
         if (!cp.isGK && claimVia !== "shot" && (sp > 60 || (contest > 0 && sp > 25))) {
           const lapse = (this.brain[claimer]?.lapse ?? 0) > 0;
           const pLoose = (0.012 + (sp > 200 ? 0.014 : 0) + this.fatigue * 0.012 + (lapse ? 0.05 : 0)) *
-            (this.humans.has(claimer) ? HUMAN_FEEL.looseMul : 1) // the human's touch is more reliable (was .45; kids, Nov 4 2026)
+            (this.humans.has(claimer) ? (this.easy ? 0 : HUMAN_FEEL.looseMul) : 1) // the human's touch is more reliable (was .45; kids, Nov 4 2026)
             + contest; // Tier 2: 0 unless a human opponent is close (AI-only: no new rng draw)
           if (this.rng() < pLoose) {
             const sq = 62 + this.rng() * 26; // squirt pace — a chaseable few units, not a clearance
@@ -4068,7 +4159,7 @@ export class MatchSim {
           // speed, unchanged). Dead zone + quadratic curve give fine low-speed control.
           const m = hu!.mag;
           let analog = 1;
-          if (m < 0.985) { const dz = 0.12; const t = m <= dz ? 0 : (m - dz) / (1 - dz); analog = 0.42 + 0.58 * (t * t); }
+          if (m < 0.985 && !hu!.led) { const dz = 0.12; const t = m <= dz ? 0 : (m - dz) / (1 - dz); analog = 0.42 + 0.58 * (t * t); }
           // Sprint (a HELD button, owner Nov 4 2026): eased in/out (humanInputs.stepSprint) so the pace never snaps;
           // the stick only steers while it is held (the analog slow-down fades out), and top speed rises × SPRINT_BOOST.
           const se = stepSprint(hu!, dt, hu!.sprint && !p.isGK); // a keeper has no sprint (HUMAN_KEEPER)

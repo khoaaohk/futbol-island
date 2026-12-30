@@ -90,6 +90,8 @@ export function createBodyFx(){
       if(mine&&sp>=HUMAN_BODY.cutSpeed&&lp>=HUMAN_BODY.cutSpeed&&(p.vx*s.hx+p.vy*s.hy)/(sp*lp)<=HUMAN_BODY.cutCos&&s.cut<=0){s.cut=HUMAN_BODY.cutHold;s.plant=true;}
       const k=Math.min(1,dt/HUMAN_BODY.cutLag);s.hx+=(p.vx-s.hx)*k;s.hy+=(p.vy-s.hy)*k;s.cut=Math.max(0,s.cut-dt);
     },
+    /** Another human (or the same one) starts on this slot (easy matches: players change hands): what happened here before is history. */
+    sync(slot:string,h:HumanInput){const s=seenOf(slot,h);s.trick=h.trickSerial;s.dive=h.diveSerial;s.save=h.saveSerial;s.shoulder=h.shoulderSerial;s.shieldOn=false;s.hx=s.hy=s.cut=0;s.plant=false;},
     /** The rig's plant impulse this frame (one frame at the cut). */
     plant(slot:string){const s=seenBy.get(slot);return !!s&&s.plant;},
     /** Ball at a human carrier's feet (fieldRuntime's held point, world): tighter in a cut, looser at full sprint (sim u/s). */

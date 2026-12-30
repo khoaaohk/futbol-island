@@ -102,7 +102,7 @@ function duels(format,seeds,per){let won=0,n=0;const SP=format==='futsal'||forma
  const snap=fs.readFileSync('lib/saves/snapshot.ts','utf8'),docs=fs.readFileSync('docs/accounts-design.md','utf8'),ui=fs.readFileSync('components/IslandSettings.tsx','utf8'),fr=fs.readFileSync('lib/town/fieldRuntime.ts','utf8');
  assert.match(snap,/DEVICE_KEYS[^\n]*'fi2-match-11-mode-v1'/,'a device setting');assert.match(docs,/fi2-match-11-mode-v1/);
  assert.match(ui,/data-match-11-mode onClick=\{\(\)=>setElevenMode\(adult11\?'kid':'adult'\)\}/,'Island settings toggle');
- assert.match(fr,/if\(!sim\.humans\.size\)sim\.setElevenMode\(elevenMode\(\)\);/,'the owner\'s device applies it at the first join');}
+ assert.match(fr,/if\(!sim\.humans\.size\)\{sim\.setElevenMode\(elevenMode\(\)\);sim\.setEasy\(matchEasy\(\)\);\}/,'the owner\'s device applies it at the first join');}
 
 // ---- 8. Assist: the team-mate whose pass the scorer received within ASSIST.window real s; cosmetic ----
 {const sim=fresh();sim.windupScale=.32;clear(sim);const [me,mate]=outfield(sim,'gold'),gk=sim.ids.find(id=>sim.players[id].team==='blue'&&sim.players[id].isGK);sim.lockHuman(me);

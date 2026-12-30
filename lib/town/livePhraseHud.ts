@@ -12,7 +12,7 @@ import {slotName} from './liveJoin';
 
 type P={x:number;y:number;team:string;isGK?:boolean;role?:string}&Record<string,unknown>;
 export type PhraseSim={ids:readonly string[];players:Record<string,P>;humans:{has(id:string):boolean};ball:{owner:string|null}}&Record<string,unknown>;
-type Deps={el:(sel:string)=>HTMLElement|null;set:(e:HTMLElement|null,attr:string,value:string|null)=>void;sound:(gain:number)=>void;now?:()=>number;random?:()=>number};
+type Deps={el:(sel:string)=>HTMLElement|null;set:(e:HTMLElement|null,attr:string,value:string|null)=>void;sound:(gain:number)=>void;/** easy matches: no assist caption (it lay on the goal; the match's one line says it) and no "Tackle coming!" (too late to read) */quiet?:boolean;now?:()=>number;random?:()=>number};
 
 const SEL=Array.from({length:BUBBLE.pool},(_,i)=>`[data-join-bubble="${i}"]`);
 const CHIP_SEL=PHRASES.map((_,i)=>`[data-join-phrase="${i}"]`);
@@ -49,7 +49,7 @@ export function createPhraseHud(d:Deps){
     },
     /** A goal (the runtime's score change): the assist caption when the sim tells who made it. */
     goal(){
-      if(!sim)return;const a=goalAssist(sim);if(!a)return;const p=sim.players[a],cap=d.el('[data-join-assist]');if(!p||!cap)return;
+      if(!sim||d.quiet)return;const a=goalAssist(sim);if(!a)return;const p=sim.players[a],cap=d.el('[data-join-assist]');if(!p||!cap)return;
       const t=a===mySlot?'Assist: you!':'Assist: '+slotName(a,p.team==='blue'?'blue':'gold',String(p.role??''),format);
       if(cap.textContent!==t)cap.textContent=t;cap.removeAttribute('data-show');void cap.offsetWidth;cap.setAttribute('data-show','');assistT=ASSIST_S;
     },
@@ -71,7 +71,7 @@ export function createPhraseHud(d:Deps){
           if(p&&me&&p.team===me.team&&Math.hypot(p.x-me.x,p.y-me.y)<AI_REPLY.mineRange&&rnd()<AI_REPLY.mineChance){pool.add(own,AI_REPLIES.mine);mineCool=AI_REPLY.mineCoolS;}}}
       // the assist caption and the tackle wind-up cue (feature-detected)
       if(assistT>0){assistT-=dt;if(assistT<=0)d.set(d.el('[data-join-assist]'),'data-show',null);}
-      if(tackleTelegraph(s as never,slot,onBall))teleT=TELEGRAPH_S;else if(teleT>0)teleT-=dt;
+      if(!d.quiet&&tackleTelegraph(s as never,slot,onBall))teleT=TELEGRAPH_S;else if(teleT>0)teleT-=dt;
       if((teleT>0)!==teleShown){teleShown=teleT>0;d.set(d.el('[data-join-telegraph]'),'data-show',teleShown?'':null);}
       // bubbles
       pool.step(dt);if(!venue)return;
