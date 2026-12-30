@@ -9,7 +9,7 @@
  */
 import {reefLaneAt,reefPlanAt} from '../graphics/reefPlan';
 import {BEACHES,OFFING} from './beachCast';
-import {MARKS,NOOKS} from './seaPlaces';
+import {NOOKS,PLANNED} from './seaPlaces';
 import {PIECE,PIECE_X0,PIECE_Z0,SURF_Z} from './seaRegions';
 
 export const WALLS={/** Half the width of the narrowest canyon floor (m). */lane:3.4,/** How much a wall bends at most, a metre high and wide: tall ones (9 m), low ones (5 m). */bend:[.048,.092] as const,tall:[5,9] as const,/** From here (m off the shore) the reefs stand at their full height. */from:[40,58] as const,};
@@ -37,7 +37,7 @@ export function reefInside(x:number,z:number){const i=Math.floor(x/T),j=Math.flo
 function wallAt(x:number,z:number,H:number){const i=Math.floor(x/T),j=Math.floor(z/T),t=tile(i,j),u=x-i*T+FAR,v=z-j*T+FAR,a=Math.floor(u),b=Math.floor(v),w=(f:number)=>[(1-f)**3/6,(3*f**3-6*f*f+4)/6,(-3*f**3+3*f*f+3*f+1)/6,f**3/6],X=w(u-a),Z=w(v-b),m=sm(WALLS.tall[0],WALLS.tall[1],H);let r=0;
  for(let e=0;e<4;e++)for(let c=0;c<4;c++){const k=(b+e-1)*n1+a+c-1;r+=X[c]*Z[e]*(t.low[k]+(t.tall[k]-t.low[k])*m);}return r;}
 /** The big things that stand in open water keep sand round them. */
-const clearing=(x:number,z:number)=>{let k=1;for(const m of MARKS){const r=m.keep??(m.kind==='arch'||m.kind==='gate'?17:m.kind==='stack'?8:m.kind==='cave'?0:12)*(m.s??1);if(r<=0)continue;const d=Math.hypot(x-m.x,z-m.z);if(d<r+12)k=Math.min(k,sm(r*.8,r+12,d));}for(const n of NOOKS)if(n.kind==='crown'){const d=Math.hypot(x-n.x,z-n.z);if(d<20)k=Math.min(k,sm(8,20,d));}return k;};
+const clearing=(x:number,z:number)=>{let k=1;for(const m of PLANNED){const r=m.keep??(m.kind==='arch'||m.kind==='gate'?17:m.kind==='stack'?8:m.kind==='cave'?0:12)*(m.s??1);if(r<=0)continue;const d=Math.hypot(x-m.x,z-m.z);if(d<r+12)k=Math.min(k,sm(r*.8,r+12,d));}for(const n of NOOKS)if(n.kind==='crown'){const d=Math.hypot(x-n.x,z-n.z);if(d<20)k=Math.min(k,sm(8,20,d));}return k;};
 
 // ---- Patch reefs: random places on the sand off the shores, no two steps between them alike.
 export type Patch={x:number;z:number;/** half width */r:number;/** how high */up:number;seed:number};

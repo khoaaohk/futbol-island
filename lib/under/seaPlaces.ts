@@ -74,6 +74,8 @@ export const MARKS:readonly Mark[]=[
  // the wet half of the seven flags, at the same place
  ...DIVE_SPOTS.map(d=>({id:'buoy-'+d.id,kind:'buoy' as const,x:d.x,z:d.z,yaw:0,s:1,r:3,pad:0,keep:0})),
 ];
+/** The marks as the floor, the reefs and the plants were planned round them. The arch was set 6 m behind its flag when the sea was finished (Dec 29 2026): with its new place in the plan, the sand and the corals of six pieces would have moved. place.ts last() makes room for it. */
+export const PLANNED:readonly Mark[]=MARKS.map(m=>m.id==='moon-arch'?{...m,x:835,z:-14,yaw:.9}:m);
 /** The first slopes were 20 m of bare sand (critic, Dec 28 2026). Now a slalom of training dummies leads down over them to the next garden, with a lamp where it ends, and says once what it is good for. Island metres; `face`: they look up the slope, to whoever comes. */
 export const ROWS:Readonly<Record<string,{at:readonly (readonly [number,number])[];face:number;lamp:readonly [number,number];title:string;line:string}>>={
  'row-1':{at:[[353.6,264.6],[351.3,269.6],[352.6,274.4],[349.4,279.2],[350.8,284.4],[347.6,289.2],[349,294.4]],face:3.0,lamp:[345.4,293.8],title:'Slalom',line:'Small touches, head up. Slow into the turn, quick out of it.'},
