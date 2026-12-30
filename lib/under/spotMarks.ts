@@ -21,4 +21,5 @@ export function* buoy(m:Mark,floor:Floor):Steps{const b=none(),s=b.shape,x=m.x-O
  const deep=low-.02-(y+.52),n=10,P:V3[]=[];for(let i=0;i<=n;i++){const t=i/n;P.push([x+.42*Math.sin(t*3.14)*Math.min(1,deep/3)+.10*t,low-.02-deep*t,z+.22*Math.sin(t*6.28)*Math.min(1,deep/3)]);}
  s.tube(P,P.map(()=>.032),5,{c:ROPE,tip:[.15,.15]});for(let i=2;i<n;i+=2)s.blob(P[i],[.11,.13,.11],{c:i%4?ORANGE:WHITE,tip:[0,.2]},{seg:8,rings:5});yield;
  const o=new Shape();o.pad([0,.10,0],[.86,.56,.86],{c:BLOCK,ao:[.6,1],pat:.30,ps:.5,tip:[0,.12]},14,5);const R:V3[]=[];for(let i=0;i<=8;i++){const a=i/8*6.2832;R.push([Math.cos(a)*.13,.50+Math.sin(a)*.13,0]);}o.tube(R,R.map(()=>.035),6,{c:RING,tip:[.2,.2]});s.add(o,[x+.10,y,z],.5,1,.05,-.04);
- for(const [i,q] of afloat(m.id.slice(5)).entries())football(s,q,.32,i*2.1);return b;}
+ b.round.push(x,0,z,r*.8,0,x+.10,y+.16,z,.42,0);/* what you see keeps you out: the float and the weight, not the line */
+ for(const [i,q] of afloat(m.id.slice(5)).entries()){football(s,q,.32,i*2.1);b.round.push(q[0],q[1],q[2],.30,0);}return b;}
