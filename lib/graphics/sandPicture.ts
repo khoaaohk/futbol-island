@@ -7,6 +7,7 @@
  */
 import * as T from 'three';
 import {SAND_TILE} from './groundTint';
+import {comicGroundTile} from './comicGround';import {shore} from '../town/shoreAll/gate';
 /** pixels; a tile is 10 m (groundTint.ts) */
 export const SAND_PICTURE=256;
 export function* sandPictureSteps():Generator<void,Uint8Array>{
@@ -27,4 +28,4 @@ export function* sandPictureSteps():Generator<void,Uint8Array>{
  return out;}
 let begun=false;
 /** Paints it in slices and gives it to the beaches. Once a page; the texture lives as long as the page, like the shared tile. */
-export async function sandPicture(){if(begun)return;begun=true;const g=sandPictureSteps();for(;;){const r=g.next();if(r.done){const t=new T.DataTexture(r.value,SAND_PICTURE,SAND_PICTURE);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;t.name='sand-picture';SAND_TILE.value=t;return;}await new Promise(go=>setTimeout(go,0));}}
+export async function sandPicture(){if(begun)return;begun=true;const g=sandPictureSteps();for(;;){const r=g.next();if(r.done){const t=new T.DataTexture(r.value,SAND_PICTURE,SAND_PICTURE);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=2;t.needsUpdate=true;t.name='sand-picture';SAND_TILE.value=t;shore()?.lendWind(comicGroundTile('grass'),r.value);return;}await new Promise(go=>setTimeout(go,0));}}

@@ -1,4 +1,4 @@
-import {comicOn,comicGrade2,islandSunOffset,newAir,type Air} from './comicLook';
+import {comicOn,comicGrade2,islandSunOffset,newAir,type Air} from './comicLook';import {nightLightOn,NITE,NO_NITE,type Nite} from './nightLight';
 import {Color,MathUtils,type HemisphereLight,type DirectionalLight,type Scene,type WebGLRenderer} from 'three';
 export type TimeOfDay='day'|'sunset'|'night';
 const presets={
@@ -68,7 +68,7 @@ export const ISLAND_SUN_POSITION=islandSunOffset();// [-288,252,198]; `?sun=low`
 export function createIslandLighting(scene:Scene,hemi:HemisphereLight,sun:DirectionalLight,renderer:WebGLRenderer){
  const presets=comicOn()?(comicGrade2()?comicPresets2:{...comicPresets,day:ISLAND_DAY,sunset:ISLAND_SUNSET,night:ISLAND_NIGHT}):ISLAND_LIGHT_PRESETS;
  const colors=Object.fromEntries(Object.entries(presets).map(([key,p])=>[key,{sky:new Color(p.sky),upper:new Color(p.upper),lower:new Color(p.lower),sun:new Color(p.sun)}])) as Record<TimeOfDay,{sky:Color;upper:Color;lower:Color;sun:Color}>;
- let lastMode:TimeOfDay|undefined,settled=false,transitionAge=0;const air:Air|null=comicOn()&&!comicGrade2()?newAir():null;if(air)scene.userData.air=air;
+ let lastMode:TimeOfDay|undefined,settled=false,transitionAge=0;const air:Air|null=comicOn()&&!comicGrade2()?newAir():null;if(air)scene.userData.air=air;const nite:Nite|null=air&&nightLightOn()?{...NO_NITE}:null;if(nite)scene.userData.nite=nite;
  return {update(mode:TimeOfDay,dt:number,immediate=false){
   if(mode===lastMode&&settled)return;
   if(mode!==lastMode){lastMode=mode;settled=false;transitionAge=0;}
@@ -81,5 +81,6 @@ export function createIslandLighting(scene:Scene,hemi:HemisphereLight,sun:Direct
   (scene.background as Color).lerp(c.sky,t);hemi.color.lerp(c.upper,t);hemi.groundColor.lerp(c.lower,t);sun.color.lerp(c.sun,t);
   hemi.intensity=MathUtils.lerp(hemi.intensity,p.hemi,t);sun.intensity=MathUtils.lerp(sun.intensity,p.direct,t);renderer.toneMappingExposure=MathUtils.lerp(renderer.toneMappingExposure,p.exposure,t);
   if(air)for(const k of ['uAir','uAirLit','uAirShade'] as const)(['x','y','z','w'] as const).forEach((c,i)=>{air[k][c]=MathUtils.lerp(air[k][c],ISLAND_AIR[mode][k][i],t);});
+  if(nite)for(const c of ['x','y','z','w'] as const)nite[c]=MathUtils.lerp(nite[c],(mode==='night'?NITE:NO_NITE)[c],t);
  }};
 }

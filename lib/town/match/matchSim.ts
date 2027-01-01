@@ -1,5 +1,5 @@
 import {sevenBuildOutY,behindBuildOut,retreatBuildOutY} from "../buildOut";
-import {liveVenueById,simFormat,type LiveVenue,type LiveFormat} from '../venues';
+import {liveVenueById,simFormat,type LiveVenue,type LiveFormat,venueFloor} from '../venues';
 import {sweepGoalFrame,type FrameHit} from '../goalCollisions';
 import {shotProgress,shotHeightAt,shotOffsetAt} from '../shotPlacement';
 import {firstTouchDirection} from "./firstTouch";
@@ -3211,7 +3211,7 @@ export class MatchSim {
       // curve as presentation, so a visible post/bar hit is a real loose-ball rebound.
       if(this.ballIsShot&&this.lastKick.shotHeight>0){
         const venue=this.frameVenues[0],k=this.lastKick,a=this.frameFrom,b=this.frameTo;
-        const p0=shotProgress(k,prevBY),p1=shotProgress(k,this.ball.y),base=(venue.elevation??0)+.295;
+        const p0=shotProgress(k,prevBY),p1=shotProgress(k,this.ball.y),base=venueFloor(venue)+.295;
         a.x=venue.x+(prevBX-135)*venue.width/250+shotOffsetAt(k,p0,venue.goalWidth,venue.width);
         a.y=base+shotHeightAt(k,p0,venue.goalHeight);a.z=venue.z+(prevBY-200)*venue.length/380;
         b.x=venue.x+(this.ball.x-135)*venue.width/250+shotOffsetAt(k,p1,venue.goalWidth,venue.width);

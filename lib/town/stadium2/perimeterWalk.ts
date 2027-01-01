@@ -6,7 +6,7 @@
 // round joins at every facet vertex (no kinks on the outer edge).
 import {s2Params,s2Corners,cornerXZ,cornerDU,cornerWallU,s2Gates} from './layout';
 import {S2_GATE_WALK} from '../stadium2Land';
-import {setS2WalkSource} from '../westParkLayout';
+import {setS2WalkSource} from '../westParkLayout';import {stadiumUp} from '../shoreAll/gate';
 
 /** in: the walk's gap to the wall (the shop walk's 0.1 m); width 5.5 m (the shop walk's: x -204.9..-199.4); the edge band +-0.25 m on the
  *  outer line (the shop walk's plaza-side edge); `step` / `arcDeg`: the strip's subdivision. Aprons: corner gates `depth` m out from the
@@ -41,7 +41,7 @@ let bumpMemo:{P:unknown;v:Bump[]}|null=null;
 /** The gate aprons as bumps of the walk's outer offset along the loop (the Main Entrance opens onto the forecourt: none). */
 export function s2WalkBumps():Bump[]{const P=s2Params();if(bumpMemo&&bumpMemo.P===P)return bumpMemo.v;const A=S2_WALK.apron,out:Bump[]=[];
  for(const g of s2Gates()){if(g.id==='main')continue;const at=s2WallAt(g.x,g.z);
-  if(g.id==='gate-w'){/* to the West station stair's top (the gate walk's stair-top point) */const top=S2_GATE_WALK.path[2],t=s2WallAt(top[0],top[1]);out.push({s:at.s,half:S2_WALK.west.half,flare:S2_WALK.west.flare,depth:t.d-S2_WALK.edge/* the edge band's outer line on the top step's edge */});continue;}
+  if(g.id==='gate-w'){if(stadiumUp())continue;/* ?shore=1: the wide steps begin at the walk's own edge (shoreAll/stadiumSteps.ts) *//* to the West station stair's top (the gate walk's stair-top point) */const top=S2_GATE_WALK.path[2],t=s2WallAt(top[0],top[1]);out.push({s:at.s,half:S2_WALK.west.half,flare:S2_WALK.west.flare,depth:t.d-S2_WALK.edge/* the edge band's outer line on the top step's edge */});continue;}
   out.push({s:at.s,half:g.width/2+P.gate.post+A.pad,flare:A.flare,depth:A.depth});}
  bumpMemo={P,v:out};return out;}
 const smooth=(t:number)=>{const k=Math.max(0,Math.min(1,t));return k*k*(3-2*k);};

@@ -9,6 +9,7 @@
 // (paths, the café patio, courts, pitches, gardens, the farm) and the railway (within RIDE_SAND.trackClear of the track: the level
 // crossings and the ballast). A 'sand' surface area (the beach court, the west park's sand paths, the sandbar plots) always counts.
 import {onIsland,INTERIOR_GRASS} from './shoreline';
+import {cove} from './shoreHills/gate';
 import {CAY_SHORE,CAY_LAWN,CAY_CENTER,SANDBARS} from './coralCay';
 import {onSummitIsle,onSummitSandbar,SUMMIT_CENTER,SUMMIT_BOX,coastRadius,beachWidth} from './summitIsle';
 import {trackNearest} from './trainTrack';
@@ -38,7 +39,7 @@ const cayB=bounds(CAY_SHORE),lawnB=bounds(CAY_LAWN),barB=SANDBARS.map(s=>bounds(
 
 /** The natural ground is sand here (no paving test). */
 export function naturalSand(x:number,z:number):boolean{
- if(onIsland(x,z))return !inPoly(INTERIOR_GRASS,x,z);
+ const C=cove();if(onIsland(x,z)||C?.onNewLand(x,z))return !inPoly(INTERIOR_GRASS,x,z)&&!C?.firm(x,z);
  if(inB(cayB,x,z)&&Math.hypot(x-CAY_CENTER.x,z-CAY_CENTER.z)<120&&inPoly(CAY_SHORE,x,z))return !(inB(lawnB,x,z)&&inPoly(CAY_LAWN,x,z));
  for(let i=0;i<SANDBARS.length;i++)if(inB(barB[i],x,z)&&inPoly(SANDBARS[i].walk,x,z))return true;
  if(x>SUMMIT_BOX.minX&&x<SUMMIT_BOX.maxX&&z>SUMMIT_BOX.minZ&&z<SUMMIT_BOX.maxZ){

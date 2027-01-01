@@ -4,6 +4,7 @@
  * f = a filled shape, after `~` what is cut out of it, after `~~` a part of the other kind; some 14 units wide. The two that fill the sign's lower half end on its rim (9.05 units).
  */
 import {BELOW} from '../town/mapSheet';
+import {BAY} from './coveBay';
 const there=(id:string)=>BELOW.find(b=>b.id===id)!.glyph;
 const P={
  /** A coral. */coral:'sM0 6.6V-.6C0-3-1.6-3.8-1.4-6.4M0 4.4C-3.6 3.8-4.8 2-4.8-.8M-4.8.6C-6.4-.4-6.8-1.8-6.6-3.6M0 2.4C3 1.8 4 .2 4-2.6M4-1.2C5.6-2.2 6.2-3.4 6-5.2',
@@ -29,3 +30,4 @@ const P={
 };
 /** By the id of the place (chartPlaces.ts); tests/sea-shapes.cjs: every place has one. */
 export const PLACE_PICTURE:Record<string,string>={'ball-crate':P.crate,'captains-cup':P.ship,'pauls-grotto':P.octopus,'kelp-trawler':P.ship,'ray-meadow':P.ray,'moon-arch':P.arch,'turtle-pool':P.turtle,'old-ground':P.goal,'lantern-caves':P.arch,'long-canyon':P.canyon,trench:P.canyon,'kelp-forest':P.kelp,dunes:P.sand,'quiet-canyon':P.canyon,'mangrove-roots':P.roots,'drop-off':P.drop,'starfish-flats':P.star,'lobster-rocks':P.claw,'open-blue':P.shoal,'night-garden':P.jelly,'deep-vents':P.vent,'cleaning-station':P.fish,'eel-garden':P.eel,nursery:P.shoal,'sand-waves':P.sand};
+/* ?cove=1: the bay has a name of its own (seaFinds.ts) */if(BAY)PLACE_PICTURE['south-cove']=P.coral;

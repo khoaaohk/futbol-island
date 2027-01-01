@@ -1,5 +1,6 @@
 // The simple shapes of the sea's large map (owner, Dec 29 2026: "add simplified canyons and things that can show better where to go under water. keep it simple"),
 // cut out of the real sea floor and written down as a few soft lines, so that a phone computes nothing: public/under/sea.bin -> lib/under/seaShapes.ts.
+//   node scripts/make-sea-shapes.cjs cove     the same for ?cove=1: public/under/cove/sea.bin -> lib/town/shoreHills/seaShallow.data.ts (only `shallow` differs, and it comes with the switch alone)
 //   node scripts/make-sea-shapes.cjs          writes the file      (run it after `node scripts/bake-under.cjs list`; tests/sea-shapes.cjs compares)
 // Few and large: what is smaller than `least` belongs to what lies round it. A canyon is where the floor lies deeper than anything wide near it: nothing in the open sea, the whole wall between
 // two reefs. Its bottom is cut out once more. Island metres, x east, z south; the lines run on past the sheet's edge.
@@ -57,9 +58,12 @@ function thin(p,far){let b=0,m=-1;p.forEach((q,i)=>{const d=Math.hypot(q[0]-p[0]
 /** Round corners: a curve from the middle of one piece of the line to the middle of the next. Whole metres. */
 function curve(p){const n=p.length,r=Math.round,mid=i=>`${r((p[i%n][0]+p[(i+1)%n][0])/2)} ${r((p[i%n][1]+p[(i+1)%n][1])/2)}`;let d='M'+mid(n-1);for(let i=0;i<n;i++)d+=`Q${r(p[i][0])} ${r(p[i][1])} ${mid(i)}`;return (d+'z').replace(/ -/g,'-');}
 
-const bin=()=>fs.readFileSync(path.join(base,'public/under/sea.bin')),FILE=path.join(base,'lib/under/seaShapes.ts');
+const bin=(of='')=>fs.readFileSync(path.join(base,'public/under',of,'sea.bin')),FILE=path.join(base,'lib/under/seaShapes.ts');
 const text=s=>`/** Made by scripts/make-sea-shapes.cjs out of the real sea floor (public/under/sea.bin): do not edit. The shapes of the sea's large map, one line of SVG each, island metres (seaChartLines.ts draws them). */
 export const SEA_SHAPES={
 ${Object.entries(s).map(([k,d])=>` ${k}:'${d}'`).join(',\n')}} as const;\n`;
 module.exports={shapes,loops,thin,curve,bin,text,FILE,SHEET,AT,CELL,CANYONS,BASINS,SHALLOW,DEEP,LEAST};
-if(require.main===module){const s=shapes(bin());fs.writeFileSync(FILE,text(s));console.log(Object.entries(s).map(([k,d])=>`${k} ${d.split('M').length-1} parts ${d.length}`).join(', '),'gzip',require('node:zlib').gzipSync(text(s)).length);}
+const COVE_FILE=path.join(base,'lib/town/shoreHills/seaShallow.data.ts'),coveText=()=>{const a=shapes(bin()),b=shapes(bin('cove')),k=Object.keys(a).filter(k=>a[k]!==b[k]);if(k.some(k=>k!=='shallow'))throw new Error('more than the shallows differs: '+k);return `/** Made by scripts/make-sea-shapes.cjs cove: do not edit. The shallows of the sea's large map with the south cove's new shore (?cove=1; lib/under/seaChartLines.ts). */\nexport const SEA_SHALLOW='${b.shallow}';\n`;};
+module.exports.coveText=coveText;module.exports.COVE_FILE=COVE_FILE;
+if(require.main===module&&process.argv[2]==='cove')fs.writeFileSync(COVE_FILE,coveText());
+else if(require.main===module){const s=shapes(bin());fs.writeFileSync(FILE,text(s));console.log(Object.entries(s).map(([k,d])=>`${k} ${d.split('M').length-1} parts ${d.length}`).join(', '),'gzip',require('node:zlib').gzipSync(text(s)).length);}

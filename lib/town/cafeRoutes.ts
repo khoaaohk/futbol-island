@@ -1,4 +1,5 @@
 import type {NpcPoint} from './npcBehavior';
+import {lateAlways} from './elevation';
 /** Authored walking lanes through the two real stair openings, not shortcuts across roofs. */
 export type CafeWaypoint=NpcPoint&{pause?:number};
 function route(lane:number){
@@ -12,6 +13,7 @@ function route(lane:number){
   {x:197+lane,y:9.23,z:151+lane},{x:197+lane,y:9.23,z:162.4+lane},{x:west,y:9.23,z:162.4+lane},{x:west,y:9.23,z:161.8});
  for(let i=30;i>=0;i--)up.push({x:west,y:18.23-i*9/31,z:147.5+(i+.5)*.45});
  up.push({x:west,y:18.23,z:146.5},{x:west,y:18.23,z:143.7+lane*.3},{x:200+lane,y:18.23,z:141.5+lane},{x:200+lane,y:18.23,z:136+lane,pause:7});
+ for(const p of up)p.y+=lateAlways(p.x,p.z);/* the raised town, ?shore=1 */
  return [...up,...up.slice(1,-1).reverse().map(p=>({...p}))];
 }
 export const CAFE_NPC_ROUTES:Record<string,CafeWaypoint[]>={

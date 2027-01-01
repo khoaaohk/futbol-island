@@ -11,6 +11,8 @@ import {STAIRS} from './islandEdge';
 import {SWAY_GLSL,type Sway} from './islandSway';
 import {WATER_UNIFORMS} from '../graphics/waterSurface';
 import {comicKeepTargetAlpha} from '../graphics/comicLook';
+import {SEA_SURF} from '../graphics/seaSurf';
+import {shoreOn} from '../town/shoreHills/shoreGate';
 const HX=POINT.w/2,HZ=POINT.d/2;
 type P3=readonly [number,number,number];
 /** Strings of small bulbs: from, to (deck metres), how many, sag (m). They hang over the deck's north edge, higher than any head. */
@@ -35,21 +37,35 @@ export function glows():{at:P3;r:number;c:P3;kind:0|1|2}[]{const warm:P3=[1,.46,
  for(const [x,z] of [[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const)both([x,.56,z],.75,1,.8);put([SPOT.x,3.28,SPOT.z],.6,.9);put([HX-.6,6.85,-HZ+.5],.6,1,0,[1,.30,.12]);
  /* the lit water round the hull: tiles side by side, one picture (it is painted by place, not by tile), none wholly under the deck */
  const sea=SEA-POINT.y,q=2.5,X=HX+POOL,Z=HZ+POOL;for(let x=-X+q;x<X+q;x+=2*q)for(let z=-Z+q;z<Z+q;z+=2*q)if(Math.abs(x)+q>HX||Math.abs(z)+q>HZ)put([x,sea,z],q,1,1);return out;}
+/** LAMPSEA (Dec 31 2026, the owner: "the light reflection for surf should match more with the moon style"), with ?shore=1 and the new sea: the lamps' light lies on the water in the moon's own strokes (graphics/lampPath.ts) in place of
+ *  the dashes; every lamp has its faint way, the strings none; the lit water first, the ways on it, the halos last. Same mesh, same one draw. */
+export function wayGlows(){const G=glows(),way=(at:P3,k:number)=>({at,r:k,c:[1,1,1] as P3,kind:2 as const});return [...G.filter(g=>g.kind===1),
+ ...[-1.6,3.6].map(x=>way([x,3.6,-HZ+.45],1)),way([6,1.03,HZ-.25],1),way([-HX+.25,1.03,2],.95),way([HX-.25,1.03,1],.95),...([[-HX+.3,-HZ+.35],[-HX+.3,HZ-.35],[HX-.3,HZ-.35]] as const).map(([x,z])=>way([x,.56,z],.85)),...G.filter(g=>g.kind===0)];}
 /** The water's height beside the deck (world). */
 const SEA=-.36;
 const SPOT={x:-7.3,z:2.6};
-export function lampGlow(sway:Sway={value:{x:0,y:0,z:0}}){const G=glows(),P:number[]=[],Q:number[]=[],C:number[]=[],I:number[]=[];G.forEach((g,i)=>{for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...g.at);Q.push(x,y,g.r,g.kind);C.push(...g.c);}I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);});
+type Way=NonNullable<typeof SEA_SURF.m>['LAMP_PATH'];
+const cut=(s:string,a:string,b:string,to:string)=>{const i=s.indexOf(a),j=s.indexOf(b,i+1);if(i<0||j<0)throw new Error('surf lamps: '+a);return s.slice(0,i)+to+s.slice(j);};
+function wayVert(W:Way|undefined,s:string){if(!W)return s;/* never nearer than some 7 m to the lens: there it goes under the swell like the moon's */
+ s=cut(s,'/* where the water throws','/* over the swell','vec3 g=lampSpot(w.xyz,aQuad.xy,vLw,vLa,vLk);w.xz=g.xz;vLs=lampLeanAt(g.xz);vC.x=aQuad.z;');
+ return 'uniform vec3 uSf[26];uniform float uWaterTime;varying vec4 vLw,vLa;varying float vLk;varying vec2 vLs;\n'+W.vert+W.leanAt+s.replace('vNight=','vLw=vLa=vec4(0.);vLk=0.;vLs=vec2(0.);vNight=');}
+function wayFrag(W:Way|undefined,s:string){if(!W)return s;
+ s=cut(s,'/* thin dashes across','\n  else{/* metres from the hull','vec2 b=lampWay(vLw,vLa,vLk,vS.xy,point,lampLean(vLs));a=b.x*vC.x*vNight;if(a<.004)discard;gl_FragColor=vec4(lampGold(b),1.);\n#include <colorspace_fragment>\ngl_FragColor=vec4(gl_FragColor.rgb*a,a*.8);return;/* more light than paint: gold laid on blue went brown */}');
+ return 'uniform vec3 uSf[26];uniform sampler2D uSfSea;varying vec4 vLw,vLa;varying float vLk;varying vec2 vLs;\n'+s.replace('/* the ripples','\n'+W.frag+W.lean+'/* the ripples').replace('void main(){float a;','void main(){float point=length(dFdx(normalize(cameraPosition-vec3(vS.x,-.36,vS.y))));float a;')
+  .replace('float g=rip(vS.xy*2.3)*.75+rip(vS.yx*4.7+7.)*.35;','')
+  /* the lit water goes out without an edge; past its rim nothing is worked out, and its rim is one ripple, not two (that pays for the wider ways) */.replace('d=length(e),sum=0.;',`d=length(e),sum=0.,g;if(d>${n(POOL+.4)})discard;g=.9*rip(vS.xy*2.3);`).replace('fall*=fall;float lit=','fall*=fall*(1.6-.6*fall);float lit=').replace('a=lit*.62;','a=.62*lit*smoothstep(-.12,.42,lit);');}
+export function lampGlow(sway:Sway={value:{x:0,y:0,z:0}}){const W=shoreOn()?SEA_SURF.m?.LAMP_PATH:undefined,G=W?wayGlows():glows(),P:number[]=[],Q:number[]=[],C:number[]=[],I:number[]=[];G.forEach((g,i)=>{for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(...g.at);Q.push(x,y,g.r,g.kind);C.push(...g.c);}I.push(i*4,i*4+1,i*4+2,i*4,i*4+2,i*4+3);});
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('aQuad',new T.Float32BufferAttribute(Q,4));g.setAttribute('aGlow',new T.Float32BufferAttribute(C,3));g.setIndex(I);g.boundingSphere=new T.Sphere(new T.Vector3(0,2,0),30);
- const m=comicKeepTargetAlpha(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uWaterNight:WATER_UNIFORMS.uWaterNight,uWaterTime:WATER_UNIFORMS.uWaterTime,uSway:sway},
-  vertexShader:SWAY_GLSL+`attribute vec4 aQuad;attribute vec3 aGlow;uniform vec3 uWaterNight;varying vec2 vQ;varying vec3 vC;varying vec4 vS;varying float vNight;
+ const m=comicKeepTargetAlpha(new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{uWaterNight:WATER_UNIFORMS.uWaterNight,uWaterTime:WATER_UNIFORMS.uWaterTime,uSway:sway,...W?.uniforms()},
+  vertexShader:wayVert(W,SWAY_GLSL+`attribute vec4 aQuad;attribute vec3 aGlow;uniform vec3 uWaterNight;varying vec2 vQ;varying vec3 vC;varying vec4 vS;varying float vNight;
 void main(){vNight=${NIGHT_GLSL};vQ=aQuad.xy;vC=aGlow;vec4 w=modelMatrix*vec4(position,1.);vS=vec4(w.xz,aQuad.w,1.);
  if(aQuad.w<.5){w.y+=swayAt(w.xz);vec4 mv=viewMatrix*w;float d=length(mv.xyz);mv.xy+=aQuad.xy*max(aQuad.z,d*.0065);mv.xyz*=1.-.5/max(d,1.);gl_Position=projectionMatrix*mv;}
  else{float lift=.3;vec2 to=cameraPosition.xz-w.xz;float far=max(length(to),.01);
   if(aQuad.w>1.5){/* where the water throws the bulb back to the eye, longer the lower you look */to/=far;float h=max(w.y-(${n(-.36)}),.1),e=max(cameraPosition.y+.36,.2),at=far*h/(h+e),lon=min(at*1.15+7.+h*3.,max(far-13.,0.)),wid=(.34+.014*far)*aQuad.z,v=aQuad.y*.5+.5;w.xz+=to*v*lon+vec2(-to.y,to.x)*aQuad.x*wid*(.7+.6*v);vS.w=lon;vC=vec3(aQuad.x*wid*(.7+.6*v),v*lon,w.x*.37);/* over the swell between you and it, but always behind a swimmer: never nearer than 13 m to the lens */lift=max(.1,min(6.,distance(cameraPosition,w.xyz)-13.));}
   else w.xz+=aQuad.xy*aQuad.z;
   w.y=${n(-.36)};vS.xy=w.xz;vec4 mv=viewMatrix*w;mv.xyz*=1.-min(aQuad.w>1.5?.2:.11,lift/max(length(mv.xyz),1.));gl_Position=projectionMatrix*mv;}
- if(vNight<.02)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader:`uniform float uWaterTime;varying vec2 vQ;varying vec3 vC;varying vec4 vS;varying float vNight;
+ if(vNight<.02)gl_Position=vec4(2.,2.,2.,1.);}`),
+  fragmentShader:wayFrag(W,`uniform float uWaterTime;varying vec2 vQ;varying vec3 vC;varying vec4 vS;varying float vNight;
 /* the ripples' small slopes: -1..1 */float rip(vec2 p){float t=uWaterTime;p+=.35*vec2(sin(p.y*1.3+t*.7),sin(p.x*1.1-t*.6));return .40*sin(p.x*2.3+p.y*3.1+t*1.9)+.34*sin(p.x*-3.7+p.y*2.2-t*1.5)+.26*sin(p.x*5.3+p.y*4.6+t*2.6);}
 void main(){float a;vec3 c=vC;
  if(vS.z<.5){float r=length(vQ);if(r>=1.)discard;float s=1.-r,core=pow(s,6.);a=min(1.,.46*s*s*s+1.6*core);c=mix(c,vec3(1.,.86,.58),min(1.,core*1.6));}
@@ -63,7 +79,7 @@ void main(){float a;vec3 c=vC;
    c=mix(vec3(.015,.16,.27),vec3(.05,.50,.50),smoothstep(.05,.8,lit));a=lit*.62;c=mix(c,vec3(.008,.035,.09),dark);a=max(a,dark);c=mix(c,vec3(1.,.70,.30),clamp(gold,0.,1.));a=max(a,clamp(gold,0.,1.)*.92);}}
  a*=vNight;if(a<.004)discard;gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
- gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`}));m.blendSrc=T.OneFactor;m.name='surf-lamp-glow';
+ gl_FragColor=vec4(gl_FragColor.rgb*a,a);}`)}));m.blendSrc=T.OneFactor;m.name='surf-lamp-glow';
  const o=new T.Mesh(g,m);o.name='surf-point-lamps';o.renderOrder=3;o.raycast=()=>{};return o;}
 /** No draw by day or at sunset. */
 export const lampsLit=()=>(WATER_UNIFORMS.uWaterNight.value as T.Vector3).y<.775;

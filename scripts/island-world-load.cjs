@@ -15,7 +15,7 @@ async function loadIslandWorld(base=process.cwd(),opts={}){
  const storage={getItem:()=>null,setItem(){},removeItem(){}};
  const sandbox={console:{log(){},warn(){},error:console.error,info(){}},Math,URLSearchParams,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Uint8ClampedArray,Float64Array,Map,Set,WeakMap,Date,JSON,Array,Object,Promise,
   window:{matchMedia:()=>({matches:false}),location:{search:opts.search||''},localStorage:storage,addEventListener(){},devicePixelRatio:1},localStorage:storage,navigator:{userAgent:'node'},
-  document:{createElement:()=>{const c={width:0,height:0,style:{},texts:[]};c.getContext=()=>new Proxy(ctx,{get:(o,k)=>k==='fillText'?(t=>{c.texts.push(String(t));}):o[k]});return c;},addEventListener(){},dispatchEvent(){}},setTimeout,clearTimeout,queueMicrotask,process:{env:{}}};
+  document:{createElement:()=>{const c={width:0,height:0,style:{},texts:[]};c.getContext=()=>new Proxy(ctx,{get:(o,k)=>k==='fillText'?(t=>{c.texts.push(String(t));}):o[k]});return c;},addEventListener(){},dispatchEvent(){}},setTimeout,clearTimeout,queueMicrotask,atob,process:{env:{}}};
  const LOCALS='module,exports,require,Math,performance,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Map,Set,Date,JSON,Array,Object';
  function resolve(from,id){const p=id.startsWith('@/')?path.join(base,id.slice(2)):path.resolve(path.dirname(from),id);for(const c of [p+'.ts',p+'.tsx',path.join(p,'index.ts'),p])if(fs.existsSync(c)&&fs.statSync(c).isFile())return c;throw new Error('cannot resolve '+id+' from '+from);}
  function load(file){if(cache.has(file))return cache.get(file).exports;const m={exports:{}};cache.set(file,m);
@@ -29,6 +29,7 @@ async function loadIslandWorld(base=process.cwd(),opts={}){
  // lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers are handed over before any island module loads, as
  // components/root/gameLoader.ts does on the page (every module's context copies `sandbox`, so the global is seen by all of them).
  if(L('lib/town/stadium2Gate.ts').stadium2On(opts.search||''))sandbox.__fiStadium2Land=L('lib/town/stadium2Land.ts');
+ require('./shore-hand.cjs')(L,opts.search);
  // stadium-join: with the land handed over, stadium-S1's lazy bowl chunk is handed in synchronously too (the page fetches it before the build)
  if(sandbox.__fiStadium2Land)L('lib/town/stadium2Lazy.ts').setStadium2Mod(L('lib/town/stadium2/mount.ts'));
  if(opts.before)opts.before(L);// stadium-S1: e.g. hand a lazily loaded module in before the build (`&lag_stadium2=1`)

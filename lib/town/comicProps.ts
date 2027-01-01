@@ -219,9 +219,10 @@ export function planter(seed:number,opt:{pot?:PotKind;plant?:'flowers'|'rosette'
  else if(pot==='glazed'){r=.25*s;top=.22*s;const c=pick([K.sea,K.teal,K.navy],seed,3);b.cyl(r,r*.6,top,c,0,top/2,0,10).cyl(r+.015,r+.015,.03,K.white,0,top-.015,0,10).cyl(r*.65,r*.75,.03,K.white,0,.015,0,10);}
  else{r=.17*s;top=.52*s;b.cyl(r,r*.62,top*.7,K.cream,0,top*.35,0,9).cyl(r*.8,r,top*.3,K.cream,0,top*.85,0,9).cyl(r*.86,r*.86,.035,pick([K.teal,K.orange,K.sea],seed,3),0,top-.02,0,9);}
  b.cyl(r*.86,r*.86,.012,K.soil,0,top-.012,0,8);plantOn(b,seed,plant,r,top-.01,s);return b.done();}
-/** A clump for the edge where grass meets sand: dune grass blades, sometimes with a few small flowers. Origin on the ground. */
-export function edgeClump(seed:number,scale=1):Kit{const b=kb();plantOn(b,seed,'grass',.25*scale,0,scale);
- if(rnd(seed,5)>.45){const bl=pick(BLOOMS,seed,6);for(let i=0;i<3;i++){const a=i*2.3+rnd(seed,7),r=.12+.2*rnd(seed,8+i),h=.14+.12*rnd(seed,11+i);b.beam([Math.cos(a)*r,0,Math.sin(a)*r],[Math.cos(a)*r,h,Math.sin(a)*r],.02,.02,K.leaf).add(new T.ConeGeometry(.07*scale,.04,5),bl[i%3],Math.cos(a)*r,h,Math.sin(a)*r,Math.PI);}}
+/** A clump for the edge where grass meets sand: dune grass blades, sometimes with a few small flowers. Origin on the ground.
+ *  `verge` (Dec 30 2026): the flowers come out of the middle of the blades and lean outward; without it they are bare sticks round it. */
+export function edgeClump(seed:number,scale=1,verge=false):Kit{const b=kb();plantOn(b,seed,'grass',.25*scale,0,scale);
+ if(rnd(seed,5)>.45){const bl=pick(BLOOMS,seed,6);for(let i=0;i<3;i++){const a=i*2.3+rnd(seed,7),r=.12+.2*rnd(seed,8+i),h=(.14+.12*rnd(seed,11+i))*(verge?scale*1.5:1),f=verge?.3:1;b.beam([Math.cos(a)*r*f,0,Math.sin(a)*r*f],[Math.cos(a)*r,h,Math.sin(a)*r],.02,.02,K.leaf).add(new T.ConeGeometry(.07*scale,.04,5),bl[i%3],Math.cos(a)*r,h,Math.sin(a)*r,Math.PI);}}
  return b.done();}
 
 // -------------------------------------------------------------------------------------------------------- rails, signs, kit

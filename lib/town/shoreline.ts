@@ -45,7 +45,9 @@ export const SHORE_SAND=ISLAND_SHORE.map((p,i)=>{const previous=ISLAND_SHORE[(i+
    for(const j of [i,(i+1)%n]){const p=SHORE_SAND[(j+n-1)%n].inner,q=SHORE_SAND[(j+1)%n].inner,c=SHORE_SAND[j].inner;c.x=(c.x+p.x+q.x)/3;c.z=(c.z+p.z+q.z)/3;}}
   if(!bad)break;}}
 export const NORTH_BEACH_UMBRELLAS=[{x:-48,z:-218},{x:-15,z:-224},{x:22,z:-229},{x:62,z:-229},{x:105,z:-227},{x:145,z:-220},{x:181,z:-218}];// Nov 23 2026: the last one 7 m seaward, off the Island Line (was 178,-211)
-export const NORTH_BEACH_PATHS=[{x:-45,z:-185,w:3,d:52},{x:80,z:-189,w:3,d:60}];
+// Dec 31 2026 (owner: "remove the path strip on the beach"): the east path ends under the crossing's deck, on the line itself (z -207); beyond the rails
+// it is plain sand (it ran on to z -219 and just stopped). One record for the paving, the walk surface, both maps and everything that keeps off paths.
+export const NORTH_BEACH_PATHS=[{x:-45,z:-185,w:3,d:52},{x:80,z:-183,w:3,d:48}];
 
 /** Distance to the coast lets offshore landing searches skip empty ocean. */
 export function distanceToShore(x:number,z:number){

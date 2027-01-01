@@ -1,0 +1,11 @@
+// West Beach's palms (?shore=1; Khoa, Dec 31 2026: "slanted more and face towards the ocean more ... add more palm trees on the beach and have some curve and over the water"): lib/town/shoreWest/beachPalms.data.ts, plants.ts growBeach. Headless, a few seconds.
+// What stands round them on the finished island is asked by scripts/west/beach.cjs --check. usage: node tests/west-beach.cjs
+const assert=require('node:assert/strict'),path=require('node:path'),{loader}=require('../scripts/west/load.cjs'),hyp=Math.hypot,L=loader({cove:true});L('lib/town/wallArt.ts');
+const art=L('lib/town/walls.ts').WALLS.m,W=L('lib/town/shoreWest/index.ts'),P=L('lib/town/shoreWest/plants.ts'),S=L('lib/town/palmSweep.ts'),SH=L('lib/town/shoreline.ts').ISLAND_SHORE;W.level(99);
+const shore=z=>{let b=0;for(let i=0,j=SH.length-1;i<SH.length;j=i++){const a=SH[j],c=SH[i];if((a.z>z)!==(c.z>z)){const x=a.x+(c.x-a.x)*(z-a.z)/(c.z-a.z);b=Math.min(b,x);}}return b;};
+const g=P.growBeach(art);let all;for(;;){const q=g.next();if(q.done){all=q.value;break;}}const n=P.BEACH_PALMS.length;assert.equal(all.length,n);assert(n>=25&&n<=44,'palms on the beach: '+n);
+let over=0,curved=0,sea=0,most=0;all.forEach((o,i)=>{const p=P.BEACH_PALMS[i],r=o.record,at=p.x+','+p.z;assert(p.x-shore(p.z)>=3.8,'dry feet: '+at);assert(o.posts.length>0,'its foot is solid');for(const q of o.parts)for(const [A] of q.A)assert(A.every(Number.isFinite),at);
+ for(const q of o.beams)assert(q.floor>W.grassAt(q.x,q.z)+1.2,'a beam at head height: '+at);if(r.x<shore(r.z)-1.5)over++;if(p.tip-p.foot>=20)curved++;if(Math.cos(p.to)<-.5)sea++;let end=0;const palm=o.parts.filter(q=>q.lod===3)[0];assert(palm,'a few faces from afar and for the shadow');most=Math.max(most,o.parts.reduce((a,q)=>a+q.n,0));});
+const tilts=P.BEACH_PALMS.filter(p=>p.length>3.6).map(p=>{const q=S.sweepLine(p).at(1);return Math.atan2(hyp(q[0],q[2]),q[1])*57.3;});assert(tilts.filter(t=>t>=20).length/tilts.length>.8,'they lean');
+assert(over>=8&&over<=14,'crowns over the water: '+over);assert(curved>=12,'bowed trunks: '+curved);assert(sea/n>.75,'out to the sea');assert(most<900,'corners of one palm and what lies at its feet: '+most);
+console.log('west beach OK: palms',n,'over the water',over,'bowed',curved,'most corners',most);

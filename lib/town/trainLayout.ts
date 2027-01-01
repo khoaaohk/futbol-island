@@ -3,6 +3,7 @@
  * out once on first use and shared by the 3D build (trainWorld.ts) and the swim rule (Town.tsx: swimmers can't pass through the
  * trestle's piers or the south sea wall). No three.js, no DOM, nothing per frame.
  */
+import {shore} from './shoreAll/gate';
 import {onLand} from './landmass';
 import type {LandableDeck} from './landableDecks';
 import {TRACK,TRACK_DS,TrackKind,TRAIN_STATIONS,TRAIN_CROSSINGS,STATION_HALF,STATION_PLATFORM_Y,SOUTH_BRIDGE,SANDBAR_HUMP,inSandbarHumpS,trackProfile,trackNearest,trackAt,leftNormal,inTunnelS,onSummitTrackS,wrapS,type TrackProfile,type TrainStation} from './trainTrack';
@@ -44,6 +45,7 @@ let colGrid:Map<number,number[]>|null=null;const CG=12,ck=(a:number,b:number)=>a
 /** Swim rule: true where a swimmer would be inside a trestle column or the south sea wall. Cheap: one hash lookup, then the
  *  track's own hash only within 3 m of the line. */
 export function trainSwimBlocked(x:number,z:number){
+ const U=shore();if(U&&U.isleRock(x,z))return true;/* ?shore=1: the rock under the raised road to Coral Cay; one swims ashore at its beaches */
  const L=trainLayout();
  if(headRocks(x,z)||lowDeckOver(x,z))return true;// POLISH 4: the abutment's front + rip-rap, and a low deck near a head (no swimming inside the girders)
  if(!colGrid){colGrid=new Map();for(let k=0;k<L.columns.length/2;k++){const a=Math.floor(L.columns[k*2]/CG),b=Math.floor(L.columns[k*2+1]/CG),key=ck(a,b);const l=colGrid.get(key);if(l)l.push(k);else colGrid.set(key,[k]);}}

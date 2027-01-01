@@ -13,7 +13,7 @@ ok('one ripple per arm entry (every π of the stroke clock), at the entering han
  const t=mk();t.r.update(1/60,t.s);assert.equal(t.calls.length,0,'the first frame only latches the stroke index');
  run(t,5.5,2);const strokes=Math.floor(5.5*2/Math.PI);assert(Math.abs(t.calls.length-strokes)<=1,t.calls.length+' vs '+strokes);
  const xs=new Set(t.calls.map(c=>Math.sign(c[0]-5)));assert(xs.has(1)&&xs.has(-1),'both hands');
- assert(t.calls.every(c=>Math.abs(c[1]-7-.5)<1e-9),'a half metre ahead of the swimmer (yaw 0 faces +z)');
+ assert(t.calls.every(c=>Math.abs(c[1]-7-R.SWIM_RIPPLE.ahead)<1e-9&&Math.abs(Math.abs(c[0]-5)-R.SWIM_RIPPLE.side)<1e-9),'where the hand enters, ahead of the swimmer (yaw 0 faces +z; the real hand: tests/swim-forward.cjs)');
  const full=mk();run(full,9,3);assert(full.calls.filter(c=>c[5]===1).length/3>=2,'2-3 a second at full effort');});
 ok('ripple spec: reach ≤ 1.6 m, opacity ≤ .35, finite life; standing still stops the stroke ripples',()=>{
  const t=mk();run(t,5.5,3);for(const c of t.calls){assert(c[2]<=1.6+1e-9&&c[2]>=1,'reach '+c[2]);assert(c[4]<=.35+1e-9);assert(c[3]>.5&&c[3]<2);}

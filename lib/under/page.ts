@@ -21,6 +21,7 @@ import {MANTA,SWIM} from './swim';
 import {isHull,SAIL,SUB} from './drive';
 import {createSeaMapView} from './seaMapView';
 import type {Crowd} from './crowd';
+import {SEA_FILE} from './coveBay';
 import {CHART_CSS,createChart,seaFile,type ChartMate} from './seaChart';
 import {chartPlaces,chartTally,lessonOf} from './chartPlaces';
 import {turn} from '../town/mapSheet';
@@ -99,6 +100,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    else if(e==='goal-ball'){sound.find();speak('Goal!',once('goal')?'You saw the gap and picked it out.':'',2200);}
    else if((e==='sub-in'||e==='sail-in'||e==='wing-in')&&once(e)){const m=wayOf(e==='sub-in'?'sub':e==='sail-in'?'sailfish':'manta');speak(m.name,m.say,3000,true);if(e==='sub-in'&&w?.next())speak('Training balls','They rolled into the deep. The orange arrow points to the next one.',4400,true);}}
   else if('did' in e)did(e.did,e.power??0);
+  else if('plash' in e)sound.spray(e.power,e.flat,e.plash==='in');
   else if('bump' in e)sound.bump(.3+.7*e.power);
   else if('touched' in e){sound.kick(.18+.32*e.power);if(!e.sub)given=true;door.met(e.touched);}
   else if('passed' in e)sound.kick(.22);
@@ -154,7 +156,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
   if(q.get('hud')==='1'){hud=document.createElement('div');hud.className='ud-hud';root.append(hud);}
   // the map: a piece at a time, between two pictures
   await more;if(gone)return null;
-  /* land and far water first */void seaFile((o.base??'/under/')+'sea.bin').then(async b=>{
+  /* land and far water first */void seaFile((o.base??'/under/')+SEA_FILE).then(async b=>{
    if(gone)return; // map.base allocates both canvases before returning its first job.
    for(const f of map.base(b)){await world.bite(()=>{if(!gone)f();},'chart');if(gone)return;}
    await world.bite(()=>{if(!gone)map.shores(b);},'chart');

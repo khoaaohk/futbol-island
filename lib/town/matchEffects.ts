@@ -2,7 +2,7 @@ import * as T from 'three';
 import {memOn} from '../memSwitches';
 import {lazyCanvasMap} from '../graphics/lazyFx';
 import type {MatchSim} from './match/matchSim';
-import {type LiveVenue} from './venues';
+import {type LiveVenue,venueFloor} from './venues';
 import {createBallEffects} from '../graphics/ballEffects';
 import {createGoalFrameBurst} from '../graphics/goalFrameBurst';
 import {createKickFx} from './kickFx';
@@ -58,7 +58,7 @@ export function createMatchEffects(parent:T.Group,venue:LiveVenue){
   root.visible=enabled;celebration+=dt;kick.consume(sim,enabled,reduced);
   if(sim.frameContact.serial!==lastFrameContact){
    lastFrameContact=sim.frameContact.serial;
-   if(enabled){const hit=sim.frameContact;frameBurst.trigger(hit.x,hit.y-(venue.elevation??0),hit.z);}
+   if(enabled){const hit=sim.frameContact;frameBurst.trigger(hit.x,hit.y-venueFloor(venue),hit.z);}
   }
   if(!enabled)frameBurst.clear();
   if(sim.stats.passes>lastPasses){stats.passes+=sim.stats.passes-lastPasses;announce(sim,`${sim.possession==='gold'?'Gold':'Blue'} passes${sim.ball.target?' to '+sim.ball.target.toUpperCase():''}.`);}

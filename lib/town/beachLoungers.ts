@@ -47,3 +47,6 @@ export const SUNBATHERS={
  tama:onPalm(PALM_COAST_UMBRELLAS[1]),
  luana:onSet(CAY_SUNBATHER_UMBRELLA,0,caySetSign(CAY_SUNBATHER_UMBRELLA.x,CAY_SUNBATHER_UMBRELLA.z)),
 } as const satisfies Record<string,Spot>;
+/** Every bed's foot on the sand (centre, half sizes of its frame: loungerGeo.ts makes it 4 cm wider than the pad), from the umbrellas the sets were built with. */
+export const bedFeet=(sets:readonly {x:number;z:number}[])=>[...PALM_COAST_UMBRELLAS.map(u=>({x:u.x+PALM_LOUNGER.dx,z:u.z+PALM_LOUNGER.padDz,hw:.445,hd:PALM_LOUNGER.padLen/2+.02})),
+ ...sets.flatMap(u=>{const cay=CAY_SET_SEATS.find(c=>c.x===u.x&&c.z===u.z);return SET_LOUNGER.dx.map(dx=>({x:u.x+dx,z:u.z+(cay?cay.s:NORTH_SET_SIGN)*SET_LOUNGER.padDz,hw:.42,hd:SET_LOUNGER.padLen/2+.02}));})];

@@ -1,4 +1,5 @@
 import type {NpcDefinition} from './npcDialogues';
+import {shore} from './shoreAll/gate';
 import type {IslandNewsFeed} from './islandNews';
 import {NEWS_LEAGUES,type NewsLeague} from './newsLeagues';
 import {latestMatchStories,recentMatchStories} from './matchStory';
@@ -223,7 +224,7 @@ export const STADIUM_NPCS:NpcDefinition[]=[
  npc('stadium-guide-omari','Omari','Plaza tour guide','SHOWING THE PLAZA',start('stadium-guide-omari'),{character:'male',face:'deep',clothing:'sunset',body:'slim'},
   'A plaza guide who draws pitch markings in the air while he talks.',
   'Welcome to the Plaza! Before you go in, do you know what all the lines on a pitch mean?',
-  ['Every line on a pitch has a job. Ask me!','The halfway line splits the pitch in two.','Nine point one five metres: remember that number!'],
+  ['Every line on a pitch has a job. Ask me!','The halfway line splits the pitch in two.','Nine point one five metres: remember that number!',...(shore()?['Like a ball, that wall: five white hexagons round every black pentagon.']:[])/* stadium2/face.ts */],
   [['What do the pitch lines mean?','The halfway line splits the pitch in two, and the centre circle around the centre mark has a radius of 9.15 metres. The lines on the edge are touchlines and goal lines.','Why is there a circle in the middle?','At kick-off, the other team must stay outside the centre circle until the ball is in play. It gives the kicking team room to start.'],
    ['What is the big box by the goal?','The penalty area. It stretches 16.5 metres out from the goal line. A foul by the defenders in there can give a penalty, taken from the spot 11 metres out.','And the small box?','The goal area, 5.5 metres out. Goal kicks are taken from anywhere inside it. The curved line on the big box is the penalty arc.']]),
  npc('stadium-guide-beatrix','Beatrix','Stadium safety guide','WALKING THE RING',start('stadium-guide-beatrix'),{character:'female',face:'light',clothing:'coast',age:'elder'},

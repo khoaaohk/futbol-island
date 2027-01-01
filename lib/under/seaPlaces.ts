@@ -4,6 +4,7 @@
  * The seven reefs come from the island's own list (diveSpots.ts): names, finds and words stay theirs. The eight habitats (habitats.ts) follow after the seven first places.
  */
 import {HABITATS,HABITAT_MARKS} from './habitats';
+import {BAY} from './coveBay';
 import {DIVE_SPOTS} from '../town/water/diveSpots';
 export type Mood=readonly [number,number,number];
 export type BigPlace={id:string;name:string;x:number;z:number;/** From this far you are there. */r:number;/** The water's light here, times the usual one. */mood?:Mood;/** The water between walls, where little light comes: its own shine, how thick it is, how strong the rays stand in it, times the usual. */shade?:Mood;/** Said once, as you arrive. */line:string;/** The lost ball and its lesson. */ball:{x:number;z:number;up:number;title:string;line:string}};
@@ -48,7 +49,7 @@ export function caveHill(x:number,z:number){if(Math.abs(x-233)>65||Math.abs(z-34
 /** The cut in the slope that leads from the deep bay to the main mouth, so you see it from far: 0..1. */
 export function caveCut(x:number,z:number){const ax=264,az=317.6,bx=290,bz=296,q=Math.max(0,Math.min(1,((x-ax)*(bx-ax)+(z-az)*(bz-az))/((bx-ax)**2+(bz-az)**2))),d=Math.hypot(x-ax-(bx-ax)*q,z-az-(bz-az)*q),v=Math.max(0,Math.min(1,(9.5-d)/4.5));return v*v*(3-2*v);}
 /** What stands in the big sea besides plants: built as you come near, taken away behind you (landmarks.ts). */
-export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie'|/* under the flag of a dive spot (spotMarks.ts) */'buoy'|/* training dummies one behind the other down a slope (ROWS) */'row';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
+export type Mark={id:string;kind:'arch'|'cave'|'ground'|'ship'|'gate'|'columns'|'cup'|'stack'|'ribs'|'anchor'|'drill'|/* the habitats' own (habitatMarks.ts) */'roots'|'boulders'|'vent'|'float'|'stars'|'pen'|'line'|'bommie'|/* the cove's rock, ?cove=1 (coveMarks.ts) */'bluff'|/* under the flag of a dive spot (spotMarks.ts) */'buoy'|/* training dummies one behind the other down a slope (ROWS) */'row';x:number;z:number;yaw:number;/** Size. */s:number;/** Drawn from this far. */r:number;/** Over the floor under it. */up?:number;roll?:number;pitch?:number;/** Which paint, which cave. */n?:number;/** Metres round its middle where the ground is levelled for it (0 = it stands on the ground as it is), and where no plant and no reef comes near. Not given = by its kind. */pad?:number;keep?:number};
 export const MARKS:readonly Mark[]=[
  ...[0,1,2,3,4].map(n=>({id:'ground-'+n,kind:'ground' as const,x:446,z:372,yaw:.42,s:1,r:40,n})),
  {id:'cave-main',kind:'cave',x:233,z:348,yaw:0,s:1,r:44,n:0},{id:'cave-side',kind:'cave',x:246,z:368,yaw:0,s:1,r:26,n:1},
@@ -73,6 +74,7 @@ export const MARKS:readonly Mark[]=[
  {id:'row-1',kind:'row',x:350,z:281,yaw:0,s:1,r:20,pad:0,keep:0},{id:'row-2',kind:'row',x:268,z:189,yaw:0,s:1,r:14,pad:0,keep:0},
  // the wet half of the seven flags, at the same place
  ...DIVE_SPOTS.map(d=>({id:'buoy-'+d.id,kind:'buoy' as const,x:d.x,z:d.z,yaw:0,s:1,r:3,pad:0,keep:0})),
+ ...(BAY?[{id:'cove-rock-west',kind:'bluff' as const,x:-29,z:214,yaw:0,s:1,r:22,n:0,pad:0,keep:0},{id:'cove-rock-south',kind:'bluff' as const,x:5,z:233,yaw:0,s:1,r:24,n:1,pad:0,keep:0}]:[]),
 ];
 /** The marks as the floor, the reefs and the plants were planned round them. The arch was set 6 m behind its flag when the sea was finished (Dec 29 2026): with its new place in the plan, the sand and the corals of six pieces would have moved. place.ts last() makes room for it. */
 export const PLANNED:readonly Mark[]=MARKS.map(m=>m.id==='moon-arch'?{...m,x:835,z:-14,yaw:.9}:m);

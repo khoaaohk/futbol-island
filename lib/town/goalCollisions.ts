@@ -1,11 +1,11 @@
-import {VENUES,STADIUM_VENUE,FIELD_SURFACE_Y,type Venue} from './venues';
+import {VENUES,STADIUM_VENUE,FIELD_SURFACE_Y,type Venue,venueFloor} from './venues';
 import type {Obstacle} from './simulation';
 export const GOAL_DEPTH=1.4;
 export const goalPostRadius=(format:string)=>format==='futsal'?.055:.065;
 export type GoalBarrier=Obstacle&{floor:number;top:number};
 /** Open front, solid side/rear netting and posts; elevation keeps rooftop goals off the street. */
 export const GOAL_BARRIERS:GoalBarrier[]=VENUES.flatMap(v=>[-1,1].flatMap(side=>{
- const front=v.z+side*v.length/2,back=front+side*GOAL_DEPTH,floor=(v.elevation??0)+FIELD_SURFACE_Y,top=floor+v.goalHeight,thickness=goalPostRadius(v.id)*2;
+ const front=v.z+side*v.length/2,back=front+side*GOAL_DEPTH,floor=venueFloor(v)+FIELD_SURFACE_Y,top=floor+v.goalHeight,thickness=goalPostRadius(v.id)*2;
  return [
   ...[-1,1].map(hand=>({x:v.x+hand*v.goalWidth/2,z:(front+back)/2,w:thickness,d:GOAL_DEPTH+thickness,floor,top})),
   {x:v.x,z:back,w:v.goalWidth+thickness,d:.07,floor,top}
@@ -25,7 +25,7 @@ export function sweepGoalFrame(from:FramePoint,to:FramePoint,radius:number,out:F
  for(const venue of venues)for(const side of FRAME_ENDS){
   const z=venue.z+side*venue.length/2,r=radius+goalPostRadius(venue.id);
   if(Math.min(from.z,to.z)>z+r||Math.max(from.z,to.z)<z-r)continue;
-  const bottom=(venue.elevation??0)+FIELD_SURFACE_Y,top=bottom+venue.goalHeight,half=venue.goalWidth/2;
+  const bottom=venueFloor(venue)+FIELD_SURFACE_Y,top=bottom+venue.goalHeight,half=venue.goalWidth/2;
   if(Math.max(from.y,to.y)<bottom-r||Math.min(from.y,to.y)>top+r)continue;
   sweepTube(from,to,venue.x-half,bottom,z,venue.x-half,top,z,r,'post',out);
   sweepTube(from,to,venue.x+half,bottom,z,venue.x+half,top,z,r,'post',out);

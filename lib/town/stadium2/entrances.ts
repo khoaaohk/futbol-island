@@ -17,6 +17,8 @@
 // COST: ONE mesh on the bowl's own shared paint (the island's linked vertex-colour paint: 0 materials, 0 textures, 0 programs), +1 draw,
 // <= ENTRANCE_CAP triangles, no collider (everything is a skin <= 9 cm off a surface that already exists or lies on the floor), nothing
 // per frame (the night share is the shared uniform the island already writes). Pure geometry below; three.js only in buildEntrances.
+import {FACE} from './faceGate';
+import {shoreOn} from '../shoreHills/shoreGate';
 import {s2Params,s2Gates,s2Stores,sideById,sideDepths,s2Corners,cornerAxis,cornerDU,cornerXZ,cornerTunnel,s2PassageMouths,deckFrame,s2World,cornerWallU,s2Facade,type S2Gate} from './layout';
 import {s2RoleHex,s2Light,type S2Role,type S2WalkRole} from './palette';
 import {DRESS_RHYTHM,s2PierLine} from './dress';
@@ -213,7 +215,7 @@ export function* entranceQuads__steps():Generator<void,EntranceQuad[],unknown>{c
   quad(id,'mat',[W(F,m0,-mh,Y_MAT),W(F,m0,mh,Y_MAT),W(F,m1,mh,Y_MAT),W(F,m1,-mh,Y_MAT)],['ink','ink','ink','ink'],[.8,.8,.8,.8],up,MOUTH_NIGHT.mat,S2N_WARM);/* night-N2: the shop's lit doorway on its mat */
   quad(id,'line',[W(F,m1-.12,-mh,Y_LINE),W(F,m1-.12,mh,Y_LINE),W(F,m1,mh,Y_LINE),W(F,m1,-mh,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);
   const cm=m0+.32,cd=.22;for(const sg of [-1,1])quad(id,'chevron',[W(F,cm-cd,0,Y_LINE),W(F,cm,sg*.6,Y_LINE),W(F,cm+.12,sg*.6,Y_LINE),W(F,cm-cd+.12,0,Y_LINE)],['brand','brand','brand','brand'],[G2,G2,G2,G2],up,GLOW_NIGHT,GLOW_FLAG);}
- yield;if(S2_NIGHT_WINDOWS)nightWindows(quad);
+ yield;if(S2_NIGHT_WINDOWS&&!FACE.m)nightWindows(quad);
  yield;if(S2_WEST_SCREEN)westScreen(quad);
  yield;ringSkin(quad);
  return out;
@@ -224,7 +226,7 @@ type QuadFn=(gate:string,kind:EntranceKind,p:[number,number,number][],role:Role[
  *  half width h0, weights [edge, w, edge], a row at 45 % of the length half width h1 (0 at its edges), the apex at `len` (0): 3 quads,
  *  6 triangles (ROUND4-Q1: was 4 quads with 2 zero-area triangles), on the walk in the walk's colour (LAND_C.walk: role 'landWalk'), 6 mm over it. */
 function spill(quad:QuadFn,id:string,F:Frame,S:{w:number;len:number;h0:number;h1:number},h0=S.h0){
- const y=S===SPILL.main?SPILL.yMain:SPILL.y,d0=.15,dm=S.len*.45,e=r2(S.w*.35),wm=r2(S.w*.5),up:[number,number,number]=[0,1,0],R:Role[]=['landWalk','landWalk','landWalk','landWalk'],f=[1,1,1,1];
+ const y=S===SPILL.main?SPILL.yMain:SPILL.y,d0=.15,soft=shoreOn()/* ?shore=1: no weight along the door jambs and half of it in the middle: the lamp map lays the light round the door (nightLight.ts), without the fan's cut edges */,dm=S.len*.45,e=soft?0:r2(S.w*.35),wm=r2(S.w*(soft?.3:.5)),up:[number,number,number]=[0,1,0],R:Role[]=['landWalk','landWalk','landWalk','landWalk'],f=[1,1,1,1];
  const L0=W(F,d0,-h0,y),C0=W(F,d0,0,y),R0=W(F,d0,h0,y),L1=W(F,dm,-S.h1,y),C1=W(F,dm,0,y),R1=W(F,dm,S.h1,y),X=W(F,S.len,0,y);
  quad(id,'spill',[L0,C0,C1,L1],R,f,up,0,S2N_WARM,[e,S.w,wm,0]);quad(id,'spill',[C0,R0,R1,C1],R,f,up,0,S2N_WARM,[S.w,e,0,wm]);
  /* ROUND4-Q1: the apex as ONE quad C1 R1 X L1 (its triangles C1 R1 X + C1 X L1: the two apex quads drew a zero-area triangle each) */

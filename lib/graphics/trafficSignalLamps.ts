@@ -1,4 +1,4 @@
-// The lamps of every traffic signal on the island (Nov 18 2026): ONE instanced draw of flat six-sided discs, three per signal
+// The lamps of every traffic signal on the island (Nov 18 2026): ONE instanced draw of flat discs, three per signal
 // head, coloured through the instance colour. They replace the three always-lit lens cylinders per head that lived in the static
 // chunk batches and their shadow batches (40 triangles each, now 4, and no shadow). Unlit (MeshBasicMaterial: cheaper than the
 // standard material the lenses used), so a lit lamp reads by day and glows at night with no real light. Colours are uploaded only
@@ -7,17 +7,25 @@
 // go darker so the lit one stands out. A kicked signal sways for under a second (lib/graphics/propReactions.ts): its three lamps
 // follow through `sway` (three instance positions re-uploaded per frame of the sway, nothing otherwise).
 import * as T from 'three';
-import {softOn} from './softBox';
+import {SIGNAL_LENS} from './signalVisor';
 import {RED,YELLOW,GREEN,type SignalHead,type SignalLight} from '../town/trafficSignals';
-const LIT=['#ff3b2f','#ffc21f','#2ff27c'],DIM=.13,DIM_NIGHT=.055;
+// Dec 30 2026 (owner: "the lights are not looking correct"): the lens fills its ring and lies flat in it (signalVisor.ts), brighter in the middle, and a lit
+// one shines softly onto the ring, the visor and a little beyond: rings of the same disc whose corners carry no cover, only light. Still the one draw. It is
+// drawn after everything see-through (sea, clouds), because it leaves no depth.
+const LIT=['#ff3b2f','#ffc21f','#2ff27c'],DIM=.04,DIM_NIGHT=.018,SEG=12;
+/** The lens (a fan of SEG, brighter in the middle) and its shine: from the lens's edge out to half as many corners, no cover, fading to nothing. */
+export function lensGeometry(){const {r,glow}=SIGNAL_LENS,p:number[]=[0,0,0],c:number[]=[1.9,1.9,1.9,1],ix:number[]=[],ring=(n:number,R:number,k:number,a:number)=>{for(let i=0;i<n;i++){const t=i/n*Math.PI*2;p.push(Math.sin(t)*R,Math.cos(t)*R,0);c.push(k,k,k,a);}};
+ ring(SEG,r,.92,1);ring(SEG,r,.32,0);ring(SEG/2,glow,0,0);const A=1,B=1+SEG,C=1+SEG*2;
+ for(let i=0;i<SEG;i++){const n=(i+1)%SEG;ix.push(0,A+n,A+i);const o=C+(i>>1),q=C+((i>>1)+1)%(SEG/2);if(i&1)ix.push(B+i,B+n,q);else ix.push(B+i,B+n,o,B+n,q,o);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,4));g.setIndex(ix);return g;}
 export function createTrafficSignalLamps(scene:T.Scene,heads:readonly SignalHead[]){
- const shape=new T.Shape();for(let k=0;k<6;k++){const t=k/6*Math.PI*2;if(k)shape.lineTo(Math.cos(t)*.215,Math.sin(t)*.215);else shape.moveTo(.215,0);}
- const geometry=softOn()?new T.CircleGeometry(.215,14):new T.ShapeGeometry(shape),material=new T.MeshBasicMaterial({toneMapped:false,fog:false}),mesh=new T.InstancedMesh(geometry,material,Math.max(1,heads.length*3));
+ const geometry=lensGeometry(),material=new T.MeshBasicMaterial({toneMapped:false,fog:false,vertexColors:true,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor}),mesh=new T.InstancedMesh(geometry,material,Math.max(1,heads.length*3));
+ mesh.renderOrder=13;
  mesh.name='traffic-signal-lamps';mesh.count=heads.length*3;mesh.castShadow=mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;
  const lit=LIT.map(c=>new T.Color(c)),dim=lit.map(c=>c.clone().multiplyScalar(DIM)),base=new Float32Array(heads.length*9),moved={x:0,y:0,z:0},m=new T.Matrix4(),q=new T.Quaternion(),p=new T.Vector3(),one=new T.Vector3(1,1,1),up=new T.Vector3(0,1,0);
  /** What each head shows: RED / YELLOW / GREEN, or -1 for all dark (the off half of a flashing yellow). */
  const shown=new Int8Array(heads.length).fill(-2);
- heads.forEach((h,i)=>{q.setFromAxisAngle(up,h.yaw);for(let lamp=0;lamp<3;lamp++){p.set(0,.64-lamp*.64,.372).applyQuaternion(q);p.x+=h.x;p.y+=h.y;p.z+=h.z;base.set([p.x,p.y,p.z],(i*3+lamp)*3);mesh.setMatrixAt(i*3+lamp,m.compose(p,q,one));mesh.setColorAt(i*3+lamp,dim[lamp]);}});
+ heads.forEach((h,i)=>{q.setFromAxisAngle(up,h.yaw);for(let lamp=0;lamp<3;lamp++){p.set(0,SIGNAL_LENS.gap*(1-lamp),SIGNAL_LENS.z).applyQuaternion(q);p.x+=h.x;p.y+=h.y;p.z+=h.z;base.set([p.x,p.y,p.z],(i*3+lamp)*3);mesh.setMatrixAt(i*3+lamp,m.compose(p,q,one));mesh.setColorAt(i*3+lamp,dim[lamp]);}});
  mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();mesh.computeBoundingBox();scene.add(mesh);
  const stats={uploads:0,sways:0};
  return {mesh,stats,shown,

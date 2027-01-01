@@ -13,4 +13,6 @@ import {surfWanted} from '@/lib/surf/islandSwitch';
 import * as walls from '@/lib/town/wallArt';
 import {WALLS} from '@/lib/town/walls';
 import {lagOn} from '@/lib/lagSwitches';
-if(typeof window!=='undefined'){const q=location.search;if(surfWanted(q))(globalThis as {__fiSurf?:unknown}).__fiSurf=surf;if(seaSurfWanted(q)){SEA_SURF.m=sea;REEF_ON.m=reef;}if(lagOn('walls')){walls.own.w=WALLS;WALLS.m=walls;}}
+import * as animals from '@/lib/town/animals';
+import {animalsGive,animalsWanted} from '@/lib/town/animals/gate';
+if(typeof window!=='undefined'){const q=location.search;if(surfWanted(q))(globalThis as {__fiSurf?:unknown}).__fiSurf=surf;if(seaSurfWanted(q)){SEA_SURF.m=sea;REEF_ON.m=reef;}if(lagOn('walls')){walls.own.w=WALLS;WALLS.m=walls;}if(animalsWanted(q))animalsGive(animals);}

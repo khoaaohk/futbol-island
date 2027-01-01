@@ -1,3 +1,4 @@
+import {venueFloor} from './venues';
 import * as T from 'three';
 import type {MatchSim,TouchKind} from './match/matchSim';
 import type {LiveVenue} from './venues';
@@ -84,7 +85,7 @@ export function createKickFx(root:T.Group,venue:LiveVenue,trail:ReturnType<typeo
    else if(q.kind==='tackle'){if(calm)continue;
     if(!q.loose&&at&&at(q.id,a)){if(q.other&&at(q.other,b))a.lerp(b,.5);rings.spawn('impact',a.x,KICK_FX.groundY,a.z,c,1.15);rings.spawn('dust',a.x,KICK_FX.groundY,a.z,flash,1);if(full)trail.impact(a.x,.55,a.z);}
     else{rings.spawn('poke',ball.x,KICK_FX.groundY,ball.z,c,1);if(full)trail.impact(ball.x,ball.y,ball.z);}}
-   else if(q.kind==='goal'){netHit?.(ball.x,ball.y+(venue.elevation??0),ball.z,vel.x,vel.z,calm);stats.goals++;}// the net ripples (Town: propReactions, vertex sway)
+   else if(q.kind==='goal'){netHit?.(ball.x,ball.y+venueFloor(venue),ball.z,vel.x,vel.z,calm);stats.goals++;}// the net ripples (Town: propReactions, vertex sway)
    else if(q.kind==='parry'&&!calm){rings.spawn('impact',ball.x,Math.max(KICK_FX.groundY,ball.y-.25),ball.z,flash,.8);if(full)trail.impact(ball.x,ball.y,ball.z);}}
   pendN=0;
   // landing ring: where a lofted ball comes down (finite-difference velocity of the DRAWN ball, smoothed; constant gravity)

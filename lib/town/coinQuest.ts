@@ -1,4 +1,4 @@
-import {onGround} from './elevation';
+import {lateAlways,onGround} from './elevation';
 import './westElevation';
 import type {LearningId} from './learningJourneys';
 import {CORAL_CAY_SPOTS} from './coralCayBalls';
@@ -137,7 +137,9 @@ const ALL_SPOTS:CoinSpot[]=[
 ];
 // Elevation (?elev=1, elevation.ts): the main island's own spots stand on its raised west side; the other lists place themselves.
 const PLACED=new Set([...CORAL_CAY_SPOTS,...SUMMIT_BALL_SPOTS,...EAST_JETTY_BALL_SPOTS,...STADIUM_BALL_SPOTS].map(s=>s.id));
-export const COIN_QUEST:CoinSpot[]=ALL_SPOTS.map(s=>PLACED.has(s.id)||s.parachute||s.buoy?s:onGround(s));
+/** ?shore=1: a target on a wall goes up with the wall. */
+const onWall=(s:CoinSpot):CoinSpot=>{const up=s.wall?lateAlways(s.wall.x,s.wall.z):0;return up&&s.wall?{...s,wall:{...s.wall,y:s.wall.y+up}}:s;};
+export const COIN_QUEST:CoinSpot[]=ALL_SPOTS.map(s=>PLACED.has(s.id)||s.parachute||s.buoy?s:onWall(onGround(s)));
 const CORAL_CAY_IDS=new Set(CORAL_CAY_SPOTS.map(spot=>spot.id)),SUMMIT_IDS=new Set(SUMMIT_BALL_SPOTS.map(spot=>spot.id)),JETTY_IDS=new Set(EAST_JETTY_BALL_SPOTS.map(spot=>spot.id)),STADIUM_IDS=new Set(STADIUM_BALL_SPOTS.map(spot=>spot.id));
 /**
  * `pendingLesson` (version 8, Oct 26 2026, owner): the found-ball lesson card still open (ball id + the step on screen), so a reload

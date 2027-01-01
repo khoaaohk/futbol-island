@@ -26,6 +26,7 @@
 import {NOOKS,PLANNED} from './seaPlaces';
 import {CHIMNEYS,HABITATS,PILES,RIFT,STANDS,TREES} from './habitats';
 import {reefInside} from './reefShape';
+import {BAY,bayAt,bayDepth,rockBy,woodX,woodZ} from './coveBay';
 
 const sm=(a:number,b:number,x:number)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
 const hash=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
@@ -77,7 +78,7 @@ const TOWERS:readonly Rise[]=[[-548,-66,14,5,21],[-574,-18,19,4,18],[-566,34,11,
 /** The forest of towers (north east): two rows with a lane between them for the Current, which winds through under their heads, and more behind. */
 const SPIRES:readonly Rise[]=[[908,-514,14,5,20],[972,-518,17,4.5,18],[1036,-514,13,6,22],[1100,-518,16,5,20],[1166,-522,14,6,22],[940,-450,13,5,20],[1004,-448,16,5,19],[1068,-449,12,6,22],[1132,-448,15,5,20],[1168,-424,13,6,22],[1252,-444,16,5,20],[920,-402,20,6,24],[985,-400,18,6,24],[1048,-396,17,5,22],[1110,-396,19,5,22]];
 /** Sea mounts that stand by themselves out by the rim, whatever lies round them. */
-const PEAKS:readonly Rise[]=[[-752,214,13,12,54],[-776,440,9.5,15,60],[-640,596,11,16,60],[-262,604,13,13,54],[1132,30,11.5,15,56],[416,604,20,12,46]];
+export const PEAKS:readonly Rise[]=[[-752,214,13,12,54],[-776,440,9.5,15,60],[-640,596,11,16,60],[-262,604,13,13,54],[1132,30,11.5,15,56],[416,604,20,12,46]];
 /** Banks out by the rim: broad tops in the light with lanes of sand between their reefs, deep water all round. Middle, half widths (m), how it is turned. */
 export const BANKS:readonly (readonly [number,number,number,number,number])[]=[[-742,-18,56,102,.06],[-724,-226,56,64,-.5],[1142,-168,42,66,.12],[1134,318,50,94,-.05],[1122,540,50,70,.35],[748,590,62,36,1.35],[530,602,96,42,1.52],[-466,604,102,46,1.66]];
 const HOLES:readonly Rise[]=[[962,-262,44,13,33],[1052,-178,36,9,26],[936,-154,31,7,21],[1076,-296,40,11,30],[792,-322,29,6,18],[1012,-118,28,6,18],[1000,-332,33,8,23]];
@@ -145,7 +146,7 @@ const ringOf=(x:number,z:number,p:{x:number;z:number},rx:number,rz:number,yaw:nu
 /** How far out in the bowl of the Night Garden: 0 = its middle, 1 = its rim. */
 export const bowlAt=(x:number,z:number)=>ringOf(x,z,STANDS,STANDS.rx,STANDS.rz,STANDS.yaw,.55)*(1+.03*hills(x,z,12,851));
 function grounds(x:number,z:number,y:number,d:number):number{
- /* Mangrove Roots: a level floor of five metres, a hump under every tree, lanes between them */{const h=HOME['mangrove-roots'];if(Math.abs(x-h.x)<56&&Math.abs(z-h.z)<76){const k=sm(1.55,.94,ringOf(x,z,{x:-10,z:171},34,25,.08,1));if(k>0){const m=bumps(x,z,TREES,4.2);y+=(7.1-1.3*m+.45*hills(x,z,11,801)*(1-m)-y)*k;}}}
+ /* Mangrove Roots: a level floor of five metres, a hump under every tree, lanes between them */{const h=HOME['mangrove-roots'];if(Math.abs(x-h.x)<56&&Math.abs(z-h.z)<76){const k=sm(1.55,.94,ringOf(x,z,{x:woodX(-10),z:woodZ(171)},34,25,.08,1));if(k>0){const m=bumps(x,z,TREES,4.2);y+=(7.1-1.3*m+.45*hills(x,z,11,801)*(1-m)-y)*k;}}}
  /* The Drop-off: a lip, sixteen metres straight down, a ledge to rest on, twenty-one more, and the foot; ribs and gullies all along it */{const h=HOME['drop-off'];if(Math.abs(x-h.x)<130&&Math.abs(z-h.z)<110){const k=sm(98,52,Math.abs(z-h.z)+9*hills(x,z,40,811))*sm(-598,-566,x)*sm(-424,-438,x);if(k>0){
   const rib=Math.sin(z/6.1+1.5*hills(x*.35,z,38,812)),e=d-43-7.5*hills(x*.25,z,52,813)-2.6*rib-1.2*Math.sin(z/2.9+x*.05),low=e+2.2*Math.sin(z/8.3+2.1);
   y+=(4.9+.9*sm(-34,-14,e)-1.0*sm(-13,-5,e)*sm(1.5,-3,e)+.5*hills(x,z,17,814)*sm(-2,-9,e)+16*steep(e,0,9.5)+1.0*sm(9,14,e)+20.5*steep(low,14,12.2)+4.6*sm(26,58,e)+(1.6*hills(x,z,30,815)+.6*hills(x,z,11,816))*sm(25,38,e)-y)*k;}}}
@@ -158,6 +159,7 @@ function grounds(x:number,z:number,y:number,d:number):number{
  /* Deep Vents: black pillows of old lava, a crack as wide as a street with walls on both sides, a mound under every chimney */{const h=HOME['deep-vents'];if(Math.abs(x-h.x)<124&&Math.abs(z-h.z)<124){const k=sm(1.75,.90,ringOf(x,z,h,52,46,RIFT.yaw,1.2));if(k>0){const c=Math.cos(RIFT.yaw),s=Math.sin(RIFT.yaw),u=(x-RIFT.x)*s+(z-RIFT.z)*c,v=(x-RIFT.x)*c-(z-RIFT.z)*s+5*Math.sin(u/19+.8),w=Math.abs(v),long=sm(52,34,Math.abs(u)),p=hills(x,z,7.5,861),pil=1-Math.abs(p);
   y+=(51.5+1.6*hills(x,z,31,862)-1.0*pil*pil*sm(5,10,w)+long*(5.0*sm(9.5,5.0,w)-3.1*sm(7.5,11,w)*sm(24,13,w))-3.0*bumps(x,z,CHIMNEYS,5.2)-y)*k;}}}
  /* Cleaning Station: the top of its sea mount (PEAKS) is a level round with a low rim */{const h=HOME['cleaning-station'];if(Math.abs(x-h.x)<40&&Math.abs(z-h.z)<40){const r=Math.hypot(x-h.x,z-h.z)*(1+.08*Math.sin(3*Math.atan2(z-h.z,x-h.x)+1)),k=sm(21,11,r);if(k>0)y+=(12.4+.35*hills(x,z,9,871)-1.0*sm(8,13,r)*sm(19,14,r)-y)*k;}}
+ /* ?cove=1: the coral bay */if(BAY){const k=bayAt(x,z);if(k>0)y+=(bayDepth(d,hills(x,z,16,881))-y)*k;}
  return y;}
 /** How much the ground of a habitat rules at a place (0..1): no sand waves and no reef of the plan over it; `bare` = how much of its hilltops stay without corals. */
 export const home={k:0,bare:0,/** Old lava: rock all over, sand only in its hollows. */lava:0};
@@ -169,7 +171,7 @@ function raw(x:number,z:number,d:number){const w=share(x,z).slice();let y=0;for(
 /** 1 = the sea the plan of the reefs was drawn for, 0 = the far sea west, south and east of it. */
 export const nearSea=(x:number,z:number)=>sm(-486,-424,x)*sm(1046,984,x)*sm(512,452,z)*/* and north of the surf coast */sm(-420,-360,z);
 /** Metres of water at a point `d` metres off the shore. `shore` tells the distance for another point (a landmark's middle). */
-export function reliefAt(x:number,z:number,d:number,shore:(x:number,z:number)=>number){const b=beach(d);if(d<7)return b;let y=raw(x,z,d);/* the sea near the island, over which one flies most: the plan's reefs are hills from the deep, and the deep between them is not the abyss */const home=nearSea(x,z),seen=Math.max(home,sm(270,205,d)*sm(-420,-360,z));if(y>11&&seen>0){y-=over(y,28,6)*.58*seen;y-=over(y,17,6)*.94*lift(x,z)*seen;}
+export function reliefAt(x:number,z:number,d:number,shore:(x:number,z:number)=>number){let b=beach(d);if(BAY&&d<17){const k=rockBy(x,z);if(k>0)b+=Math.max(0,4.2*(1-Math.exp(-d/1.5))-b)*k;}if(d<7)return b;let y=raw(x,z,d);/* the sea near the island, over which one flies most: the plan's reefs are hills from the deep, and the deep between them is not the abyss */const home=nearSea(x,z),seen=Math.max(home,sm(270,205,d)*sm(-420,-360,z));if(y>11&&seen>0){y-=over(y,28,6)*.58*seen;y-=over(y,17,6)*.94*lift(x,z)*seen;}
  for(let n=0;n<PADS.length;n++){const p=PADS[n],dx=x-p.x,dz=z-p.z;if(Math.abs(dx)>p.r+13||Math.abs(dz)>p.r+13)continue;const k=sm(p.r+13,p.r,Math.hypot(dx,dz));if(k<=0)continue;let l=level.get(n);if(l===undefined){l=0;for(let q=0;q<9;q++){const X=p.x+(q?Math.cos(q*.785)*p.r*.7:0),Z=p.z+(q?Math.sin(q*.785)*p.r*.7:0);l+=raw(X,Z,shore(X,Z))/9;}level.set(n,l);}y+=(l-y)*k;}
  for(const p of RISES){const dx=x-p.x,dz=z-p.z;if(Math.abs(dx)>p.r+SKIRT+22||Math.abs(dz)>p.r+SKIRT+22)continue;const o=outAt(p,x,z),k=sm(p.r+SKIRT,p.r-4,o);if(k>0)y+=(p.y+p.fall*sm(0,p.r+12,o)+(p.lean?Math.max(-4.4,Math.min(4,dx*p.lean[0]+dz*p.lean[1])):0)+.55*hills(x,z,15,633)+.22*hills(x,z,6.5,634)-y)*k;}
  y=grounds(x,z,y,d);return b+(y-b)*sm(7,17,d);}

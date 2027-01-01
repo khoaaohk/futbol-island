@@ -327,13 +327,16 @@ async function smallFilesAhead(m:IslandManifest,o:LoadOptions):Promise<void>{
  * `/island/current.json` -> the folder of the current bake's packs for a look, e.g. `/island/comic-cfd82a5e55/packs/`.
  * current.json is the one mutable file (fetched no-cache); everything under the bake folder is immutable.
  */
+/** ?shore=1 (shoreAll/gate.ts, not imported here): that island's own bake stands in the same pointer as '<look>@up'; none there = the device build. */
+/* lib/newIsland.ts says it; its words again here, because this file is loaded alone */let NEW_ISLAND=false;try{NEW_ISLAND=process.env.NEXT_PUBLIC_NEW_ISLAND==='1';}catch{/* no process */}
+const shorePage=()=>{try{return !!(globalThis as {__fiShore?:unknown}).__fiShore||(/[?&]shore=1(&|$)/.test(location.search)||NEW_ISLAND&&!/[?&]shore=0(&|$)/.test(location.search))&&!/[?&]lag=0(&|$)/.test(location.search);}catch{return false;}};
 export async function resolveIslandBase(look:string,o:LoadOptions&{root?:string}={}):Promise<string>{
- const root=o.root??'/island/';let cur:Record<string,string>;
+ if(!look.endsWith('@up')&&shorePage())return resolveIslandBase(look+'@up',o);const root=o.root??'/island/';let cur:Record<string,string>;
  /* stadium2-land (Dec 10 2026): with lag_stadium2 the switch-on island's own bake (scripts/bake-island.cjs FI_STADIUM2=1: pointer current-s2.json, packs shared in /island/p/); none there = PrebuiltUnavailable = the device build, as for any missing bake */
  /* s2t: lag_stadium2 asked for and the west numbers NOT handed over yet (title prefetch; = stadium2Gate stadium2On()). A missing switch-on
   * pointer / bake then gets the same answer as the loader's stadium2BakeGate: the switch is ignored, the default bake is the right one. */
  const G=globalThis as {__fiStadium2Land?:unknown;__fiStadium2Off?:boolean;__fiS2Ptr?:Promise<{ok:boolean;j:Record<string,string>|null}|null>};let s2t=false;try{const q=location.search;s2t=!G.__fiStadium2Land&&!G.__fiStadium2Off&&!/[?&](lag_stadium2|lag)=0(&|$)/.test(q);}catch{/* no page */}
- const ptr=G.__fiStadium2Land||s2t?'current-s2.json':'current.json',off=()=>{G.__fiStadium2Off=true;return resolveIslandBase(look,o);};
+ const ptr=G.__fiStadium2Land||s2t?'current-s2.json':'current.json',up=look.endsWith('@up'),off=()=>{if(up)throw new PrebuiltUnavailable('no-manifest','no bake for '+look);G.__fiStadium2Off=true;return resolveIslandBase(look,o);};
  /* SPEED-1: the pointer the page has read already (stadium2Land.s2Pointer) */const known=ptr==='current-s2.json'&&!o.fresh&&!o.root?await (G.__fiS2Ptr?.catch(()=>null)):null;
  try{cur=known?.ok&&known.j&&typeof known.j[look]==='string'?known.j:JSON.parse(new TextDecoder().decode(await fetchBytes(joinUrl(root,ptr),{...o,retries:o.retries??1},{cache:'no-cache'})));}
  catch(e){if(e instanceof PrebuiltUnavailable&&e.reason==='aborted')throw e;if(s2t)return off();throw new PrebuiltUnavailable('no-manifest','current.json');}

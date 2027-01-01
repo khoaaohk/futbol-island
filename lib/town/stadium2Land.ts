@@ -261,9 +261,11 @@ export function s2Matchday(approach:MatchdayDef,steps:MatchdayDef):readonly Matc
 /** Fishing spots on the new coast (by id). */
 const S2_IDS:Record<string,object>={'west-cove':S2_SEA.westCove,'north-point':S2_SEA.northPoint,'stadium-rocks':S2_SEA.stadiumRocks,'sunset-shoals':S2_SEA.sunsetShoals};
 export function s2Ids<T extends {id:string}>(l:T[]):T[]{return l.map(e=>{const o=S2_IDS[e.id] as {buoy?:object}|undefined;return o?{...e,...o,...(o.buoy?{buoy:{...o.buoy}}:{})}:e;});}
-/** West station's NPC stand + bench move with the station ((-305,-30) -> S2_WEST_STATION). */
-export function s2Station(stand:Record<string,{x:number;z:number}>,bench:Record<string,{x:number;z:number}>){const dx=S2_WEST_STATION.x+305,dz=S2_WEST_STATION.z+30;
- for(const t of [stand,bench])t.west={...t.west,x:t.west.x+dx,z:t.west.z+dz};}
+/** West station's two islanders (stationNpcs.ts): stationSpot(west, -6.2, 3.3) and (-9, 3.6) on the new line, written out like North's. Dec 31 2026 (owner: "npc is not sitting on bench
+ *  correctly"): they were the old spots moved by S2_WEST_STATION - (-305, -30), but a station stands on the nearest point of its LINE, not on the numbers it was asked for: Kojo sat 1.1 m along
+ *  and 1.5 m across from the bench. tests/seats-built.cjs holds them to the bench that is built. */
+export const S2_WEST_NPC={stand:{x:-400,z:-59.02,yaw:1.584},bench:{x:-399.74,z:-61.82,yaw:-1.557}} as const;
+export function s2Station(stand:Record<string,{x:number;z:number}>,bench:Record<string,{x:number;z:number}>){stand.west={...stand.west,...S2_WEST_NPC.stand};bench.west={...bench.west,...S2_WEST_NPC.bench};}
 /** trainTrack.ts station('west', ...) arguments with the switch on: x, z, towardX, towardZ. */
 export const S2_WEST_STATION_ARGS=[S2_WEST_STATION.x,S2_WEST_STATION.z,S2_WEST_STATION.towardX,S2_WEST_STATION.towardZ] as const;
 /** westParkLayout.ts: the west trail runs from the old ring to the West station stair (not the old beach). */

@@ -34,7 +34,7 @@ const COVER={
  snapIn:'device: snapshot decision (world.ts snapIn, null = static region)',snapLive:'device: snapRegion LIVE objects by name (placeSnapLeftovers)',
  // made in the region, read after the resume point
  ar:'const: KNOCKOUT_ROOF alias (P2b keeps the line)',neon:'shadowed: world.ts:2442 reads a destructured local of the same name',gh:'shadowed: world.ts:2286 local',
- ferry:'live:ferry',lockMaterial:'live:ferry',updateFerry:'live:ferry',destinations:'baked:pre',gardenPlantMaterials:'table:role gardenBedPaint',
+ ferry:'live:ferry',lockMaterial:'live:ferry',updateFerry:'live:ferry',destinations:'baked:pre',gardenPlantMaterials:'table: role gardenBedPaint, empty in the comic look since 6e3e1c5fc (checked below)',old:'shadowed: world.ts mergeBatches reads the parameter of its own arrow (order.forEach((old,i)=>..)); the region\'s two are consts inside blocks',
  coralCay:'handles.farmDecor (coralCay.farmDecor, world.ts:2503, is its only read)',cafe:'live:cafe',westPark:'handles.westPark',plazaFlags:'live:plazaFlags',
  stadium:'handles.stadium',stadiumRoofs:'live:stadiumRoofs',stadiumGateSign:'table:role stadiumGateSign',stadiumGoalNets:'live:stadiumNets',stadiumLights:'live:stadiumLights (+ its lamp sites in handles.lampSites)',
  train:'live:trainTube + live:train (+ handles.trainMoved)',roadJunctions:'baked:pre',signalHeads:'baked:pre',squareArrival:'baked:pre',arcadeDoor:'baked:pre',roofObstacles:'baked:pre',canopies:'baked:pre',
@@ -125,6 +125,7 @@ const COVER={
  const badRole=names.filter(n=>COVER[n]&&COVER[n].startsWith('table:role ')&&!roles[COVER[n].slice(11)]);
  check(!unc.length,`(f) region ${sc.region.join('-')}: ${sc.made.length} names made + ${sc.changed.length} changed in the skipped region and read after the resume point, all covered${unc.length?' UNCOVERED '+unc.join(', '):''}`);
  check(!badLive.length&&!badHandle.length&&!badRole.length,`(f) every cited LIVE id / handle / role exists in the bake${[...badLive,...badHandle,...badRole].length?' BAD '+[...badLive,...badHandle,...badRole].join(', '):''}`);
+ check(!roles.gardenBedPaint,`(f) no beds' own paint in the comic bake, as the cover of gardenPlantMaterials says (${roles.gardenBedPaint||0}); the classic look's balls alone have one`);
  if(stale.length)console.log('       note: coverage entries not read any more: '+stale.join(', '));
  const cats={};for(const n of names){const c=COVER[n]?COVER[n].split(/[: .]/)[0]:'?';cats[c]=(cats[c]||0)+1;}console.log('       by kind '+JSON.stringify(cats));
  // ---- (e) ----

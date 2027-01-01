@@ -21,12 +21,17 @@ const t0=Date.now();
 function bakeS2(){if(process.env.FI_BAKE_S2!=='1')return;const t=Date.now(),s2=path.join(island,'current-s2.json');
  // stadium-land-b: the default's files (everything but comics2-* and current-s2.json) are hashed before and checked after (belt and braces
  // to the jail inside the bake, scripts/bake-s2-jail.cjs); any change = loud failure and the s2 pointer is dropped
- const own=r=>/^[a-z]+s2-/.test(r)||r==='current-s2.json',before=new Map(listFiles(island).filter(r=>!own(r)).map(r=>[r,sha(fs.readFileSync(path.join(island,r)))]));
+ const own=r=>/^[a-z]+s2(up)?-/.test(r)||r==='current-s2.json',before=new Map(listFiles(island).filter(r=>!own(r)).map(r=>[r,sha(fs.readFileSync(path.join(island,r)))]));
  const q=spawnSync(process.execPath,['--expose-gc','--max-old-space-size=4096',path.join(__dirname,'bake-island.cjs')],{cwd:base,stdio:['ignore','pipe','pipe'],timeout:10*60*1000,encoding:'utf8',env:{...process.env,FI_STADIUM2:'1',FI_BAKE_ROOT:''}});
  const hurt=[...before].filter(([r,h])=>{try{return sha(fs.readFileSync(path.join(island,r)))!==h;}catch{return true;}}).map(([r])=>r);
  if(hurt.length){try{fs.rmSync(s2,{force:true});}catch{}console.error(`[bake-island] STADIUM2 BAKE CHANGED THE DEFAULT BAKE (${hurt.length} files, e.g. ${hurt.slice(0,3).join(', ')}): re-run the default prebuild`);process.exitCode=1;return;}
  if(q.status===0&&fs.existsSync(s2))console.log(`[bake-island] stadium2 bake ok in ${((Date.now()-t)/1000).toFixed(0)} s: ${fs.readFileSync(s2,'utf8').slice(0,60)}`);
- else{try{fs.rmSync(s2,{force:true});}catch{}console.warn(`[bake-island] stadium2 bake FAILED (status ${q.status}): the switch-on page device-builds\n${(q.stderr||'').trim().split('\n').slice(-4).join('\n')}`);}}
+ else{try{fs.rmSync(s2,{force:true});}catch{}console.warn(`[bake-island] stadium2 bake FAILED (status ${q.status}): the switch-on page device-builds\n${(q.stderr||'').trim().split('\n').slice(-4).join('\n')}`);return;}
+ /* ?shore=1 (Dec 30 2026): FI_BAKE_SHORE=1 makes the raised island after it, into the same pointer; without it a ?shore=1 page builds its island itself */
+ if((process.env.FI_BAKE_SHORE??(process.env.VERCEL?'1':''))!=='1')return;/* on Vercel always (lib/newIsland.ts) */const t2=Date.now(),was=JSON.parse(fs.readFileSync(s2,'utf8')),u=spawnSync(process.execPath,['--expose-gc','--max-old-space-size=4096',path.join(__dirname,'bake-island.cjs')],{cwd:base,stdio:['ignore','pipe','pipe'],timeout:10*60*1000,encoding:'utf8',env:{...process.env,FI_STADIUM2:'1',FI_SHORE:'1',FI_BAKE_ROOT:''}});
+ let now={};try{now=JSON.parse(fs.readFileSync(s2,'utf8'));}catch{}
+ if(u.status===0&&now['comic@up']&&now.comic===was.comic)console.log(`[bake-island] shore bake ok in ${((Date.now()-t2)/1000).toFixed(0)} s: ${now['comic@up']}`);
+ else{fs.writeFileSync(s2,JSON.stringify(was));console.warn(`[bake-island] SHORE bake FAILED (status ${u.status}): a ?shore=1 page device-builds\n${(u.stderr||'').trim().split('\n').slice(-4).join('\n')}`);}}
 /* FAR-1 (Dec 17 2026): the far layer's ADD-ON files (scripts/bake-island-far.cjs: public/island/far/<sha16>.bin + far/current.json, read
  * only by the camera views' lag_far): made from the finished bakes AFTER the default bake, its cache entry and the s2 bake, so every
  * other file under public/island is exactly what it is without it (checked here: any change = the far files are dropped, loudly).

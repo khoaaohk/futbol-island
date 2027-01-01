@@ -737,9 +737,9 @@ console.log('PASS join-live-game: aimed corners + power shots, shot slow motion 
  // the rooftop: the join check and the pitch bar need the player ON the roof level (not on the street under it), flying over is fine
  {const v=V.liveVenueById('futsal');assert.equal(v.elevation,6);
   for(const sx of [-1,1])for(const sz of [-1,1])assert.equal(V.parkingSurfaceHeight(v.x+sx*(v.width/2+J.JOIN_PITCH_MARGIN),v.z+sz*(v.length/2+J.JOIN_PITCH_MARGIN)),6,'the join margin stays on the roof');
-  assert.match(rt,/&&feetY>\(v\.elevation\?\?0\)-1\)return v;/,'venueAt: a raised pitch only from its own level or above');assert.match(rt,/set feet\(y:number\)\{feetY=y;\}/);
+  assert.match(rt,/&&feetY>venueFloor\(v\)-1\)return v;/,'venueAt: a raised pitch only from its own level or above');assert.match(rt,/set feet\(y:number\)\{feetY=y;\}/);
   assert.match(town,/liveJoin\.feet=groundY;[^\n]*\n\s*const left=liveJoin\.update\(/,'Town writes the feet height before the join update');
-  assert.match(town,/v\.length\/2\+3\)continue;\n[^\n]*\n\s*if\(player\.root\.position\.y<\(v\.elevation\?\?0\)-1\)continue;/,'the pitch bar: same height test');
+  assert.match(town,/v\.length\/2\+3\)continue;\n[^\n]*\n\s*if\(player\.root\.position\.y<venueFloor\(v\)-1\)continue;/,'the pitch bar: same height test');
   assert.match(fr,/touchlineSpot\(p\.x,p\.y,e\.humans\.size,benchPoint,benchMargin\(v\.width\)\)/,'the bench spot in metres per pitch');
   assert(Math.abs(J.benchMargin(V.liveVenueById('7v7').width)-J.BENCH_MARGIN)<.01,'the 7v7 spot is unchanged');
   for(const id of ['futsal','9v9','11v11'])assert(V.VENUES.some(u=>u.id===id),id+' has the island pitch bar (FieldPathCard: Learn + Play when joinable)');

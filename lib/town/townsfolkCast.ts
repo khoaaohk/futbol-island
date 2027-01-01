@@ -37,7 +37,7 @@ export const AGE_PROFILES:Record<Exclude<NpcAge,'adult'>,PlayerProfile>={
 export const townsfolkCastEnabled=()=>typeof window==='undefined'||!/[?&]npcmore=0(&|$)/.test(window.location.search);
 
 type Who={ch:'female'|'male';skin:number;clothing:'classic'|'coast'|'sunset';age:NpcAge;body?:'balanced'|'strong'|'slim';look?:NpcLookOverride};
-type How={pose?:NpcPoseKind;yaw?:number;travel?:'run';/** a lounger's pad top (pose 'lie') */lounger?:number;swim?:NpcSwim};
+type How={pose?:NpcPoseKind;yaw?:number;travel?:'run';/** a lounger's pad top (pose 'lie'), a towel's top (pose 'sit') */lounger?:number;swim?:NpcSwim};
 type Talk=[question:string,answer:string,followQuestion:string,followAnswer:string];
 const face=(skin:number)=>skin<=2?'light' as const:skin<=4?'warm' as const:'deep' as const;
 // Benches (Dec 6 2026): the five islanders who sit on island benches sit where benchSeat(x, z, benchYaw(...)) puts them (lib/town/benchFacing.ts:
@@ -186,7 +186,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'From here I can hear the waves and the beach games. Perfect!'],
   ['Was the 2023 Women’s World Cup a big one?','It was the first with 32 teams, played in Australia and New Zealand. Spain beat England 1–0 in the final in Sydney.',
    'Why do teams have nicknames?','Nicknames like the Football Ferns or the Matildas give fans something to share. Singing them together makes a crowd feel like one team.']),
- folk('beach','lukas','Lukas','Football history fan','SITTING ON A BEACH TOWEL',T2.x,T2.z,{ch:'male',skin:1,clothing:'coast',age:'teen',body:'slim',look:{hair:'tuft',headwear:'bucket'}},{pose:'sit',yaw:Math.PI},
+ folk('beach','lukas','Lukas','Football history fan','SITTING ON A BEACH TOWEL',T2.x,T2.z,{ch:'male',skin:1,clothing:'coast',age:'teen',body:'slim',look:{hair:'tuft',headwear:'bucket'}},{pose:'sit',yaw:Math.PI,lounger:.06},
   'A teenager obsessed with how footballs changed, from laced leather to today.',
   'The 1970 World Cup ball had 32 black and white panels, so it showed up on black-and-white TV.',
   ['Old leather balls soaked up rain and got really heavy. I’m glad mine doesn’t!',
@@ -210,7 +210,7 @@ export const TOWNSFOLK_CAST:NpcDefinition[]=[
    'Look at the island pitches: you can see the light and dark mowing stripes.'],
   ['How do stripes get on the grass?','The mower’s roller bends the grass one way. Mow the next strip the other way, and light bounces off the blades differently, so you see light and dark stripes.',
    'Why water a pitch before a game?','Damp grass helps the ball roll quickly and smoothly, which suits passing teams. Groundskeepers check the weather and how the grass feels first.']),
- folk('beach','ayelen','Ayelén','Keep-ups record keeper','COUNTING WAVES',T4.x,T4.z,{ch:'female',skin:4,clothing:'coast',age:'kid',look:{hair:'ponytail'}},{pose:'sit',yaw:Math.PI},
+ folk('beach','ayelen','Ayelén','Keep-ups record keeper','COUNTING WAVES',T4.x,T4.z,{ch:'female',skin:4,clothing:'coast',age:'kid',look:{hair:'ponytail'}},{pose:'sit',yaw:Math.PI,lounger:.06},
   'A nine-year-old who counts everything: waves, keep-ups and fish at North Beach Rocks.',
   'I’m counting waves. My record for keep-ups is eleven, but sand makes it tricky!',
   ['North Beach Rocks is a fishing spot just along the beach. Fishing needs patience, like waiting for the right pass.',

@@ -20,6 +20,7 @@ function insidePolygon(poly:CayPoint[],x:number,z:number){
  for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)inside=!inside;}
  return inside;
 }
+export const insideRing=insidePolygon;
 const box=(pts:CayPoint[],pad=0)=>({minX:Math.min(...pts.map(p=>p.x))-pad,maxX:Math.max(...pts.map(p=>p.x))+pad,minZ:Math.min(...pts.map(p=>p.z))-pad,maxZ:Math.max(...pts.map(p=>p.z))+pad});
 const inBox=(b:{minX:number;maxX:number;minZ:number;maxZ:number},x:number,z:number)=>x>=b.minX&&x<=b.maxX&&z>=b.minZ&&z<=b.maxZ;
 function segmentDistance(x:number,z:number,a:CayPoint,b:CayPoint){const dx=b.x-a.x,dz=b.z-a.z,t=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz)));return Math.hypot(x-a.x-t*dx,z-a.z-t*dz);}

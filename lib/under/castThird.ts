@@ -3,6 +3,7 @@
  * Book know these homes too. THIRD = what the places have of their own; SHORE_THIRD = off the beaches; the open sea: two more maps of letters over the same squares as castMore.ts.
  * scripts/under/cast-map.cjs draws them (`third write`) from the floor, the way of the Current and who already lives there. tests/under-sealife.cjs checks every home.
  */
+import {inWood} from './coveBay';
 import type {CastEntry} from './castList';
 import {BEACHES,OFFING} from './beachCast';
 export const THIRD_KINDS=['orca','manatee','sea-lion','flying-fish','tuna','grouper','blue-tang','boxfish','trumpetfish','sea-dragon','tiger-shark','sawfish','giant-squid','dumbo','mantis-shrimp','hermit-crab','sea-slug','giant-clam','sea-urchin','oarfish'] as const;
@@ -41,7 +42,7 @@ export const THIRD:readonly CastEntry[]=[
  ...at('nursery',[{kind:'manatee',x:-46,z:344,range:6},{kind:'sea-dragon',x:-55,z:346,up:1.4,by:'grass'},{kind:'boxfish',x:-29,z:350,up:1.2}]),
  ...at('waves',[{kind:'sea-lion',x:189,z:-298,up:5,range:8},{kind:'flying-fish',x:204,z:-334,down:1.2,range:13},{kind:'mantis-shrimp',x:176,z:-284},{kind:'sea-urchin',x:190,z:-315}]),
  // the eight habitats (habitats.ts)
- ...at('roots',[{kind:'manatee',x:-17,z:176,range:5},{kind:'manatee',x:-3,z:160,range:4,big:.85},{kind:'hermit-crab',x:-12,z:165},{kind:'sea-urchin',x:-21,z:161},{kind:'sawfish',x:-31,z:164,up:.8,range:5,big:.8},{kind:'trumpetfish',x:2,z:179,up:1.5},{kind:'sea-slug',x:-6,z:190}]),
+ ...at('roots',inWood([{kind:'manatee',x:-17,z:176,range:5},{kind:'manatee',x:-3,z:160,range:4,big:.85},{kind:'hermit-crab',x:-12,z:165},{kind:'sea-urchin',x:-21,z:161},{kind:'sawfish',x:-31,z:164,up:.8,range:5,big:.8},{kind:'trumpetfish',x:2,z:179,up:1.5},{kind:'sea-slug',x:-6,z:190}])),
  ...at('wall',[{kind:'orca',x:-580,z:34,down:11,range:16},{kind:'tuna',x:-540,z:-34,down:8,range:12},{kind:'tiger-shark',x:-548,z:72,down:21,range:13},{kind:'grouper',x:-468,z:31,up:2,by:'rock'},{kind:'grouper',x:-454,z:2,up:1.8},{kind:'blue-tang',x:-457,z:17,up:1.7,range:3},{kind:'trumpetfish',x:-447,z:12,up:1.6},{kind:'mantis-shrimp',x:-492,z:38},{kind:'oarfish',x:-526,z:27,up:10},{kind:'giant-squid',x:-562,z:32,up:12,range:8},{kind:'sea-urchin',x:-487,z:28}]),
  ...at('flats',[{kind:'giant-clam',x:-541,z:-445},{kind:'giant-clam',x:-520,z:-464},{kind:'giant-clam',x:-553,z:-433},{kind:'sawfish',x:-524,z:-434,up:.8,range:8},{kind:'hermit-crab',x:-526,z:-449},{kind:'hermit-crab',x:-543,z:-462},{kind:'sea-urchin',x:-536,z:-471},{kind:'sea-urchin',x:-505,z:-452},{kind:'sea-slug',x:-559,z:-447},{kind:'sea-lion',x:-577,z:-462,up:3,range:8},{kind:'flying-fish',x:-530,z:-492,down:1.2,range:13},{kind:'mantis-shrimp',x:-517,z:-439}]),
  ...at('rocks',[{kind:'sea-lion',x:-190,z:-420,up:11,range:8,n:2},{kind:'grouper',x:-168,z:-409,up:2,by:'rock'},{kind:'grouper',x:-210,z:-424,up:2,by:'rock'},{kind:'mantis-shrimp',x:-180,z:-417},{kind:'mantis-shrimp',x:-198,z:-394},{kind:'sea-slug',x:-182,z:-439},{kind:'sea-urchin',x:-202,z:-418},{kind:'sea-urchin',x:-170,z:-447},{kind:'hermit-crab',x:-196,z:-441},{kind:'trumpetfish',x:-179,z:-396,up:1.6}]),

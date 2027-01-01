@@ -29,6 +29,8 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
   let crowdLoop:{source:AudioBufferSourceNode;gain:GainNode}|null=null;
   /** The DRIP FC Stadium soundscape (lib/audio/stadiumSound.ts, bound through stadiumHost()): audible() and silence() reach it. */
   let stadium:{active():boolean;stop(now?:boolean):void}|null=null;
+  /** The sea as heard from the land (lib/audio/seaAmbience.ts, bound through seaHost(); ?shore=1). */
+  let sea:{active():boolean;stop(now?:boolean):void}|null=null;
   /** Stopping a sounding oscillator or loop at a non-zero level is a DC step: an audible click. Fade it first. */
   const RELEASE=.04;
   function release(source:AudioScheduledSourceNode,gain:GainNode|null,after?:()=>void){
@@ -85,7 +87,7 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
   const water=createWaterSound({ctx:()=>context,master:()=>master,noise:()=>noise,ok:()=>!!context&&!!master&&context.state==='running'&&!muted&&!idleFaded&&volume>0&&!hidden&&!disposed,changed:()=>{if(!audible())scheduleIdle();}});
   debug.water=water.debug;
   const IDLE_SUSPEND_MS=2000;let musicAudible=false,idleSuspended=false,idleTimer:ReturnType<typeof setTimeout>|undefined;
-  const audible=()=>musicAudible||sources.size>0||!!engine||!!travelHum||!!rush||!!crowdLoop||!!stadium?.active()||water.active();
+  const audible=()=>musicAudible||sources.size>0||!!engine||!!travelHum||!!rush||!!crowdLoop||!!stadium?.active()||!!sea?.active()||water.active();
   function scheduleIdle(){if(typeof setTimeout!=='function')return;if(idleTimer!==undefined)clearTimeout(idleTimer);idleTimer=setTimeout(checkIdle,IDLE_SUSPEND_MS);}
   function checkIdle(){idleTimer=undefined;if(disposed||!context||context.state!=='running')return;if(audible())return;idleSuspended=true;debug.idleSuspends++;void context.suspend().catch(()=>{});}
   function wakeIdle(){if(!idleSuspended||!context||hidden||muted||disposed)return;idleSuspended=false;if(context.state==='suspended')void context.resume().catch(()=>{});}
@@ -98,7 +100,7 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
     if(on===idleFaded||disposed)return;idleFaded=on;debug.idle=on;if(idleFadeTimer!==undefined)clearTimeout(idleFadeTimer);idleFadeTimer=undefined;
     const c=context,g=master;
     if(on){
-      stopEngine();stopTravelHum();stopRush();stopCrowd();stadium?.stop(false);water.stop(false);
+      stopEngine();stopTravelHum();stopRush();stopCrowd();stadium?.stop(false);sea?.stop(false);water.stop(false);
       if(c&&g&&c.state==='running'){const t=c.currentTime;g.gain.cancelScheduledValues(t);g.gain.setValueAtTime(g.gain.value,t);g.gain.linearRampToValueAtTime(0,t+IDLE_FADE);}
       idleFadeTimer=setTimeout(()=>{idleFadeTimer=undefined;if(!idleFaded||!context)return;silence(true);if(context.state==='running'){idleSuspended=true;void context.suspend().catch(()=>{});}},IDLE_FADE*1000+100);
       return;
@@ -209,7 +211,7 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
       case 'twist':tone(700,420,.1,.05,'triangle');tone(980,980,.05,.04,'sine',.09);return;
       // Oct 15 2026 (user: "make the crash landing into water sound more like water"): a synthesized splash, three sizes (waterHud.ts
       // SPLASH_CUES): a low bloop as the body goes under, a slap of noise, the water mass, a spray tail, two bubbles. No samples.
-      case 'splash-soft':case 'splash':case 'splash-big':{const g=kind==='splash-soft'?.7:kind==='splash-big'?1.4:1;
+      case 'splash-far':case 'splash-soft':case 'splash':case 'splash-big':{const g=kind==='splash-far'?gain:kind==='splash-soft'?.7:kind==='splash-big'?1.4:1;
         // Oct 15 2026 (user): no low bloop; a bigger slap and water mass, more spray, bigger bubbles.
         hiss(1300,.14,.34*g);hiss(700,.5,.26*g,.03);hiss(3200,.85,.13*g,.08);hiss(5200,.6,.07*g,.2);
         tone(480,860,.16,.09*g,'sine',.18);tone(620,1040,.14,.08*g,'sine',.33);tone(740,1180,.12,.06*g,'sine',.5);return;}
@@ -463,8 +465,9 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
    sfxOn:()=>!muted&&volume>0&&!disposed,changed:()=>{if(!audible())scheduleIdle();},
    wake:()=>{if(!idleFaded&&idleSuspended&&context?.state==='suspended')wakeIdle();},
    bind:(s:{active():boolean;stop(now?:boolean):void})=>{stadium=s;}};}
+  const seaHost=()=>({...stadiumHost(),bind:(s:NonNullable<typeof sea>)=>{sea=s;}});
   /** Fades live sources out (blur, mute). `now` = hard stop: the page is hiding and the context suspends at once anyway. */
-  function silence(now=false){water.stop(now);stadium?.stop(now);stopEngine();stopTravelHum();stopRush(now?0:RUSH_FADE);stopCrowd(now?0:CROWD_FADE);for(const [source,gain] of sources){release(source,now?null:gain);sources.delete(source);}}
+  function silence(now=false){water.stop(now);stadium?.stop(now);sea?.stop(now);stopEngine();stopTravelHum();stopRush(now?0:RUSH_FADE);stopCrowd(now?0:CROWD_FADE);for(const [source,gain] of sources){release(source,now?null:gain);sources.delete(source);}}
   function setVolume(value:number){if(!Number.isFinite(value))return;volume=Math.max(0,Math.min(1,value));debug.volume=volume;if(volume===0)silence();else resumeRush();if(master&&context)master.gain.setTargetAtTime(level(),context.currentTime,.04);}
   function setMuted(value:boolean){muted=value;debug.muted=value;silence();if(master&&context)master.gain.setTargetAtTime(level(),context.currentTime,.04);if(!value)unlock();}
   /* x1-phone-flow (audit S6): showing again no longer fades out every sound first (silence() ran on visible too): the wake below resumes
@@ -473,7 +476,7 @@ export function createIslandSound(initialMuted=false,initialVolume=.5){
   function dispose(){water.dispose();if(idleFadeTimer!==undefined)clearTimeout(idleFadeTimer);if(idleTimer!==undefined&&typeof clearTimeout==='function')clearTimeout(idleTimer);for(const type of INPUT_EVENTS)document.removeEventListener(type,markInput,{capture:true});document.removeEventListener('fi2-path-cue',pathCue);document.removeEventListener('fi2-job-cue',jobCue);document.removeEventListener('fi2-bottle-pop',bottlePop);document.removeEventListener('fi2-vending-cue',vendingCue);document.removeEventListener('fi2-story-cue',storyCue);disposed=true;debug.disposed=true;silence();if(spare){try{void spare.c.close().catch(()=>{});}catch{}spare=null;}if(context){context.onstatechange=null;void context.close().catch(()=>{});}debug.contextState='closed';}
   /** The sea, once per frame while swimming (a frame with `in:false` winds everything down). */
   function swim(dt:number,frame:WaterSoundFrame){if(frame.in&&idleSuspended&&context?.state==='suspended')wakeIdle();water.update(dt,frame);}
-  return {swim,stadiumCrowd,stadiumHost,waterPlunge:()=>water.plunge(),waterSurface:()=>water.surface(),setMediaPaused(value:boolean){mediaPaused=value;visibility();},debug,getContext,peekContext,prepare,unlock,setMusicAudible,setIdle,ui,sceneHover,ride,move,stair,boundary,fall,land,impact,ball,match,boost,whaleSong,honk,truck,setVolume,setMuted,visibility,silence,dispose};
+  return {swim,stadiumCrowd,stadiumHost,seaHost,waterPlunge:()=>water.plunge(),waterSurface:()=>water.surface(),setMediaPaused(value:boolean){mediaPaused=value;visibility();},debug,getContext,peekContext,prepare,unlock,setMusicAudible,setIdle,ui,sceneHover,ride,move,stair,boundary,fall,land,impact,ball,match,boost,whaleSong,honk,truck,setVolume,setMuted,visibility,silence,dispose};
 }
 
 // ---- lib/audio/waterSound (kept in this file: the tests load islandSound.ts alone) ----

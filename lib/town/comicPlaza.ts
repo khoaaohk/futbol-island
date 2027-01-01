@@ -155,7 +155,7 @@ export function curvedBench(seed:number,radius=4.9,arc=.8):PlazaProp{const b=kb(
   if(i%2===0){const [x,z]=at(radius);scatterSolid.push([x,z,.9,.9]);}}
  for(const s of [-1,1]){const a=s*arc/2,x=Math.sin(a),z=Math.cos(a);b.box(.06,.05,.5,C.iron,x*(radius+.05),.66,z*(radius+.05),0,a);b.cyl(.05,.05,.07,K.yellow,x*(radius-.2),.66,z*(radius-.2),6);}
  return {body:b.done(),solid,scatterSolid};}
-export const KIOSK={w:2.6,d:2,fascia:{w:2.5,h:.35,y:2.6,z:1.075},news:{w:.7,h:.3,y:.62,z:1.025}} as const;
+export const KIOSK={w:2.6,d:2,fascia:{w:2.5,h:.35,y:2.6,z:1.305}/* in front of the cornice, which ran across the letters */,news:{w:.7,h:.3,y:.62,z:1.025}} as const;
 /** "The Back Page": a newspaper / snack kiosk. Board walls with corner posts, a lit hatch full of magazines, a counter with paper
  *  stacks and a sweets jar, a striped awning, a name fascia, a stepped roof with a football finial, magazine racks on both sides,
  *  a postcard spinner and a crate of balls. Front = +z. ~1,500 triangles; the hatch and the pendant bulbs are the lit kit. */
@@ -170,7 +170,7 @@ export function newsKiosk(seed:number):PlazaProp{const b=kb(),g=kb(),W=KIOSK.w,D
  for(const [x,h] of [[-.7,.14],[-.38,.08]] as const){b.box(.3,h,.22,K.white,x,1.135+h/2,D/2+.24);b.box(.31,.02,.23,K.ink,x,1.135+h*.5,D/2+.24);}
  b.cyl(.085,.085,.2,K.glass,.6,1.235,D/2+.24,8).cyl(.09,.09,.04,K.red,.6,1.355,D/2+.24,8);for(let i=0;i<4;i++)b.cyl(.03,.03,.14,pick([K.pink,K.yellow,K.sea,K.orange],seed+i,4),.25+i*.05,1.2,D/2+.3+(i%2)*.05,5);
  // awning, fascia, roof
- b.kit(awning(W+.2,.95,.34,7,c2,K.cream),0,2.4,D/2);b.box(W+.1,.44,.09,K.navy,0,KIOSK.fascia.y,D/2+.02).box(W+.16,.05,.12,K.yellow,0,KIOSK.fascia.y+.24,D/2+.02);
+ b.kit(awning(W+.2,.95,.34,7,c2,K.cream),0,2.4,D/2);b.box(W+.1,.44,.3,K.navy,0,KIOSK.fascia.y,D/2+.145).box(W+.16,.05,.33,K.yellow,0,KIOSK.fascia.y+.24,D/2+.145);
  b.box(W+.5,.1,D+.5,K.cream,0,2.5,-.02);b.add(new T.CylinderGeometry(1.0,1.5,.36,8).scale(1.12,1,.9),c1,0,2.73,0);b.add(new T.CylinderGeometry(.45,1.0,.3,8).scale(1.12,1,.9),K.cream,0,3.06,0);
  b.add(new T.CylinderGeometry(.12,.45,.22,8).scale(1.12,1,.9),c2,0,3.32,0);b.cyl(.03,.03,.2,C.iron,0,3.5,0,5);b.kit(football(.17,K.navy),0,3.72,0);
  // side racks: three rows of magazines each side; a rolled-paper bucket; a postcard spinner; a crate of balls
@@ -238,7 +238,7 @@ export function bulbString(seed:number,to:P3,sag=.4,floor=3,warm=true):PlazaProp
  b.rope([0,0,0],to,sag,.014,C.ink,8);
  for(let i=0;i<n;i++){const u=(i+.5)/n,x=to[0]*u,y=to[1]*u-Math.sin(u*PI)*sag,z=to[2]*u;g.kit(bulb(seed+i*1.9,warm),x,y,z);if(i%3===1)spots.push({x,y:y-.08,z,r:3.4,halo:.5});}
  void floor;return {body:b.done(),glow:g.done(),spots};}
-export const CLOCK={plate:{w:.6,h:.2,y:2.62,z:.05}} as const;
+export const CLOCK={plate:{w:.6,h:.2,y:2.62,z:.1}/* clear of the post on both sides */} as const;
 /** The Kick-Off Clock: a fluted post, a two-faced drum clock set to three o'clock, tick marks, scroll brackets, a ball finial and
  *  a name plate on both sides. */
 export function clockPost(seed:number):PlazaProp{const b=kb(),[c1,c2,cd]=pick(CLUB_SETS,seed,1),Y=3.3;
@@ -248,7 +248,7 @@ export function clockPost(seed:number):PlazaProp{const b=kb(),[c1,c2,cd]=pick(CL
   for(let i=0;i<12;i++){const a=i/12*PI*2;b.box(i%3?.025:.045,i%3?.07:.11,.012,cd,Math.sin(a)*.34,Y+Math.cos(a)*.34,z+s*.006,0,0,-a);}
   b.box(.05,.3,.014,C.ink,0,Y+.13,z+s*.01).box(.2,.06,.014,C.ink,s*.09,Y,z+s*.012);b.cyl(.035,.035,.03,c1,0,Y,z+s*.012,6);}
  for(const s of [-1,1]){b.add(new T.TorusGeometry(.16,.02,4,8,PI),C.iron,s*.3,2.84,0,0,0,s>0?0:PI);}
- b.cyl(.03,.03,.14,C.iron,0,Y+.52,0,5);b.kit(football(.13,K.navy),0,Y+.7,0);const P=CLOCK.plate;b.box(P.w+.08,P.h+.08,.08,cd,0,P.y,0);
+ b.cyl(.03,.03,.14,C.iron,0,Y+.52,0,5);b.kit(football(.13,K.navy),0,Y+.7,0);const P=CLOCK.plate;b.box(P.w+.08,P.h+.08,.19,cd,0,P.y,0);
  return {body:b.done(),signs:[{r:'clock',w:P.w,h:P.h,x:0,y:P.y,z:P.z,yaw:0},{r:'clock',w:P.w,h:P.h,x:0,y:P.y,z:-P.z,yaw:PI}],solid:[[0,0,.5,.5]]};}
 export const PILLAR={r:.7,poster:{w:.48,h:.672,y:1.5}} as const;
 /** A notice pillar: an eight-sided drum on a dark base, four match posters (lettering quads) and four painted bills between them,
@@ -284,13 +284,13 @@ export function kickWall(seed:number):PlazaProp{const b=kb(),W=KICK_WALL,L=W.len
  b.add(new T.PlaneGeometry(L-.5,h-.9,12,1),(x)=>Math.floor((x+L)/((L-.5)/12))%3===0?c1:Math.floor((x+L)/((L-.5)/12))%3===1?'#f3e7d0':c2,0,W.mural.y,-z-.006,0,PI);b.add(new T.PlaneGeometry(W.mural.w+.2,W.mural.h+.06),K.navy,0,W.mural.y,-z-.012,0,PI);
  b.box(W.rules.w+.08,W.rules.h+.08,.03,K.navy,gw/2+.62,W.rules.y,z+.012);
  return {body:b.done(),signs:[{r:'mural',w:W.mural.w,h:W.mural.h,x:0,y:W.mural.y,z:-z-.02,yaw:PI},{r:'rules',w:W.rules.w,h:W.rules.h,x:gw/2+.62,y:W.rules.y,z:z+.032,yaw:0}],solid:[[0,0,L+.6,t+.3]]};}
-export const SCORE_POST={w:.9,h:.45,y:2.1} as const;
+export const SCORE_POST={w:.9,h:.45,y:2.1,z:.075} as const;
 /** The keepy-uppy scoreboard post: a board with the record (lettering, both sides) under a little roof, and a ball on a cord
  *  hanging from a bracket at foot height: the classic keepy-uppy trainer. */
 export function keepyUppyPost(seed:number):PlazaProp{const b=kb(),S=SCORE_POST,[c1,c2,cd]=pick(CLUB_SETS,seed,1);
- b.cyl(.1,.14,.3,cd,0,.15,0,6).cyl(.055,.055,2.4,C.iron,0,1.4,0,6).box(S.w+.12,S.h+.12,.07,cd,0,S.y,0).box(S.w+.3,.06,.3,c1,0,S.y+S.h/2+.12,0,0,0,0).box(S.w+.1,.05,.2,c2,0,S.y+S.h/2+.17,0);
+ b.cyl(.1,.14,.3,cd,0,.15,0,6).cyl(.055,.055,2.4,C.iron,0,1.4,0,6).box(S.w+.12,S.h+.12,.14,cd,0,S.y,0).box(S.w+.3,.06,.3,c1,0,S.y+S.h/2+.12,0,0,0,0).box(S.w+.1,.05,.2,c2,0,S.y+S.h/2+.17,0);
  b.beam([0,1.6,0],[.75,1.72,0],.035,.035,C.iron).beam([.75,1.72,0],[.75,.62,0],.014,.014,K.rope);b.kit(football(.11,K.red),.75,.52,0);
- return {body:b.done(),signs:[{r:'score',w:S.w,h:S.h,x:0,y:S.y,z:.04,yaw:0},{r:'score',w:S.w,h:S.h,x:0,y:S.y,z:-.04,yaw:PI}],solid:[[0,0,.34,.34]]};}
+ return {body:b.done(),signs:[{r:'score',w:S.w,h:S.h,x:0,y:S.y,z:S.z,yaw:0},{r:'score',w:S.w,h:S.h,x:0,y:S.y,z:-S.z,yaw:PI}],solid:[[0,0,.34,.34]]};}
 /** The busker's spot: a round rug, a stool with a guitar leaning on it, an open case with coins, a little amp and a hat. */
 export function buskerSpot(seed:number):PlazaProp{const b=kb(),c=pick([K.coral,K.teal,K.violet],seed,1);
  disc(b,1.25,c,0,0,.012,16);ringFlat(b,.95,1.08,K.cream,0,0,.022,16);ringFlat(b,.3,.38,K.cream,0,0,.022,10);

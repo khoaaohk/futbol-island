@@ -39,7 +39,7 @@ export interface EmoteBubbles {
 const SIZE = .72;
 export function createEmoteBubbles(scene: T.Scene): EmoteBubbles {
   const comic = comicPlates();
-  const root = new T.Group(); root.name = 'emote-bubbles'; scene.add(root);
+  const root = new T.Group(); root.name = 'emote-bubbles'; root.userData.landmark = true; /* its spark ring lies at 0,0: the low views' content gate (camViews/content.ts) judged the group by it and hid every bubble shown far from there */ scene.add(root);
   const makeSprite = () => { const s = new T.Sprite(new T.SpriteMaterial({transparent: true, depthWrite: false,toneMapped:!comicPlates()})); s.visible = false; s.raycast = () => {}; s.renderOrder = 3; solidPlate(s); root.add(s); return s; };
   const slots = [0, 1].map(() => ({copies: Array.from({length: BUBBLE_COPIES}, makeSprite), age: 0, seconds: 0, on: false, x: 0, y: 0, z: 0, seed: 0}));
   const fr: BubbleFrame = {visible: false, dx: 0, dy: 0, scale: 1, opacity: 0};

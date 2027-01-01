@@ -49,7 +49,7 @@ ok('on: no path costs more than the shipped one (static estimate, tests/water-tr
 
 ok('the old strip text is a lazy file in the browser: only fetched with the switch off, before the island is built',()=>{
  {const m=/NormalModuleReplacementPlugin\(\/\[\\\\\/\]\(([\w|]+)\)\$\/, r => \{ r\.request = r\.request \+ '\.web'/g,C=src('next.config.mjs');assert([...C.matchAll(m)].some(q=>['oldStrip','walls'].every(n=>q[1].split('|').includes(n))),'the browser gets the .web twins of oldStrip and walls');}assert.match(src('lib/graphics/oldStrip.web.ts'),/=\{make:null\};[\s\S]*import\('\.\/oldStripText'\)/);
- assert(!/oldStripText/.test(src('lib/graphics/islandShore.ts').replace(/\/\*[\s\S]*?\*\//g,'')),'islandShore.ts never imports the text itself');assert.match(src('components/root/gameLoader.ts'),/lagOn\('islandsea'\)\?math1:[^\n]*loadOldStrip\(\)/);});
+ assert(!/oldStripText/.test(src('lib/graphics/islandShore.ts').replace(/\/\*[\s\S]*?\*\//g,'')),'islandShore.ts never imports the text itself');assert.match(src('components/root/gameLoader.ts'),/const mathC=coveWanted\(location\.search\)\?[^\n]*:math1;/,'?cove=1 waits its turn before it; without it nothing is added');assert.match(src('components/root/gameLoader.ts'),/const math=lagOn\('islandsea'\)\?mathC:\(mathC\?\?Promise\.resolve\(\)\)[^\n]*loadOldStrip\(\)/);});
 
 ok('the waves: an endless, uneven rhythm; no slot is taken from a wave that still shows; the run-up stays on the strip',()=>{
  const I=createLoader()('lib/graphics/islandSea.ts'),U={uSeaA:{value:Array.from({length:I.WAVES},()=>new T.Vector4())},uSeaB:{value:Array.from({length:I.WAVES},()=>new T.Vector4(1,1,1,0))},uSeaT:{value:new T.Vector4()},uSeaS:{value:new T.Vector4()}},sea=I.createIslandSea(5,U);

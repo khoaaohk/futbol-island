@@ -49,8 +49,8 @@ export function createFocusMode(scene:T.Scene,renderer?:{render:(scene:T.Scene,c
  /** Fill `skip` for this session (the backdrop is ready). */
  function plan(){
   skip.length=0;near=new Set();
-  const boxes=new Map(backdrop!.cells().map(c=>[c.key,c.box]));
-  for(const o of scene.children)if(isChunk(o)){const key=chunkCellKey(o);if(near.has(key)||cellNear(key,boxes))near.add(key);else skip.push(o);}
+  const boxes=new Map(backdrop!.cells().map(c=>[c.key,c.box])),lazy=isLazyBackdrop(backdrop);
+  for(const o of scene.children)if(isChunk(o)&&!(lazy&&o.userData.mergeIndex===undefined)/* the cove, the west cliffs and their plants are made on the page (?cove=1, ?shore=1): a backdrop out of the ready-made packs does not have them, so they stay */){const key=chunkCellKey(o);if(near.has(key)||cellNear(key,boxes))near.add(key);else skip.push(o);}
   stats.chunksHidden=skip.length;stats.nearCells=near.size;
   // Beach umbrella canopies (the backdrop copies them into their cell).
   for(const o of scene.children)if(o.type==='Group'&&!o.name)o.traverse(c=>{if(c instanceof T.Mesh&&c.userData.umbrellaAnimated){c.getWorldPosition(wp);if(!near.has(Math.floor(wp.x/50)+':'+Math.floor(wp.z/50)))skip.push(c);}});

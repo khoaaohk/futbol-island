@@ -1,5 +1,5 @@
 import {groundLift} from './elevation';
-import {lawnRise} from './townDepth';
+import {groundAt,lawnRise} from './townDepth';
 import {nearWestWall} from './westElevation';
 import {scatterRects} from './scatterFootprint';
 import './westElevation';
@@ -11,10 +11,11 @@ import {ISLAND_SHORE,INTERIOR_GRASS,onIsland,shoreSandWidth} from './shoreline';
 import {VENUES} from './venues';
 import {trackNearest} from './trainTrack';
 import {lagOn} from '../lagSwitches';
+import {cove} from './shoreHills/gate';
 /** Nov 23 2026 (owner: debris poking through by the line): no decal, pebble, shell or tuft within LINE_CLEAR m of the Island Line's
  *  centre (ballast foot ~1.9 m + 3 m). */
 export const LINE_CLEAR=4.9;const offLine=(x:number,z:number)=>!trackNearest(x,z,LINE_CLEAR);
-import {CAY_SAND,CAY_LAWN,CAY_SHORE,CAY_CENTER,BEACH_COURT,ROUNDABOUT,CAY_BOULEVARD} from './coralCay';
+import {onCourtBeach,CAY_SAND,CAY_LAWN,CAY_SHORE,CAY_CENTER,BEACH_COURT,ROUNDABOUT,CAY_BOULEVARD} from './coralCay';
 import {SUMMIT_SHORE,coastRadius,beachWidth,SUMMIT_BOX,SUMMIT_CENTER,SUMMIT_PATHS,SUMMIT_PITCH,SUMMIT_VISUAL_DROP,beachPoint,onSummitIsle,summitGround,summitSlope,summitTrailDistance} from './summitIsle';
 
 /**
@@ -26,7 +27,7 @@ import {SUMMIT_SHORE,coastRadius,beachWidth,SUMMIT_BOX,SUMMIT_CENTER,SUMMIT_PATH
  *  Their plots carry their own dressing, the same as in the building view: no weed, log or pebble of the island's between the castle and the water. */
 export const CASTLE_PLOTS:readonly (readonly [number,number,number,number])[]=[[-132.88,-217.47,-.0553,-.9985],[77.88,-236.65,.0174,-.9998],[-10.21,116.95,-.4373,.8993],[138,233.07,.0377,.9993],[579.92,-258.68,.1086,-.9941],[523.93,223.22,-.3371,.9415],[-170.13,146.21,.1483,.9889],[610.55,-29,-.9874,.1584]];
 export const onCastlePlot=(x:number,z:number)=>CASTLE_PLOTS.some(([X,Z,sx,sz])=>{const u=x-X,v=z-Z,in1=-(u*sx+v*sz),along=u*sz-v*sx;return Math.abs(along)<9&&in1>-8&&in1<8;});
-export type DecalWorld={obstacles:Rect[];buildings:Rect[];roads:Rect[];surfaceAreas:Rect[]};
+export type DecalWorld={obstacles:Rect[];buildings:Rect[];roads:Rect[];surfaceAreas:Rect[];/** other ground that is drawn paved (junctions, the square's plate, the lawns' stepping stones): nothing grows there */paved?:readonly Rect[]};
 const SEEDS={main:20261017,cay:20261018,summit:20261019};
 const centroid=(ring:Pt[])=>({x:ring.reduce((a,p)=>a+p.x,0)/ring.length,z:ring.reduce((a,p)=>a+p.z,0)/ring.length});
 
@@ -72,8 +73,24 @@ export function planIslandDecals(w:DecalWorld):{main:DecalPlan;cay:DecalPlan;sum
   const before=openCoverage(scan,small),after=openCoverage(scan,[...small,...plan.macro]),big=scan.largest;
   plan.open={openCells:scan.openCells,openArea:scan.openArea,regions:scan.regions.length,largestCells:big?big.cells:0,largestKind:big?big.kind:'',largestAt:big?[Math.round(big.cx),Math.round(big.cz)]:[],grassLargest:(g=>g?[g.cells,Math.round(g.cx),Math.round(g.cz)]:[])(scan.regions.filter(r=>r.kind==='grass').sort((a,b)=>b.cells-a.cells)[0]),sandCells:scan.cells.filter(c=>c.kind==='sand').length,grassCells:scan.cells.filter(c=>c.kind==='grass').length,
    coverageBefore:+before.ratio.toFixed(3),coverageAfter:+after.ratio.toFixed(3),macro:plan.macro.length} as OpenSummary;}
+ /* the cove (?cove=1): no pebbles or rocks of eight flat sides on its sand and slopes, no weed on ground that stands above the tide */
+ const C=cove();if(C){const m=plans.main;m.stones=m.stones.filter(s=>!C.inLimit(s.x,s.z));m.macro=m.macro.filter(s=>!C.inLimit(s.x,s.z)||s.k!=='rock'&&(s.k!=='weed'||C.coveGround(s.x,s.z)<.2));}
  if(lagOn('sand'))for(const p of [plans.main,plans.cay,plans.summit]){const off=(s:{x:number;z:number})=>!onCastlePlot(s.x,s.z);p.stones=p.stones.filter(off);p.tufts=p.tufts.filter(off);p.flowers=p.flowers.filter(off);p.macro=p.macro.filter(off);}
+ onGrass(w,s,plans);
  return plans;
+}
+/** Dec 30 2026 (owner: flowers and tufts belong on the grass, not on a walkway, a kerb or a gutter): a tuft or a flower with anything paved within GRASS_R m
+ *  goes to the nearest grass. Asked of the ground as it is drawn (townDepth.ts groundAt), so it follows wherever the streets go. The others stay where they were. */
+export const GRASS_R=.6;
+/** laid in no list of its own; on Coral Cay: the seaside café's lower deck, the station's south apron; and the Student Centre's stepping stones (lawnLife.ts: a phone with the ready-made island does not know its stones) */
+const LAID:readonly Rect[]=[{x:-67.63,z:8.43,w:1.56,d:.9}/* the front step of The Grocer */,{x:692.8,z:-90.4,w:5.2,d:3.2},{x:526.1,z:-147.3,w:19.4,d:8.7},{x:192,z:115.3,w:7.4,d:1.8}];
+function onGrass(w:DecalWorld,s:ReturnType<typeof setups>,plans:{main:DecalPlan;cay:DecalPlan;summit:DecalPlan}){
+ const paved=new RectIndex([...w.paved??[],...LAID,...w.surfaceAreas.filter(a=>(a as {kind?:string}).kind==='pitch').map(a=>({x:a.x,z:a.z,w:a.w+7,d:a.d+7}))],GRASS_R),turn=[0,1,2,3,4,5,6,7].map(k=>[Math.cos(k*.785)*GRASS_R,Math.sin(k*.785)*GRASS_R]);
+ const street=(x:number,z:number)=>{const g=groundAt(x,z);return !!g&&g.sort!=='lawn';};
+ const clean=(x:number,z:number)=>!paved.blocked(x,z)&&!street(x,z)&&!turn.some(([a,b])=>street(x+a,z+b));
+ for(const n of ['main','cay','summit'] as const){const i=s[n],p=plans[n],lawn=(x:number,z:number)=>n==='summit'||!turn.some(([a,b])=>i.ground(x+a,z+b)!=='grass'||onCourtBeach(x+a,z+b))/* not on sand */;for(const list of [p.tufts,p.flowers])for(let k=list.length-1;k>=0;k--){const q=list[k];if(clean(q.x,q.z)&&lawn(q.x,q.z))continue;let to:Pt|null=null;
+   for(let r=.5;r<=40&&!to;r+=.4)for(let a=0,m=Math.ceil(r*5);a<m;a++){const x=q.x+Math.cos(a/m*6.283)*r,z=q.z+Math.sin(a/m*6.283)*r;if(clean(x,z)&&i.ground(x,z)==='grass'&&lawn(x,z)&&!s.macroBlocked.blocked(x,z)&&offLine(x,z)&&!list.some(o=>o!==q&&Math.hypot(o.x-x,o.z-z)<.3)){to={x,z};break;}}
+   if(to)list[k]={...q,x:to.x,z:to.z,y:i.y(to.x,to.z,'grass')};else list.splice(k,1);}}
 }
 function planSmallDecals(w:DecalWorld):{main:DecalPlan;cay:DecalPlan;summit:DecalPlan}{
  const venues:Rect[]=VENUES.map(v=>({x:v.x,z:v.z,w:v.width+6,d:v.length+6}));

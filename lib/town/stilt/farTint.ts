@@ -1,0 +1,6 @@
+/** The far form takes its colours from the near one: measured part by part by scripts/stilt-far.cjs (what of the near house stands behind each flat piece, its mean colour and how much lamp light lies on it), kept in far.data.ts. */
+import {GLOW,type Kit} from './kit';
+/** The flat pieces of corners [a, b): runs of triangles that share corners. */
+export function pieces(K:Pick<Kit,'main'>,ranges:readonly (readonly [number,number])[]){const out:[number,number][]=[];for(const [a,b] of ranges){let lo=-1,hi=-1;for(let i=0;i<K.main.length;i+=3){const x=Math.min(K.main[i],K.main[i+1],K.main[i+2]),y=Math.max(K.main[i],K.main[i+1],K.main[i+2]);if(x<a||x>=b)continue;if(x>hi){if(lo>=0)out.push([lo,hi]);lo=x;hi=y;}else hi=Math.max(hi,y);}if(lo>=0)out.push([lo,hi]);}return out;}
+/** `data`: four signs a piece (red, green, blue as square roots, lamp light / 2), each 0..63 from ';'. A table of another length is an old one: the drawn colours stay (the test says so). */
+export function tint(K:Kit,ranges:readonly (readonly [number,number])[],data:string){const l=pieces(K,ranges);if(data.length!==l.length*4)return false;l.forEach(([a,b],i)=>{const q=[0,1,2,3].map(k=>(data.charCodeAt(i*4+k)-59)/63);for(let c=a;c<=b;c++){for(let k=0;k<3;k++)K.col[c*3+k]=q[k]*q[k];if(K.T[c*4+2]!==GLOW)K.T[c*4+3]=q[3]*2;}});return true;}

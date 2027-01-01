@@ -7,6 +7,7 @@
 // checks run at most 5 times a second.
 import {fingerId} from '../../fingerId';import {createOwnCams,type LowCam} from './ownCams';
 import {createRideClear} from './rideClear';
+import {aimHole,holeMaterial,addBoard,addShade,stepShades} from '../viewHole';
 import {createDirector,boxGrid,VIEWS,DEFAULT_VIEW,VIEW_LABEL,LOW_FAR,LAND_GUARD,XS_CAP,NEAR_HIDE,type ViewId,type CtlId,type CtlBack,type Frame,type Cam,type ArmCtx,type Box,type Grid,GET_OFF,LOOK,lookShare} from './core';
 /* FAR-2: the far layer's code rides in this (lazy) chunk: its own chunk cost +8 B of first load (the webpack runtime's chunk map) */
 import {createFarLayer,farComic,type FarLayer} from './far';
@@ -14,8 +15,9 @@ import {createTierCtl,tierClass,tierInputs,tierQuery,tierMem,MID} from './tier';
 import {createContentGate,contentDist,camFar,CAM_FAR,STADIUM_PAD,CONTENT_K,shadowCap,shadowAim,BUDGET,type Node as CNode} from './content';
 import {propCamBoxes,carPieces,CAR_CAM,carAxis,vendingCamBoxes,splitEaves,type CarBox} from './props';/* CAM-FIX-6 (C), CAM-FIX-7 */
 import {installRoofSlope} from '../roofSlope';import {conductor} from '../../conductor';/* ROOF-1: no imports of its own (nothing first-load) */
-import {awningBoxes} from './awnings';/* CTL-2 (1): the comic facades' awnings as camera boxes */
+import {shore} from '../shoreAll/gate';import {awningBoxes} from './awnings';/* CTL-2 (1): the comic facades' awnings as camera boxes */
 import {light2Wanted,light2Look} from './light2';/* LIGHT-2: the round-2 character light values (DARK, ?lag_light2=1) */
+import {createRideSoft} from './rideSoft';/* RIDE-SOFT: no imports of its own */
 import {gaitFrame} from './gait';/* WALK-1/2: the smooth boot plant + touch accent (player.ts GaitSlot on the local rig) + the ball as drawn, switch on only */
 /* CAM-P0b: this chunk imports NOTHING the first-load chunks also use (each shared module made webpack regroup the Game chunk set:
    +330 B gzip before the first frame), and carries its CSS as a string (no CSS chunk = no entry in the webpack runtime's CSS map).
@@ -32,6 +34,11 @@ export const S2_BOWL_BOX:Box={x:S2.x,z:S2.z,w:S2.bowlW,d:S2.bowlL,floor:-1,top:2
 /** CAM-P0f: the bowl's rounded corners (radius ~46 m: Gate B sits on the corner wall 13.4 / 14 m in from the box corner) as three boxes:
  *  the full box's square corners pulled the Behind you arm to 0 m just outside Gate B (walker hidden). */
 const S2_CR=46,S2_CI=13.5;export const S2_BOWL_BOXES:Box[]=[{...S2_BOWL_BOX,d:S2.bowlL-2*S2_CR},{...S2_BOWL_BOX,w:S2.bowlW-2*S2_CR},{...S2_BOWL_BOX,w:S2.bowlW-2*S2_CI,d:S2.bowlL-2*S2_CI}];
+/** VIEW-FIX (Dec 31 2026): the bowl's rounded corners (r S2_CR) up to the drawn wall: the boxes above leave up to 12 m of it out, so with the player just outside a corner the lens stood in the stadium, behind the wall's ribs. Slices `w` m wide, 4 m deep;
+ *  none at the corner gates (`gate`, deg from the long side's normal: there the way is open). ?shore=1 only (armCtx) */
+export const S2_ARC={w:2.4,gate:[35,54]} as const;
+export const S2_ARC_BOXES:readonly Box[]=(()=>{const o:Box[]=[],R=S2_CR,{w,gate}=S2_ARC,cx=S2.bowlW/2-R,cz=S2.bowlL/2-R,rad=Math.PI/180;for(const a of [1,-1])for(const b of [1,-1])for(const side of [0,1]){const end=side?R*Math.sin(gate[0]*rad):R*Math.cos(gate[1]*rad);
+ for(let u=0;u<end;u+=w){const v=Math.min(w,end-u),m=u+v/2,h=Math.sqrt(R*R-m*m);o.push(side?{x:S2.x+a*(cx+h-2),z:S2.z+b*(cz+m),w:4,d:v,floor:-1,top:28}:{x:S2.x+a*(cx+m),z:S2.z+b*(cz+h-2),w:v,d:4,floor:-1,top:28});}}return o;})();
 /** CAM-P0k (audit 2 M8: Close dragged round at the stadium's arrival spot: a dark canopy top in no camera box hid the walker): the new
  *  stadium's overhead pieces (stadium2/dress.ts 6 + storeFronts.ts; baseY 4.2): the Main Entrance's black canopy (5 m out of the east
  *  wall at x -205, 15 m wide, its top 13.35 m), the West Gate's (3.5 m, 13 m wide, 12.75 m) and the two shop awnings + name boards on the
@@ -149,6 +156,9 @@ type RoofRt={/** ONE-ARM: the bare ground (Town: venues.ts fieldSurfaceHeight; n
 /** ROOF-1: the walkable surface: __fi2.rooftop (dev hosts) or Town's own (CX.r, every host: on futbolisland.app __fi2.rooftop is absent,
  *  so the views had no ground / floor there before ROOF-1). */
 let RT:RoofRt|null=null;const rtop=():RoofRt|undefined=>((g.__fi2?.rooftop as RoofRt|undefined)??RT??undefined);/* Town passes its PerspectiveCamera-typed object */
+ /* The west cliffs (?shore=1): who is more than 3 m under a rock's top finds the sea there, not the rock (the arch: shoreWest/index.ts groundFor), and bare rock is no ground at all. So on a leap off a brink, and for a swimmer at a cliff's foot, the arm went into the stone: the player
+    hidden, then the rock from inside (audit, Dec 31 2026). The arm knows the rock itself, but for what hangs over it (the arch). Asked with the ground, so held cell by cell; the switch's global read as it stands, as RIDE-SOFT below. */
+ let feet=0;const westRock=(x:number,z:number)=>x>-344?NaN:(globalThis as {__fiCove?:{WEST?:{rockTop?:(x:number,z:number,h:number)=>number}}|null}).__fiCove?.WEST?.rockTop?.(x,z,feet)??NaN;
 type G=typeof globalThis&{__ct?:unknown;__fiCV?:Runtime;__fi2?:Fi2;__fiStadium2Land?:{S2RT?:{hub?:{view:()=>string}|null}}|null};
 const g=globalThis as G;
 /** Places that keep their own camera (owner Dec 16): the stadium that is actually in the world. CAM-P0c: the new stadium (its land
@@ -208,7 +218,9 @@ let groundFrom=0,floorY=0,waterFloor=-50,trainNear=false;
  *  nearly down to the ground, the round and wide ones over the lower third; palms as everywhere. top = the drawn top (on the main island it is the ball's rest, .7 m under it) */
 export function hillCrown(kind:string,x:number,z:number,q:number,vw:number,base:number,top:number):Box&{low?:boolean}{const h=top-base,palm=kind==='palm',slim=!palm&&q<.112,r=vw*(slim?.6:CROWN.reach);
  return {x,z,w:r,d:r,low:!palm,floor:palm?Math.max(base+Math.min(CROWN.floor,h*.6),top-vw*CROWN.drop):top-h*(slim||q>.151?.79:.65),top:top+(palm?CROWN.top:.2)};}
-export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROWN={reach:.8,floor:2.1,drop:.55,top:.9};
+export const CROWN_KINDS=new Set(['tree','palm','fruit-tree','small-tree']),CROWN={reach:.8,floor:2.1,drop:.55,top:.9,/** a broad tree's lowest leaves, as a share of its height (measured on 150 drawn ones: .40 to .56) */hang:.42};
+/** Weeping willows (comicParkDress.ts, kind 3): x, z of the trunk's head, height. Their strands hang nearly to the ground, so for the lens they are a wall, as a pine is; no other list knows them. ?shore=1 only */
+export const WILLOWS:readonly (readonly [number,number,number])[]=[[-188.15,96.74,6.6]];
 const TRAIN_OUT={k:0,x:0,u:0,y:0};
 /** CAM-FIX-7 (2): the cars of the trains within CAR_REACH m, as camera boxes in the walls grid (props.ts carPieces), refilled every frame
  *  while a train is near (trainNear: the usual frame has none and does nothing). From the train system's own car matrices
@@ -249,7 +261,8 @@ export function comicLook(){try{const look=new URLSearchParams(typeof location==
  *  walk-away 1.03 s vs 0.05) and the walker was still hidden behind the awning at 180 deg in both: dropped (off) until the awning case
  *  has a better answer. awnings.ts stays (lazy chunk; tests/ctl2.cjs C1 keeps the table true to the facades). */
 export const CTL2_AWNINGS=false;
-let cwCan:Grid|undefined;const cwCanopyGrid=()=>cwCan??=boxGrid(awningBoxes());/* CAM-WALLS: built once (122 rows) */
+const risen=<B extends Box>(l:readonly B[]):B[]=>{const S=shore();return S?l.map(b=>{const u=S.townLift(b.x,b.z);return u?{...b,floor:(b.floor??0)+u,top:(b.top??0)+u}:b;}):l as B[];};/* ?shore=1: boxes written with today's heights stand on the raised town and stadium */
+let cwCan:Grid|undefined;const cwCanopyGrid=()=>cwCan??=boxGrid(risen(awningBoxes()));/* CAM-WALLS: built once (122 rows) */
 function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's scheme bit for bit) */){
  let key='',ctx:ArmCtx|undefined;
  return ()=>{const w=g.__fi2?.world;if(!w)return ctx;const P0=g.__fi2?.player?.root.position,pin=!!s2Land()&&!!P0&&inBowl(P0.x,P0.z,0);/* CAM-P0k: inside the bowl its solid camera box is not a wall (Close on the pitch rose to a top-down view) */
@@ -260,13 +273,13 @@ function armCtx(awn=true/* CTL-2: the awning boxes (not for ?ctl=a: today's sche
      canopy whatever its height (rooftopTravel surface: landableDeckHeight ignores `from`), so a crown under a deck, and the arm's "ground"
      under an awning, read the deck. A surface that IS a slab's top is not ground: the lowest surface just outside the slab is */
   const onSlab=(x:number,z:number,y:number)=>slabG.query(x,z,0).some(b=>Math.abs((b.top??0)-.3-y)<.6&&Math.abs(x-b.x)<=b.w/2&&Math.abs(z-b.z)<=b.d/2);
-  const crowns:Box[]=[],sf=rtop(),hillTrees=oneWanted();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){if(hillTrees&&a.baseY!==undefined){/* ONE-ARM: their height counted twice (72 trees on Summit, the Cay and the main island stood up to 50 m too high for the camera: one filled half the picture and hid the player) */crowns.push(hillCrown(a.kind,a.x,a.z,(a.w??0)/a.visualW,a.visualW,a.baseY,a.canopyHeight));continue;}let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,a.canopyHeight-a.visualW*CROWN.drop),top:gy+a.canopyHeight+CROWN.top});}
+  const crowns:Box[]=[],sf=rtop(),hillTrees=oneWanted(),S=shore();for(const a of w.assets??[])if(CROWN_KINDS.has(a.kind)&&a.visualW&&a.canopyHeight){if(hillTrees&&a.baseY!==undefined){/* ONE-ARM: their height counted twice (72 trees on Summit, the Cay and the main island stood up to 50 m too high for the camera: one filled half the picture and hid the player) */crowns.push(hillCrown(a.kind,a.x,a.z,(a.w??0)/a.visualW,a.visualW,a.baseY,a.canopyHeight));continue;}let gy=Math.max(0,sf?.surface(a.x,a.z,-Infinity)??0);if(gy>0&&onSlab(a.x,a.z,gy)){const o=a.visualW+1;gy=Math.max(0,Math.min(...[[o,0],[-o,0],[0,o],[0,-o]].map(([u,v])=>sf?.surface(a.x+u,a.z+v,-Infinity)??0)));}const r=a.visualW*CROWN.reach;const ch=a.canopyHeight-(S?.townLift(a.x,a.z)??0)/* a height over their own ground: with the raised town (raiseRecords) it carries the lift already, and the crowns stood that much too high for the lens: it went through the leaves */;crowns.push({x:a.x,z:a.z,w:r,d:r,floor:gy+Math.max(CROWN.floor,ch-a.visualW*CROWN.drop),top:gy+ch+CROWN.top,...(S&&a.kind==='tree'?{hang:gy+(ch+.7)*CROWN.hang,trunk:Math.max(.25,(a.w??0)*.55)}:{})} as Box);}if(S)for(const [x,z,h] of WILLOWS){const y=sf?.surface(x,z,-Infinity)??0,r=h*.92*CROWN.reach;crowns.push({x,z,w:r,d:r,floor:y+h*.1,top:y+h*1.05,low:true} as Box);}
   const tr=()=>g.__fi2?.trains;
   /* CAM-FIX-6 (C): camera-only boxes for the station / halt name boards, the halts' shelters (wall + lean-to roof) and the beach umbrellas, from the train obstacles + the beach prop list that built them (props.ts) */
   const pc=propCamBoxes((w.obstacles??[]) as never,(w.assets??[]) as never,(x,z)=>Math.max(0,sf?.surface(x,z,-Infinity)??0));
-  const cb=splitEaves(CAM_BOXES.filter(b=>!(b.s2&&s2Land())),(w.obstacles??[]) as never);/* CAM-FIX-7: the houses solid, their eaves roof */
-  ctx={walls:withCars(boxGrid([...(w.walls??[]).filter(seen)/* noCam: a board, a lamp, a pot that is solid for the player only */,...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?S2_BOWL_BOXES:[]),...pc.walls])),roofs:boxGrid([...(w.roofObstacles??[]).filter(seen),...cb.roofs,...slabs,...(s2Land()?S2_OVERHEAD:[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?awningBoxes():[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand&&seen(o)))),
-   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */return Math.max(y,waterFloor);},soil:(x,z)=>x>=PARKING[0]&&x<=PARKING[1]&&z>=PARKING[2]&&z<=PARKING[3]?-99/* the parking house is a house */:rtop()?.soil?.(x,z)??-99,floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
+  const cb=splitEaves(risen(CAM_BOXES.filter(b=>!(b.s2&&s2Land()))),(w.obstacles??[]) as never);/* CAM-FIX-7: the houses solid, their eaves roof */
+  ctx={walls:withSand(withCars(boxGrid([...(w.walls??[]).filter(seen)/* noCam: a board, a lamp, a pot that is solid for the player only */,...vendingCamBoxes(vend),...cb.walls,...(s2Land()&&!pin?risen(S?[...S2_BOWL_BOXES,...S2_ARC_BOXES]:S2_BOWL_BOXES):[]),...pc.walls])),()=>(globalThis as {__fiHouseCam?:readonly Box[]}).__fiHouseCam/* the house on stilts (lib/town/stilt/camera.ts): its walls, roofs and floors, known when it is there */),roofs:boxGrid([...(w.roofObstacles??[]).filter(seen),...cb.roofs,...slabs,...(s2Land()?risen(S2_OVERHEAD):[]),...pc.roofs,...(awn&&CTL2_AWNINGS&&comicLook()?risen(awningBoxes()):[])]),crowns:boxGrid(crowns),obs:withSand(boxGrid((w.obstacles??[]).filter(o=>!(o as {sand?:boolean}).sand&&seen(o)))),
+   ground:(x,z)=>{let y=rtop()?.surface(x,z,groundFrom)??-50;if(y>floorY+.8&&onSlab(x,z,y))y=floorY;/* CAM-P0j: a deck / awning top over the arm is no ground */const t=westRock(x,z);if(t>y)y=t;return Math.max(y,waterFloor);},soil:(x,z)=>x>=PARKING[0]&&x<=PARKING[1]&&z>=PARKING[2]&&z<=PARKING[3]?-99/* the parking house is a house */:rtop()?.soil?.(x,z)??-99,brink:(x,z,y)=>{const t=x>-344?NaN:westRock(x,z);return t===t?y>t+1.2:x<-344&&!!(globalThis as {__fiCove?:{WEST?:unknown}|null}).__fiCove?.WEST;},floor:()=>floorY,canopy:awn&&comicLook()?cwCanopyGrid():undefined/* CAM-WALLS: the awnings as roofs to go under (never walls) */,
    vehicle:(x,y,z)=>{if(!trainNear)return false;const T=tr();return !!T&&T.roofAt(x,z,TRAIN_OUT,.3)&&y<TRAIN_OUT.y+.3&&y>TRAIN_OUT.y-4.8;},
    /* CAM-FIX-7 (2): the platform's long axis while a train stands / passes within 8 m (Get off faces along it) */axis:(x,z)=>CARS.length?carAxis(CARS,x,z,GET_OFF.r):null,folk:(x,z,r)=>folkNear(folkSrc,x,z,r)};
   return ctx;};
@@ -547,15 +560,21 @@ function createRuntime(){
    const m=r.shadowMap;if(!d.cut||inkPass||!m)return;cam=c;if(sm!==m){sm=m;const own=m.render;m.render=function(...x){const v=own.apply(this,x);if(cam){on=cam;cam=null;d.lay(on as Cam);}return v;};}};
   sc.onAfterRender=function(...a){if(a[2]===tagState.cam||a[2]===cam0){/* (not after a picture drawn within ours, with another camera) */cam=null;if(on){d.unlay(on as Cam);on=null;}if(was){was=false;if(pin)pin.visible=true;}if(hillsOn)bank(sc,false);}after.apply(this,a);};}
  const own=createOwnCams(pullWanted());/* OWN-CAM: the stadium's and the tunnel's own cameras */
+ /* RIDE-SOFT (?cove=1): the switch's global read as it stands (shoreHills/gate.ts COVE_KEY: a first-load module, not imported here) */
+ const softRide=createRideSoft();type Box4={COVE_BOX:{minX:number;maxX:number;minZ:number;maxZ:number}};
+ function rideLift(dt:number,wheels:boolean){const b=(globalThis as {__fiCove?:Box4|null}).__fiCove?.COVE_BOX,soil=rtop()?.soil;if(!b||!soil)return 0;const v=cx?.v,x=fr.px,z=fr.pz;return softRide.update(dt,wheels&&x>b.minX&&x<b.maxX&&z>b.minZ&&z<b.maxZ,x,z,fr.py,v?.x??0,v?.z??0,soil);}
+ /* what stands between the lens and the player gives way in the picture (viewHole.ts): in the views behind the player, eased in and out, not with the lens at the head */
+ let holeT=0,holeK=0,holed=false;function hole(cam:Cam,P:V3|undefined,F:{scene?:{traverse(f:(o:unknown)=>void):void}}){const now=performance.now(),dt=Math.min(.1,(now-holeT)/1000);holeT=now;if(!P)return;const c=cam.position,on=d.writing&&d.target!=='classic'&&Math.hypot(c.x-P.x,c.y-P.y-1.15,c.z-P.z)>1.5;holeK=Math.max(0,Math.min(1,holeK+(on?dt:-dt)*4));aimHole(c,cam.quaternion,P,holeK);stepShades(c,cam.quaternion,P,dt,on);
+  if(!holed&&F.scene){holed=true;/* before the first picture: the umbrellas a ball can pop and the stations' boards have paints of their own */F.scene.traverse(o=>{const m=o as {userData:{umbrellaAnimated?:boolean};position:V3;geometry?:{boundingBox:{min:V3;max:V3}|null;computeBoundingBox():void};material?:Parameters<typeof holeMaterial>[0]},a=m.material,G=m.geometry;if(G&&m.userData.umbrellaAnimated){G.boundingBox??(G.computeBoundingBox(),0);const B=G.boundingBox,r=B?B.max.z:0,t=B?B.max.y-B.min.y:9;/* a canopy, not its beds */if(r>1.9&&t<.8&&t>.5)addShade(m.position.x,m.position.y,m.position.z,r,t);}if(G&&/^train-board-/.test((o as {name?:string}).name??'')){G.boundingBox??(G.computeBoundingBox(),0);const B=G.boundingBox;if(B)addBoard((B.min.x+B.max.x)/2,B.min.y,(B.min.z+B.max.z)/2,B.max.y-B.min.y,Math.hypot(B.max.x-B.min.x,B.max.z-B.min.z)/2);for(const l of (m.userData as {legs?:{x:number;y:number;z:number;h:number;r:number}[]}).legs??[])addBoard(l.x,l.y,l.z,l.h,l.r);}if(a&&(m.userData.umbrellaAnimated||a.userData?.nightShade))holeMaterial(a);});}}
  function frame(cam:Cam,p:number,at?:number){
   const F=g.__fi2,pl=F?.player;
   if(p===0){frameT=at!==undefined&&oneOnly?at:performance.now();for(const o of hid)o.visible=true;hid.length=0;d.pre(cam);if(pl)rigidDash(cam,pl.root.position,(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='dash');return;}
-  if(p===3){d.end(cam);if((d.hides||d.gap)&&!hooked)hookDraw(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on,L2);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
+  if(p===3){d.end(cam);hole(cam,pl?.root.position,F as never);if((d.hides||d.gap)&&!hooked)hookDraw(cam);tagState.on=d.writing&&d.target!=='classic';tagState.cam=cam;if(camLightOn&&LS)LS(tagState.on,L2);return;}/* LIGHT-1: the beans' view-relative light while Close / Behind you / Eye level draws (a write only on a change) */
   if(!pl){return;}
   const now=frameT,dt=last?Math.min(.25,(now-last)/1000):0;last=now;
   if(gaitLive)gaitFrame(F as never,dt);
   domT-=dt;if(domT<=0){domT=.2;dom(F);}
-  const P=pl.root.position;groundFrom=P.y+1;floorY=rtop()?.surface(P.x,P.z,groundFrom)??P.y;/* ROOF-1: the roof planes (roofSlope.ts) once their install ran */if(!slopeDone)slopeDone=installRoofSlope(RT,F.world as never)!==false;
+  const P=pl.root.position;groundFrom=P.y+1;feet=P.y;floorY=rtop()?.surface(P.x,P.z,groundFrom)??P.y;/* ROOF-1: the roof planes (roofSlope.ts) once their install ran */if(!slopeDone)slopeDone=installRoofSlope(RT,F.world as never)!==false;
   const flyNow=F.rideRef?.current==='jetpack';
   if(stadiumHeld(P.x,P.z,P.y,flyNow,dt))d.claim('stadium');else d.release('stadium');
   /* CAM-P0i: the bowl's inside camera (stadium2/interiorView.ts classify) waits for this hand-over in Behind you / Eye level: its zones
@@ -567,7 +586,7 @@ function createRuntime(){
   const bs=F.walkBall?.state,want=bs&&(bs.mode==='sky'||bs.mode==='shot')?Math.min(1,Math.max(0,(bs.y-P.y-3)/8)):0;lift+=(want-lift)*(reduced?1:1-Math.exp(-dt*2.5));
   fr.dt=dt;fr.px=P.x;{const w=F.water?.state;fr.py=w?.phase==='under'&&typeof w.eyeY==='number'?w.eyeY/* a splash-down: the lens follows its own soft line to the swimmer's height, not the body under and up */:P.y+(rtop()?.standing?.drop??0)/* CONTACT-1: the walk height */;}fr.pz=P.z;fr.face=pl.root.rotation.y;fr.vx=F.velocity?.x??0;fr.vz=F.velocity?.z??0;{const v=cx?.v;fr.jv=v?Math.hypot(v.x,v.z):0;}/* BOOST-2: the teleport test's speed from Town (CX.v): on futbolisland.app __fi2.velocity is not there (lib/dev/debugHooks.ts), the director saw 0 m/s, so a 30 fps dash frame (4.3 m > LEGAL.jump 4) read as a teleport and the view took the SPINNING body's yaw for 0.3 s (the swing and back). Only the teleport test reads it: the speed-driven view terms stay as production has them (0) */fr.reduced=reduced;fr.lift=lift;fr.alt=P.y-floorY;
   fr.chute=(F as {jetActions?:{state?:{phase?:string}}}).jetActions?.state?.phase==='parachute';/* CAM-FIX-7 (6) */
-  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2&&!ROOF_VIEWS?64:0);if(TRICK_RIDES.has(F.rideRef?.current??'')&&d.view!=='eye'){const al=fr.alt??0;if(al>0)fr.py=floorY+Math.max(0,al-TRICK_LIFT);}/* MOBILE-FIX-1 G *//* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
+  fr.bits=(F.rideRef?.current==='jetpack'?1:0)|(F.dive?.diving?2:0)|flags|(p===2&&!ROOF_VIEWS?64:0);if(TRICK_RIDES.has(F.rideRef?.current??'')&&d.view!=='eye'){const al=fr.alt??0;if(al>0)fr.py=floorY+Math.max(0,al-TRICK_LIFT);}/* MOBILE-FIX-1 G */fr.soft=rideLift(dt,TRICK_RIDES.has(F.rideRef?.current??'')&&(fr.alt??0)<TRICK_LIFT&&!(fr.bits&3));/* CAM-P0c: swimming keeps the view; only diving (under water) keeps the dive camera */
   // Eye level: the ball at the feet is never in view (CAM-SPIKE §D): ball play (a kick wind-up, a shot, keep-ups), a skill move and
   // CAM-P0c dribbling hand over to Behind you, back to Eye level 1.5 s after (not remembered: the chosen view stays Eye level)
   const bd=bs?Math.hypot(bs.x-P.x,bs.z-P.z):99;

@@ -10,6 +10,7 @@ import * as T from 'three';
 import {ROLL} from './islandSea';
 import {comicKeepTargetAlpha} from './comicLook';
 import {BREAKS,PEAK_GLSL,PEAK_SEED} from './seaPeaks';
+import {cove} from '../town/shoreHills/gate';
 type U=Record<string,{value:unknown}>;
 export type CrestField={distance(x:number,z:number):number;lift(x:number,z:number):number};
 export type CrestSource={/** the island's distance field on the CPU */field:CrestField;/** the shore strip's tiles (its height over the sand and `vis`) */tiles:readonly {positions:ArrayLike<number>}[];water:U;sea:U;surf:U;foam:{value:T.Texture}};
@@ -122,21 +123,21 @@ void main(){float y=vA.x,x=vA.y,br=vA.z,h=vA.w,lip=vB.x,bank=vB.y;if(vB.z<=.004|
 }`;
 /** The mesh. `step` runs by itself before it is drawn. */
 export function createSeaCrest(src:CrestSource,opt:{most?:number;/** when the next slice may run, with its milliseconds (the island's conductor) */turn?:(go:(ms:number)=>void)=>void}={}){
- const {water,sea}=src/* not `src` itself in what lives on below: it holds the shore's tiles */,most=opt.most??420,R=CREST_ROWS,geo=new T.InstancedBufferGeometry(),n=2*R*FRONTS,row=new Float32Array(n*3),shape=[new Float32Array(n*4),new Float32Array(n*4),new Float32Array(n*4)],index:number[]=[];
+ const {water,sea}=src/* not `src` itself in what lives on below: it holds the shore's tiles */,lean:CrestSource={...src,tiles:[]},most=opt.most??420,R=CREST_ROWS,geo=new T.InstancedBufferGeometry(),n=2*R*FRONTS,row=new Float32Array(n*3),shape=[new Float32Array(n*4),new Float32Array(n*4),new Float32Array(n*4)],index:number[]=[];
  for(let f=0;f<FRONTS;f++)for(let r=0;r<R;r++)for(let s=0;s<2;s++){const i=(f*R+r)*2+s;row.set([s,r,f],i*3);[HILL,LIP,BANK].forEach((o,k)=>{const a=o[Math.max(0,r-1)],b=o[Math.min(R-1,r+1)];shape[k].set([o[r][0],o[r][1],b[0]-a[0],b[1]-a[1]],i*4);});if(r<R-1&&!s)index.push(i,i+1,i+2,i+2,i+1,i+3);}
  geo.setAttribute('position',new T.BufferAttribute(row,3));geo.setAttribute('aRow',geo.attributes.position);['aHill','aLip','aBank'].forEach((k,i)=>geo.setAttribute(k,new T.BufferAttribute(shape[i],4)));geo.setIndex(index);
  const pack=new T.InstancedInterleavedBuffer(new Float32Array(most*STRIDE*2),STRIDE*2,1);pack.setUsage(T.DynamicDrawUsage);['p0','p1','p2','q0','q1','q2'].forEach((k,i)=>geo.setAttribute(k,new T.InterleavedBufferAttribute(pack,4,i*4)));geo.instanceCount=0;
- const front={value:Array.from({length:FRONTS},()=>new T.Vector4())},reachU={value:95},mat=new T.ShaderMaterial({vertexShader:VERT,fragmentShader:FRAG,transparent:true,side:T.DoubleSide,uniforms:{uFront:front,uReach:reachU,uSf:src.surf.uSf,uSeaFoam:src.foam,uIsleTex:src.water.uIsleTex,uIsleBox:src.water.uIsleBox,uWaterTime:src.water.uWaterTime} as Record<string,T.IUniform>});
+ const front={value:Array.from({length:FRONTS},()=>new T.Vector4())},reachU={value:95},mat=new T.ShaderMaterial({vertexShader:cove()?.sea?.crest(VERT)??VERT,fragmentShader:FRAG,transparent:true,side:T.DoubleSide,uniforms:{uFront:front,uReach:reachU,uSf:src.surf.uSf,uSeaFoam:src.foam,uIsleTex:src.water.uIsleTex,uIsleBox:src.water.uIsleBox,uWaterTime:src.water.uWaterTime} as Record<string,T.IUniform>});
  comicKeepTargetAlpha(mat);mat.name='sea-crest';const mesh=new T.Mesh(geo,mat);mesh.name='island-sea-crest';mesh.renderOrder=.75;mesh.frustumCulled=false;mesh.matrixAutoUpdate=false;mesh.raycast=()=>{};mesh.visible=false;
- let cols:{data:Float32Array;join:Uint8Array;n:number}|null=null,gone=false,ready=0,ax=1e9,az=1e9;
+ let own:{mesh:T.Mesh;/** is a column of today's sheet in this picture? */sees(cam:T.Camera,columns:Float32Array,n:number):boolean;dispose():void}|null=null,laid=0;/* the cove's wave, with ?cove=1 */let cols:{data:Float32Array;join:Uint8Array;n:number}|null=null,gone=false,ready=0,ax=1e9,az=1e9;
  const choose=(x:number,z:number)=>{const C=cols!,D=C.data,a=pack.array as Float32Array,reach=reachU.value,r2=(reach+8)**2;let k=0;ax=x;az=z;
   // the nearest first when there are too many: two rounds, first within 60 % of the reach
   const take=(lo:number,hi:number)=>{for(let i=0;i<C.n&&k<most;i++){if(!C.join[i])continue;const o=i*STRIDE,dx=D[o+2]-x,dz=D[o+3]-z,l=dx*dx+dz*dz;if(l<lo||l>=hi||D[o+6]+D[o+6+STRIDE]<.04)continue;a.set(D.subarray(o,o+STRIDE*2),k*STRIDE*2);k++;}};take(0,r2*.36);take(r2*.36,r2);
   pack.needsUpdate=true;ready=k;};
- mesh.onBeforeRender=(_r,_s,cam)=>{if(!cols)return;if(ready>=0){geo.instanceCount=ready;ready=-1;}
+ mesh.onBeforeRender=(_r,_s,cam)=>{if(!cols)return;if(ready>=0){geo.instanceCount=laid=ready;ready=-1;}if(own)geo.instanceCount=own.sees(cam,pack.array as Float32Array,laid)?laid:0;/* beside the cove little of it is left, often behind the player: no draw for that */
   const e=cam.matrixWorld.elements,detail=water.uWaterDetail.value as number,far=detail>1.5?95:70;if(far!==reachU.value||Math.hypot(e[12]-ax,e[14]-az)>6){reachU.value=far;choose(e[12],e[14]);}
   const A=sea.uSeaA.value as T.Vector4[];let k=0;if(detail>.5&&e[13]<far&&e[13]>-.4)for(const w of A)if(w.y>0&&w.x>-11.5&&w.x<7&&k<FRONTS)front.value[k++].set(w.x,w.y,w.w,0);while(k<FRONTS)front.value[k++].set(0,0,0,0);mat.uniformsNeedUpdate=true;};
  let make:ReturnType<typeof crestColumns>|null=crestColumns(src.field,stripHeight(src.tiles));// let go at the end: it holds the strip's heights (3.4 MB)
- const turn=opt.turn??((go:(ms:number)=>void)=>{setTimeout(go,0,4);}),run=(ms:number)=>{if(gone||!make||ms<0){make=null;return;}const t=performance.now();for(;;){const r=make.next();if(r.done){cols=r.value;make=null;mesh.visible=true;return;}if(performance.now()-t>ms)break;}turn(run);};turn(run);
- return {mesh,get columns(){return cols;},dispose(){gone=true;mesh.removeFromParent();geo.dispose();mat.dispose();}};
+ const turn=opt.turn??((go:(ms:number)=>void)=>{setTimeout(go,0,4);}),run=(ms:number)=>{if(gone||!make||ms<0){make=null;return;}const t=performance.now();for(;;){const r=make.next();if(r.done){cols=r.value;make=null;mesh.visible=true;const C=cove()?.sea;if(C&&mesh.parent&&(own=C.wave({T,PEAK_GLSL,CREST_LAG,FRONTS,LACE_M,keep:comicKeepTargetAlpha},lean,cols,STRIDE)))mesh.parent.add(own.mesh);return;}if(performance.now()-t>ms)break;}turn(run);};turn(run);
+ return {mesh,get columns(){return cols;},dispose(){gone=true;own?.dispose();mesh.removeFromParent();geo.dispose();mat.dispose();}};
 }

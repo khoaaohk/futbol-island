@@ -1,5 +1,6 @@
 /** The big shoals of the sea (life/shoal.ts). LOCAL metres. */
 import type {Shoal} from './life/shoal';
+import {BAY} from './coveBay';
 /** The shoal that keeps you company (cast.ts puts it where you go). */
 export const COMPANY:Shoal={kind:'snapper',x:0,y:0,z:0,rx:4.6,rz:3.2,ry:.25,turn:.5,n:50,fill:.5,w:.85,speed:1.7,size:.50};
 /** ... and a few blue ones on its other side: small bright fish over the corals, close together. */
@@ -26,4 +27,6 @@ export const SHOALS:readonly Shoal[]=[
  {kind:'snapper',x:-879,y:-2.5,z:-677,rx:13,rz:9,ry:.35,turn:.5,n:60,fill:.5,w:.9,speed:1.6,size:.36},{kind:'fusilier',x:-164,y:-24,z:384,rx:15,rz:12.5,ry:1.6,turn:.25,n:92,fill:.55,w:1.8,speed:1.5,size:.40},{kind:'snapper',x:783,y:-7.2,z:-192,rx:6.4,rz:6,ry:1,turn:0,n:66,fill:.8,w:1.1,speed:1.4,size:.32},
  // out in the open, on the ways between the places
  {kind:'fusilier',x:52,y:-7.7,z:92,rx:14,rz:9,ry:1.4,turn:.6,n:80,fill:.6,w:1.6,speed:2.2,size:.42},{kind:'fusilier',x:372,y:-10.2,z:150,rx:18,rz:10,ry:1.6,turn:-.3,n:90,fill:.55,w:1.8,speed:2.4,size:.44},{kind:'snapper',x:160,y:-7,z:196,rx:12,rz:9,ry:1.2,turn:.2,n:64,fill:.6,w:1.5,speed:1.7,size:.44},{kind:'fusilier',x:470,y:-2.6,z:-330,rx:14,rz:10,ry:1.3,turn:1,n:80,fill:.6,w:1.6,speed:2.2,size:.42},
+ // ?cove=1: two small ones over the pale sand of the south cove, off the town's beach and off the west beach
+ ...(BAY?[{kind:'snapper' as const,x:-355,y:-1.9,z:-70,rx:4.2,rz:2.6,ry:.3,turn:.5,n:3,fill:.7,w:.8,speed:1.2,size:.30},{kind:'fusilier' as const,x:-401,y:-1.7,z:-82,rx:4.6,rz:2.2,ry:.25,turn:.2,n:24,fill:.7,w:.7,speed:1.3,size:.28}]:[]),
 ];

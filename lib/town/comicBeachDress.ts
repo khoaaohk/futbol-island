@@ -142,21 +142,19 @@ export const KICK_ABOUT_SANDS:BeachDef={id:'kick-about-sands',density:{scatter:1
  edge:{line:[[-30,-213.1],[62,-213.1]],toward:[0,-1],step:2.9,skip:x=>(x>7.6&&x<15.8)||Math.abs(x+21)<1.2||Math.abs(x-20)<1.3||Math.abs(x-60)<1.2},
 };
 /** Golden Goal Beach (Nov 28 2026): the West Beach below West Beach station (track x ~ -305; dry sand x -315 to -330, the sea from
- *  x ~ -332). The matchday beach by the stadium: a beach-soccer court with fans' towels in club colours lined up like a terrace
- *  along it, the keeper's chair over the water, the ice cart by the station path. Water-heavy (it measured break-even bare), so it
+ *  x ~ -332). The matchday beach by the stadium, kept simple (owner, Dec 31 2026: no court, no towels, no bags or balls; the grass
+ *  stays): open sand, the keeper's chair over the water, the ice cart by the station path. Water-heavy (it measured break-even bare), so it
  *  is dressed lightly: half the scatter and edge of Kick-About Sands, and fewer hand rows. */
 export const GOLDEN_GOAL_BEACH:BeachDef={id:'golden-goal-beach',late:true,density:{scatter:.5,edge:.5},signs:{name:BEACH_ATLAS.westName,rules:BEACH_ATLAS.westRules},dist:distanceToShore,land:onIsland,
- clear:(x,z)=>x< -314&&z> -80&&z<12,
+ clear:(x,z)=>x< -314&&z> -80&&z<12&&!(x> -328&&z> -58&&z< -30),/* the open sand where the court was stays empty */
  rows:[
   ['sign',-316.4,-22.5,P/2],['iceStand',-316.8,-17,P/2+.2],
-  ['pitch',-323.6,-44,0,6,10],['prints',-321.2,-35.6,.4,10,.5],['ball',-322.4,-40.2,0,.24],['football',-324.8,-47.6,0,.11],
-  ...([-52,-49,-46,-43,-40,-37] as const).map((z,i):BeachRow=>['towel',-318.6,z,P/2+(i%2?.12:-.1),i%6]),
   ['lifeguard',-327.2,-12,-P/2],['prints',-325,-15,P,8,.4],
   ['parasol',-319.2,-4,.3,1,1.6,.08],['lounger',-320.6,-3.2,-P/2,1],['deckChair',-318.2,-1.6,-P/2-.3],/* Dec 6 (benches job): both turned to look out to sea (west, like the lifeguard) */
-  ['parasol',-319.6,-63,1.4,3,1.6,-.07],['lounger',-321,-62.2,-P/2,2],['towel',-322.4,-58.8,1.2,3],['kite',-325.4,-66,.5,1],
+  ['parasol',-319.6,-63,1.4,3,1.6,-.07],['lounger',-321,-62.2,-P/2,2],
   ['surfRack',-317.2,-70,P/2,3],['crab',-328.2,-31,1],['driftwood',-328.4,-57,.6,1.6],
  ],
- lamps:[['torch',-319.8,-38.8],['torch',-319.8,-49.2],['post',-316.2,-27,P/2],['post',-316.4,-8,P/2],['jar',-318,-60],['post',-316.6,-66,P/2]],
+ lamps:[['post',-316.2,-27,P/2],['post',-316.4,-8,P/2],['jar',-318,-60],['post',-316.6,-66,P/2]],
  free:[[-326.4,-28]],scatter:{box:[-334,-78,-320,10],n:260,wet:[.8,3.2],seed:29},
  edge:{line:[[-315.2,-78],[-315.2,10]],toward:[-1,0],step:2.9,skip:(x,z)=>Math.abs(z+22.5)<2||Math.abs(z+17)<1.6||Math.abs(z+70)<2},
 };

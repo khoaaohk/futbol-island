@@ -1,0 +1,9 @@
+// Where paths end on a beach (?shore=1): the strip is bare beach before it stops, and the pixel's beach is worked out as every other ground's is.
+const fs=require('fs'),path=require('path'),vm=require('vm'),ts=require('typescript'),assert=require('node:assert/strict'),R=path.join(__dirname,'..'),load=f=>{const m={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(R,f),'utf8'),{compilerOptions:{module:1,target:9}}).outputText,{module:m,exports:m.exports,require:()=>({}),Math});return m.exports;};
+const P=load('lib/town/shoreAll/pathEnds.ts'),K=load('lib/town/shoreAll/pathSkin.ts'),line=[];for(let i=0;i<=20;i++)line.push([Math.sin(i/9)*2,-i]);const lawn=(x,z)=>z+8+x*.3,E=P.edges(line,2.2);
+const faces=q=>{for(let i=0;i<q.index.length;i+=3){const [a,b,c]=q.index.slice(i,i+3),X=k=>q.at[k*2],Z=k=>q.at[k*2+1];assert((Z(b)-Z(a))*(X(c)-X(a))-(X(b)-X(a))*(Z(c)-Z(a))>0,'faces up');}};
+for(const o of [{},{hold:5.2}]){const q=P.softPath(E.L,E.R,2,true,lawn,o),n=q.at.length/2;faces(q);assert(q.verge.every(Number.isFinite));for(let i=n-5;i<n;i++)assert.equal(q.verge[i*3+2],P.GONE);assert(P.GONE>K.FADE.tread[1]+.9,'nothing is left at the end, whatever the noise');
+ for(let i=0;i<n;i++){assert(q.verge[i*3+1]<0,'marked');const edge=i%5===0||i%5===4,run=q.verge[i*3+2];if(edge&&run>2.6)assert(-q.verge[i*3+1]-q.verge[i*3]<-.6,'past the path\'s side the strip is bare');}}
+{const q=P.softPath(E.L,E.R,2,false,lawn);faces(q);for(let i=2;i<q.verge.length;i+=3)assert(q.verge[i]<=3.1);}
+const read=f=>fs.readFileSync(path.join(R,f),'utf8'),skin=read('lib/town/shoreAll/pathSkin.ts');assert(/COLOR_POST2=[^;]*?\n[^\n]*,1\.14\),0\.\)/.test(read('lib/graphics/comicLook.ts'))&&skin.includes('diffuseColor.rgb,1.14),0.)'),'the beach\'s colour takes comicLook\'s COLOR_POST2');
+console.log('shore-paths: OK');

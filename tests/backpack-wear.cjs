@@ -85,7 +85,11 @@ step('walk',{},6);assert(pack.morph>0&&pack.morph<1,'folding mid-way after landi
 // reduced motion: instant swap
 reduced=true;step('jetpack',{jetpack:'classic'},1);assert.equal(pack.morph,1,'reduced: instant open');step('walk',{},1);assert.equal(pack.morph,0,'reduced: instant fold');reduced=false;
 // swim tucks it flatter
-step('walk',{},1,{},true,1);assert(Math.abs(pack.root.scale.z-.7)<1e-6,'swimming tucks the pack');step('walk',{},1);assert.equal(pack.root.scale.z,1);
+{const C=()=>pack.mesh.geometry.attributes.color,at=role=>pack.roles.indexOf(role),same=(i,j)=>['getX','getY','getZ'].every(k=>Math.abs(C()[k](i)-C()[k](j))<1e-6),R=BP.BACKPACK_ROLE;
+ step('walk',{},1,{},true,1);assert(pack.root.visible,'a swimmer wears the pack: it turns into the vehicles (owner, Jan 1 2027)');assert(Math.abs(pack.root.scale.z-.7)<1e-6&&pack.root.scale.x===1,'swimming tucks the pack');
+ assert(same(at(R.white),at(R.body))&&same(at(R.black),at(R.body)),'its ball patch is quiet in the water: it looked like a face');
+ step('jetpack',{},1,{},true,1);assert(pack.root.visible&&pack.root.scale.z===1&&!same(at(R.white),at(R.body)),'up out of the water by jetpack: the whole pack at once');
+ step('walk',{},1);assert.equal(pack.root.scale.z,1);assert(!same(at(R.white),at(R.body)),'and on land the patch is back');}
 // flush on the back (front face within a couple of cm of the shell, never deep inside)
 {const zBack=pack.root.position.z+BP.PACK_SIZE.d/2-.012;assert(pack.root.position.z<0&&zBack<0,'pack behind the bean');}
 // kit colours: body = shorts

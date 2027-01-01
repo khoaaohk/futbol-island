@@ -3,12 +3,15 @@
  * the open floor is shared out in squares and every square gets something of its own too (wild), so there is always the next animal to swim to.
  * `up` = metres over the floor. Animals that lie or stand on the floor need none.
  */
+import {cove} from '../town/shoreHills/gate';
+import {BAY,inWood} from './coveBay';
 import {hasPiece} from './seaPieces';
 import {PIECE,PIECE_X0,PIECE_Z0,SEA_EDGE} from './seaRegions';
 import {BIG_PLACES} from './seaPlaces';
 import {REEFS} from './seaFinds';
 import {ORIGIN} from './stretch';
 import {BEACHES,OFFING} from './beachCast';
+import {shoreOn} from '../town/shoreHills/shoreGate';
 import {MORE,SHORE_MORE,wildMore,type MoreKind} from './castMore';
 import {SHORE_THIRD,THIRD,wildThird,type ThirdKind} from './castThird';
 export type CastKind='turtle'|'dolphin'|'octopus'|'jelly'|'eagle'|'stingray'|'seahorse'|'moray'|'crab'|'angel'|'parrot'|'clown'|'lantern'|'eel'|MoreKind|ThirdKind;
@@ -33,7 +36,7 @@ export const CAST:readonly CastEntry[]=[
  ...at('pool',[{kind:'turtle',x:842,z:202,up:2.6,range:7,n:3},{kind:'parrot',x:836,z:210,up:1.8,range:6},{kind:'clown',x:848,z:196,by:'anemone'},{kind:'angel',x:850,z:208,up:1.8,range:4},{kind:'crab',x:838,z:194},{kind:'stingray',x:858,z:214},{kind:'dolphin',x:826,z:236,up:3,range:16}]),
  // the open plains: fields of garden eels, a turtle or some rays that cross
  // the habitats (habitats.ts): who really lives in such water. The new animals join them when they are drawn.
- ...at('roots',[{kind:'seahorse',x:-9,z:181,n:4},{kind:'seahorse',x:-18,z:167},{kind:'crab',x:-7,z:168},{kind:'crab',x:-24,z:180},{kind:'angel',x:-8,z:168,up:1.7,range:4},{kind:'angel',x:-16,z:180,up:1.6,range:4},{kind:'parrot',x:-2,z:187,up:2.4,range:6},{kind:'turtle',x:-10,z:203,up:2.4,range:7,by:'grass'},{kind:'octopus',x:1,z:168,by:'rock'},{kind:'stingray',x:-14,z:204}]),
+ ...at('roots',inWood([{kind:'seahorse',x:-9,z:181,n:4},{kind:'seahorse',x:-18,z:167},{kind:'crab',x:-7,z:168},{kind:'crab',x:-24,z:180},{kind:'angel',x:-8,z:168,up:1.7,range:4},{kind:'angel',x:-16,z:180,up:1.6,range:4},{kind:'parrot',x:-2,z:187,up:2.4,range:6},{kind:'turtle',x:-10,z:203,up:2.4,range:7,by:'grass'},{kind:'octopus',x:1,z:168,by:'rock'},{kind:'stingray',x:-14,z:204}])),
  ...at('wall',[{kind:'turtle',x:-492,z:34,up:26,range:11},{kind:'eagle',x:-500,z:4,up:22,range:18,n:4},{kind:'moray',x:-479.5,z:38,yaw:-1.6},{kind:'angel',x:-472,z:14,up:3,range:6},{kind:'angel',x:-463,z:42,up:4,range:6},{kind:'parrot',x:-468,z:-8,up:4,range:8},{kind:'octopus',x:-471,z:26,by:'rock'},{kind:'jelly',x:-512,z:52,up:20,n:9,wide:26,tall:16,big:1.3},{kind:'lantern',x:-496,z:-14,up:4,range:7},{kind:'dolphin',x:-520,z:20,up:34,range:22}]),
  ...at('flats',[{kind:'stingray',x:-548,z:-440},{kind:'stingray',x:-512,z:-470,big:1.3},{kind:'stingray',x:-560,z:-458},{kind:'crab',x:-538,z:-436},{kind:'crab',x:-516,z:-446},{kind:'crab',x:-546,z:-470},{kind:'eagle',x:-530,z:-452,up:2.3,range:16,n:3},{kind:'turtle',x:-566,z:-481,up:3,range:9},{kind:'clown',x:-499,z:-433,by:'anemone'},{kind:'angel',x:-555,z:-422,up:2,range:5},{kind:'dolphin',x:-500,z:-430,up:3.4,range:16}]),
  ...at('rocks',[{kind:'moray',x:-195.4,z:-411.4,yaw:.3},{kind:'moray',x:-211,z:-389,yaw:.2},{kind:'octopus',x:-190,z:-420,big:1.3},{kind:'octopus',x:-166,z:-436,by:'rock'},{kind:'crab',x:-187,z:-404},{kind:'crab',x:-200,z:-430},{kind:'crab',x:-175,z:-409},{kind:'crab',x:-206,z:-404},{kind:'clown',x:-184,z:-408,by:'anemone'},{kind:'angel',x:-190,z:-420,up:7.6,range:7}]),
@@ -42,6 +45,10 @@ export const CAST:readonly CastEntry[]=[
  ...at('vents',[{kind:'crab',x:938,z:590},{kind:'crab',x:954,z:580},{kind:'crab',x:944,z:602},{kind:'crab',x:962,z:587},{kind:'crab',x:930,z:586},{kind:'octopus',x:948,z:590,big:1.2},{kind:'lantern',x:940,z:584,up:5,range:7},{kind:'lantern',x:956,z:600,up:6,range:8},{kind:'jelly',x:950,z:570,up:16,n:8,wide:26,tall:10,big:1.5},{kind:'moray',x:955,z:597,yaw:-2.2}]),
  ...at('station',[{kind:'turtle',x:1140,z:24,up:3.2,range:6,n:2},{kind:'eagle',x:1146,z:12,up:7,range:14,n:3},{kind:'angel',x:1132,z:30,up:3.4,range:3.6},{kind:'angel',x:1131,z:31,up:5.2,range:3.2},{kind:'parrot',x:1134,z:28,up:2.2,range:4.4},{kind:'clown',x:1126,z:36,by:'anemone'},{kind:'clown',x:1140,z:36,by:'anemone'},{kind:'moray',x:1128.8,z:28,yaw:-1.6},{kind:'crab',x:1136,z:38},{kind:'stingray',x:1122,z:22},{kind:'dolphin',x:1150,z:52,up:9,range:18}]),
  ...at('plain',PLAIN_LIFE),
+ // ?cove=1: the coral bay of the south cove, whose animals one sees from above too: small fish over the corals, turtles, rays on the pale sand
+ ...(BAY?at('bay',[{kind:'turtle',x:-30,z:163,up:2.2,range:9,n:2},{kind:'turtle',x:-11,z:191,up:1.8,range:6},{kind:'parrot',x:-6,z:170,up:1.8,range:6},{kind:'angel',x:-3,z:158,up:1.5,range:4},{kind:'angel',x:-24,z:187,up:1.6,range:5},{kind:'clown',x:-15,z:178,by:'anemone'},{kind:'clown',x:-45,z:154,by:'anemone'},{kind:'stingray',x:-34,z:150},{kind:'stingray',x:-60,z:158},{kind:'eagle',x:-58,z:176,up:3,range:12,n:3},{kind:'crab',x:-8,z:151},{kind:'octopus',x:-24,z:195,by:'rock'},{kind:'seahorse',x:-14,z:177},/* off the west beach, where there is only sand */{kind:'stingray',x:-56,z:131.5}]):[]),
+ // ?shore=1: under the house on stilts off North Beach (stiltBelow.ts): small company between the poles, the big ones keep outside
+ ...(shoreOn()?at('stilt',[{kind:'angel',x:-208,z:-287,up:1.6,range:3},{kind:'angel',x:-214,z:-292,up:1.3,range:3},{kind:'parrot',x:-206,z:-293,up:1.7,range:3},{kind:'crab',x:-209.5,z:-290},{kind:'octopus',x:-217,z:-284},{kind:'stingray',x:-199,z:-268},{kind:'turtle',x:-228,z:-268,up:1.7,range:5}]):[]),
  // the ways between
  ...at('way',[{kind:'dolphin',x:398,z:304,up:7,range:17},{kind:'turtle',x:398,z:262,up:4,range:10},{kind:'eagle',x:505,z:408,up:6,range:14},{kind:'dolphin',x:724,z:360,up:10,range:18},{kind:'turtle',x:596,z:376,up:6,range:10},{kind:'octopus',x:408,z:330,by:'rock'}]),
 ];
@@ -49,13 +56,14 @@ export const CAST:readonly CastEntry[]=[
 export const SHORE:readonly CastEntry[]=Array.from({length:BEACHES.length/2},(_,n)=>{const x=BEACHES[n*2],z=BEACHES[n*2+1],id='beach'+n,SWIM_:readonly Omit<CastEntry,'id'|'x'|'z'>[]=[{kind:'turtle',up:1.8,range:5},{kind:'eagle',up:1.9,range:7,n:2},{kind:'turtle',up:2,range:6,n:2}];return[{...SWIM_[n%3],id,x,z},{id:id+'l',kind:(['crab','stingray','octopus','stingray'] as const)[n%4],x:x+7-(n%3)*7,z:z+(n%2?6:-6)}];}).flat().concat(Array.from({length:OFFING.length/2},(_,n)=>({id:'offing'+n,x:OFFING[n*2],z:OFFING[n*2+1],...([{kind:'parrot',up:2.2,range:7},{kind:'eagle',up:3,range:11,n:3},{kind:'angel',up:2,range:5},{kind:'turtle',up:3,range:8}] as const)[n%4]})));
 const hash=(i:number,j:number,s:number)=>{const v=Math.sin(i*127.1+j*311.7+s*74.7)*43758.5453;return v-Math.floor(v);};
 /** Open sea: squares of 62 m, one or two animals in each, far from every named place. */
-const CELL=62,HOMES=[...BIG_PLACES.map(p=>({x:p.x,z:p.z,r:p.r+16})),...REEFS.map(p=>({x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,r:p.r+18})),{x:349,z:222,r:44},{x:326,z:287,r:44}];
+const CELL=62,HOMES=[...BIG_PLACES.map(p=>({x:p.x,z:p.z,r:p.r+16})),...REEFS.map(p=>({x:p.x+ORIGIN.x,z:p.z+ORIGIN.z,r:p.r+18})),{x:349,z:222,r:44},{x:326,z:287,r:44},...(shoreOn()?[{x:-211,z:-289,r:46}]:[])];
 /** Worked out once a square: asked for several times a second, it was a fifth of all the rubbish made while you swim. */const squares=new Map<number,readonly CastEntry[]>();
-export function wild(i:number,j:number):readonly CastEntry[]{const k=(i+512)*1024+j+512;let l=squares.get(k);if(!l)squares.set(k,l=[...square(i,j),...wildMore(i,j),...wildThird(i,j)]);return l;}
+export function wild(i:number,j:number):readonly CastEntry[]{const k=(i+512)*1024+j+512;let l=squares.get(k);if(!l)squares.set(k,l=off([...square(i,j),...wildMore(i,j),...wildThird(i,j)]));return l;}
 function square(i:number,j:number):CastEntry[]{const x=(i+.2+.6*hash(i,j,1))*CELL,z=(j+.2+.6*hash(i,j,2))*CELL;if(Math.abs(x-SEA_EDGE.x)>SEA_EDGE.rx-6||Math.abs(z-SEA_EDGE.z)>SEA_EDGE.rz-6||!hasPiece(Math.floor((x-PIECE_X0)/PIECE),Math.floor((z-PIECE_Z0)/PIECE))||HOMES.some(h=>Math.hypot(h.x-x,h.z-z)<h.r)||CAST.some(c=>Math.hypot(c.x-x,c.z-z)<34)||SHORE.some(c=>Math.hypot(c.x-x,c.z-z)<30))return [];
  const a=Math.floor(hash(i,j,3)*8),b=hash(i,j,4),id='w'+i+'_'+j,low=(k:CastKind,n=0):CastEntry=>({id:id+'l'+n,kind:k,x:x+(hash(i,j,5+n)-.5)*22,z:z+(hash(i,j,7+n)-.5)*22}),BIG:readonly CastEntry[]=[{id,kind:'turtle',x,z,up:5,range:11},{id,kind:'dolphin',x,z,up:7,range:18},{id,kind:'eagle',x,z,up:5,range:15},{id,kind:'angel',x,z,up:2.2,range:5},{id,kind:'parrot',x,z,up:2.4,range:8},{id,kind:'jelly',x,z,up:7,n:6,wide:18,tall:6,big:1.2},{id,kind:'eagle',x,z,up:7,range:13,n:3},{id,kind:'turtle',x,z,up:4,range:9,n:2}];
  return [BIG[a],low((['crab','stingray','octopus','crab','stingray'] as const)[Math.floor(b*5)]),...(b>.5?[low(b>.86?'eel':b>.70?'stingray':'crab',1)]:[])];}
-const LISTS=[CAST,SHORE,MORE,SHORE_MORE,THIRD,SHORE_THIRD];
+const WEST=cove()?.WEST,off=(l:readonly CastEntry[])=>WEST?l.map(WEST.home):l;/* ?shore=1: off the west cliffs' rock */
+const LISTS=[CAST,SHORE,MORE,SHORE_MORE,THIRD,SHORE_THIRD].map(off);
 /** Everybody who may be near an island point: the fixed cast and the squares round it. */
 export function around(x:number,z:number,reach:number):CastEntry[]{const out:CastEntry[]=[],R=reach*reach;/* plain distances: Math.hypot throws numbers away at every call, and there are a thousand homes */for(const l of LISTS)for(let n=0;n<l.length;n++){const c=l[n],a=c.x-x,b=c.z-z;if(a*a+b*b<R)out.push(c);}
  for(let j=Math.floor((z-reach)/CELL);j<=Math.floor((z+reach)/CELL);j++)for(let i=Math.floor((x-reach)/CELL);i<=Math.floor((x+reach)/CELL);i++){const l=wild(i,j);for(let n=0;n<l.length;n++){const c=l[n],a=c.x-x,b=c.z-z;if(a*a+b*b<R)out.push(c);}}return out;}

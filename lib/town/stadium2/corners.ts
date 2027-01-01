@@ -10,7 +10,7 @@ import type {Part,Group,LabelPart,Collider} from './parts';
 import {S2C,S2C_WALK} from './palette';
 import {CONCOURSE_Q} from './concourseData';// POLISH2 P2: the quarter colours (wing-wall bands)
 import {S2N,S2N_OWN,S2N_WARM,type S2Mark} from './night';
-import {s2Drain} from './standsParts';
+import {s2Drain} from './standsParts';import {FACE} from './faceGate';
 /* night-N2 (NIGHT-SPEC N2; owner Dec 12: "the tunnel opposite + the corner tunnels were black rectangles"): pieces that carry their own
    night mark `night` = [weight, flag] (the bowl's paint() writes it into uv, ahead of N1's rule): the gate tunnels through the outer block
    and the ring -> pitch tunnels at the INDOOR level (a lit opening seen from the pitch / the forecourt), the glazing bands dim warm
@@ -116,8 +116,8 @@ export function* s2CornerParts__steps():Generator<void,{parts:Part[];labels:Labe
   // DRESS (the facade language of the straight stands, one trim colour round the bowl): plinth, glazing bands, the accent band,
   // coping and the rear wall's cap; piers on the facet joints and mid-facets
   const D=P.sides[0];void D;
-  yield;for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',{...SH,night:N_DIM});}
-  yield;seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',{...SH,night:N_DIM});seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',{...SH,night:N_DIM});
+  yield;for(const ts of [left(gL),right(gR)]){seg(ts,wU+.22,0,wU+.22,.85,1,0,'#8d8474',SH);seg(ts,wU,.85,wU+.22,.85,0,1,'#8d8474',SH);if(!FACE.m)seg(ts,wU+.05,2.3,wU+.05,5.9,1,0,'#3e5f73',{...SH,night:N_DIM});}
+  yield;seg(all,wU+.08,mid+.2,wU+.08,mid+1.1,1,0,accent,SH);if(!FACE.m){seg(all,wU+.05,11.6,wU+.05,13.8,1,0,'#365b56',{...SH,night:N_DIM});seg(all,wU+.05,18.4,wU+.05,21.4,1,0,'#3e5f73',{...SH,night:N_DIM});}
   /* stadium-shape2: the rim walk's parapets: the facade coping and the rear wall's cap rise to P.outer.parapet over the rim, each with
      its face to the walk */
   {const pt=top+P.outer.parapet,po=pt+.1;seg(all,wU+.5,top-.1,wU+.5,po,1,0,'#efe9dc',SH);seg(all,wU,po,wU+.5,po,0,1,'#efe9dc',SH);seg(all,wU+.5,top-.1,wU,top-.1,0,-1,'#efe9dc',SH);

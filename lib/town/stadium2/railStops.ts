@@ -37,7 +37,7 @@ export const S2_LAP=432;
  *  pose at the platform they last stood at (presence.ts), as an old client draws any rider. */
 export const S2_TRAINS=4;
 /** stationNpcs.ts: North's attendant + bench spots at the Kit Shop platform (their pre-Nov-24 spots, git 7993fbfd2, moved with the platform). */
-export const S2_NORTH_NPC={stand:{x:172.43,z:-202.15,yaw:6.2},bench:{x:175.2,z:-201.62,yaw:3.06}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
+export const S2_NORTH_NPC={stand:{x:172.41,z:-202.24,yaw:6.215},bench:{x:175.18,z:-201.75,yaw:3.073}} as const;/* (moved -3.91, -0.3 with the platform: 166 not 170, the curve east of it is 194 m) */
 /** The paved links (trainWorld.ts): flat strips [x0, z0, x1, z1, width] from a platform to the shuttle stop / the street; Z2: an optional
  *  end-edge direction [.., ex, ez] (unit): the far end is cut along it through (x1, z1) (a link ending on a path's edge). */
 export type S2Link=readonly [number,number,number,number,number,number?,number?,number?,number?];

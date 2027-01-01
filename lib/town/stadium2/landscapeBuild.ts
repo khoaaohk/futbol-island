@@ -19,7 +19,7 @@ import {trackNearest,trackAt,leftNormal,TRAIN_CROSSINGS} from '../trainTrack';
 import {XING_FOOT} from '../trainLayout';
 import {comicOn} from '../../graphics/comicLook';
 import {SAND_COLOR} from '../../graphics/groundTint';
-import {nearWestWall,terraceOutline,westNatural,WEST,WEST_TERRACE} from '../westElevation';
+import {stadiumUp,shore} from '../shoreAll/gate';import {nearWestWall,terraceOutline,westNatural,WEST,WEST_TERRACE} from '../westElevation';
 import {WALL} from '../westTerrain';
 import {buildLift,groundLift} from '../elevation';
 import {glowSpot} from '../comicProps';
@@ -160,7 +160,7 @@ export function s2WestPathEdges(){const W=S2_WEST_PATHS,R=WEST_SAND_RULE,sm=(a:n
   const far=p.beach[0] as P2,ox=-lx,oz=-lz,bp:P2[]=[far];let run=0;for(;run<R.end;run+=.25){const x=far[0]+ox*(run+.25),z=far[1]+oz*(run+.25);if(!onIsland(x,z)||distanceToShore(x,z)<R.water)break;}
   const runEnd=Math.max(2.5,run),nb=Math.max(2,Math.round(runEnd/R.step));for(let k=1;k<=nb;k++)bp.push([far[0]+ox*runEnd*k/nb,far[1]+oz*runEnd*k/nb]);
   const rB=bp.map(q=>Math.hypot(q[0]-far[0],q[1]-far[1])),Fb=Math.min(F,runEnd*.5),B=runEnd,FE=Math.min(R.edge,B*.5);
-  const beach=leg(bp,i=>W.w/2*(1-(1-R.tip)*sm(Math.min(1,runEnd-1),runEnd,rB[i])),i=>1-sm(0,Fb,rB[i]),footAt(side(far)),[ox,oz]);
+  const beach=leg(bp,i=>W.w/2*(1-(shore()?0:1-R.tip)*sm(Math.min(1,runEnd-1),runEnd,rB[i])),i=>1-sm(0,Fb,rB[i]),footAt(side(far)),[ox,oz]);
   const mid=bp.map(q=>[q[0],q[1]] as P2),kC=rB.map(r=>sm(-1.5,B,r)),kE=rB.map((r,i)=>Math.max(kC[i],sm(-2,FE,r)));
   /* RC-49b (stadium2-railstops: park-west's beach-side gate post stood 0.3 m inside this leg's flare to the deck corner): a crossing gate's
      post (trainRunning buildCrossing: v +-3.1, u = -(width / 2 + 0.5) + skew v, a 0.3 m collider) inside a leg, or within 0.3 m of its
@@ -204,13 +204,13 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
     Z2: laid from s2WestPathEdges (each leg meets its deck's foot edge corner to corner; the beach leg fades into the sand: Y5's taper is in it) */
  {const W=S2_WEST_PATHS,lv=(x:number,z:number)=>{const h=groundLift(x,z);return WEST_PATH_Y+(h>0?h+.03:0);};
   const pc=new T.Color(W.c),sc=new T.Color(SAND_COLOR),ratio=[sc.r/pc.r,sc.g/pc.g,sc.b/pc.b],tintK=(k:number,o:number[])=>{for(const r of ratio)o.push(1+(r-1)*k);};
-  for(const p of s2WestPathEdges())for(const legK of ['inland','beach'] as const){const lg=p[legK],beach=legK==='beach',rows:P2[][]=lg.L.map((l,i)=>beach?[l,(lg as {c:P2[]}).c[i],lg.R[i]]:[l,lg.R[i]]),cols=beach?3:2,n=rows.length;
+  const U=shore();for(const p of s2WestPathEdges())for(const legK of ['inland','beach'] as const){const lg=p[legK],beach=legK==='beach',rows:P2[][]=lg.L.map((l,i)=>beach?[l,(lg as {c:P2[]}).c[i],lg.R[i]]:[l,lg.R[i]]),cols=beach?3:2,n=rows.length;
    let cx=0,cz=0;for(const q of lg.c){cx+=q[0];cz+=q[1];}cx/=lg.c.length;cz/=lg.c.length;const L0=buildLift(cx,cz),pos:number[]=[],idx:number[]=[],tint:number[]=[];
    rows.forEach((row,i)=>{for(const [vx,vz] of row)pos.push(vx-cx,lv(vx,vz)-L0,vz-cz);
     if(beach){const b=lg as {kE:number[];kC:number[]};tintK(b.kE[i],tint);tintK(b.kC[i],tint);tintK(b.kE[i],tint);}
     if(i)for(let k=0;k<cols-1;k++){const a0=(i-1)*cols+k,b0=i*cols+k;idx.push(a0,b0,a0+1,a0+1,b0,b0+1);}});
    /* faces up whichever way the rows run */for(let t=0;t<idx.length;t+=3){const A=idx[t],B=idx[t+1],C=idx[t+2],ux=pos[B*3]-pos[A*3],uz=pos[B*3+2]-pos[A*3+2],vx=pos[C*3]-pos[A*3],vz=pos[C*3+2]-pos[A*3+2];if(uz*vx-ux*vz<0){idx[t+1]=C;idx[t+2]=B;}}
-   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();const m=put(g,W.c,cx,0,cz);m.castShadow=false;if(beach)m.userData.vertexTint=new Float32Array(tint);st.flats++;
+   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();if(U)g.dispose();/* ?shore=1: part of the trails (sandTrails.ts shorePaths) */else {const m=put(g,W.c,cx,0,cz);m.castShadow=false;if(beach)m.userData.vertexTint=new Float32Array(tint);}st.flats++;
    for(let i=1;i<n;i++){const xs=[...rows[i-1],...rows[i]].map(q=>q[0]),zs=[...rows[i-1],...rows[i]].map(q=>q[1]),sandy=beach&&(lg as {kC:number[]}).kC[i]>.5;
     surfaceAreas.push({kind:sandy?'sand':S2_PAVING_KIND,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}}}
  yield;
@@ -324,10 +324,10 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
   /* night-n3: its pool on the ground + the head's halo (the town's park lamp, comicPlaza.ts:224) */const g=groundLift(l.x,l.z),P=LAMP_POOL;spot('lamp',l.x,g+head,l.z,g+.03,P.r,P.halo);glowSpot(l.x,g+head,l.z,g+.03,P.core,0)/* night-merge: the stacked core pool */;}
  /* week-W3 fix 7 (connected by night-B): a pool on the perimeter walk under each Laws board's washer (its source), the lamps' size;
     kind 'wash' so the lamp count stays the posts; +36 instances in the ONE glow draw */
- for(const q of s2PerimPools()){const g=groundLift(q.x,q.z);spot('wash',q.x,q.head,q.z,g+.03,q.r,q.halo);glowSpot(q.x,q.head,q.z,g+.03,q.core,0);}
+ for(const q of s2PerimPools()){const g=groundLift(q.x,q.z);const head=q.head-stadiumUp()/* ?shore=1: the list goes up with the land */;spot('wash',q.x,head,q.z,g+.03,q.r,q.halo);glowSpot(q.x,head,q.z,g+.03,q.core,0);}
  /* night-n3: the shops' spill (NIGHT-SPEC section 3 "Shop front spill": 3 spots a shop, 1.6 m out from the windows), on the shop walk */
  for(const b of s2Stores()){const ox=Math.sin(b.yaw),oz=-Math.cos(b.yaw),ax=Math.cos(b.yaw),az=Math.sin(b.yaw);
-  for(const f of SHOP_SPILL.along){const x=b.window.x+ox*SHOP_SPILL.out+ax*f*b.window.w,z=b.window.z+oz*SHOP_SPILL.out+az*f*b.window.w;spot('shop',x,b.front.y+1,z,b.front.y+.03,SHOP_SPILL.r);}}
+  for(const f of SHOP_SPILL.along){const x=b.window.x+ox*SHOP_SPILL.out+ax*f*b.window.w,z=b.window.z+oz*SHOP_SPILL.out+az*f*b.window.w;const y=b.front.y-stadiumUp();spot('shop',x,y+1,z,y+.03,SHOP_SPILL.r);}}
  yield;
  section('lamps');
  // ---- polish2-P3 (audit A7, A-16: "south-west of Gate C the hedge on the low wall stops and a bare grey strip carries on alone"): a PIER
@@ -372,7 +372,7 @@ export function* s2Landscape__steps(t:S2LandscapeTools):Generator<unknown,S2Land
    if(CASTS.some(([cx,cz])=>Math.hypot(px-cx,pz-cz)<9)){reject('fishing');continue;}if(!free(px,pz,.6,false))continue;placed.push([px,pz,1.5]);t.palm(px,pz,s.h*hk,0,false);st.palms++;}
   // rocks: two or three at the waterline a little way along
   let wx=-440;const rz=s.z+9;while(wx<-396&&!onIsland(wx,rz))wx+=.5;if(wx>=-396||CASTS.some(([cx,cz])=>Math.hypot(wx-cx,rz-cz)<9)||Object.values(S2_CROSSINGS).some(([cx,cz])=>Math.hypot(wx-cx,rz-cz)<9))continue;
-  for(let k=0;k<2;k++){const rad=.3+rnd()*.35,g=new T.IcosahedronGeometry(rad,0);g.scale(1,.55+rnd()*.25,.8+rnd()*.4);g.rotateY(rnd()*6.283);g.translate(wx+.6+rnd()*1.6,rad*.25-.04,rz+(rnd()-.5)*2.4);{const rk=(k%2)+'|'+s2LandZoneCell(wx,rz);let l=rocks.get(rk);if(!l)rocks.set(rk,l=[]);l.push(g);}st.rocks++;}}
+  for(let k=0;k<2;k++){const rad=.3+rnd()*.35,g=new T.IcosahedronGeometry(rad,0);g.scale(1,.55+rnd()*.25,.8+rnd()*.4);g.rotateY(rnd()*6.283);g.translate(wx+.6+rnd()*1.6,rad*.25-.04,rz+(rnd()-.5)*2.4);{const rk=(k%2)+'|'+s2LandZoneCell(wx,rz)+(shore()?'|'+rz:'')/* each by itself: seated as one, the pair at the water went up 2.2 m with its neighbours on the cliff */;let l=rocks.get(rk);if(!l)rocks.set(rk,l=[]);l.push(g);}st.rocks++;}}
  rocks.forEach((list,rk)=>{const i=+rk[0];if(!list.length)return;const m=mergeGeometries(list)!;list.forEach(g=>g.dispose());m.computeVertexNormals();m.computeBoundingBox();const c=m.boundingBox!.getCenter(new T.Vector3());m.translate(-c.x,0,-c.z);put(m,i?'#9a968c':'#7f7b72',c.x,0,c.z);});
  yield;
  section('palms+rocks');

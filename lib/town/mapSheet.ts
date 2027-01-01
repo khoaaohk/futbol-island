@@ -25,6 +25,8 @@ export const QUIET_R=1.25;
 /** A mark's radius at label step k, metres: every other sign of both sides. */
 export const markR=(k:number)=>Math.round(950*Math.min(1.3,1+(k-1)*.3))/100;
 export type Quiet={id:string;name:string;x:number;z:number;/** One-colour picture round (0,0), some 13 units wide; first a letter: s = a line, f = a filled shape; after `~` what is cut out of it. */glyph:string};
+/** ?cove=1: the wood stands in the strait (lib/under/coveBay.ts WOOD). Asked when the map is drawn: this file may be read before the switch is. */
+const moved=()=>!!(globalThis as {__fiCove?:unknown}).__fiCove;
 /** On the island's side: what waits under water, the names of the sea's own map. */
 export const BELOW:readonly Quiet[]=[
  {id:'captains-cup',name:'Captain’s Cup Wreck',x:309,z:-291,glyph:'fM-7.2 1.9 6.8-.8 4.8 4.6-4.2 6.2zM-1.3-.4-2.7-7.7 5.4-2z'},
@@ -32,7 +34,7 @@ export const BELOW:readonly Quiet[]=[
  {id:'ball-crate',name:'Ball Crate Reef',x:349,z:222,glyph:'fM-6 .6H6V6.2H-6zM-4.4-.5a4.4 4.4 0 0 1 8.8 0z~M-6 2.2H6V3H-6zM-6 4H6V4.8H-6zM0-3.7 1.8-2.4 1.1-.5H-1.1L-1.8-2.4z'},
  {id:'old-ground',name:'The Old Ground',x:446,z:372,glyph:'sM-6.2 5V-4.6H6.2V5M-1.3 3.7a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 1 0-2.6 0'},
  {id:'lantern-caves',name:'Lantern Caves',x:231,z:352,glyph:'fM-6.6 5.6V-.2a6.6 6.2 0 0 1 13.2 0V5.6H3.1V.7a3.1 3.1 0 0 0-6.2 0V5.6z'},
- {id:'mangrove-roots',name:'Mangrove Roots',x:-12,z:166,glyph:'sM0-6.6V-1.6C-3.8-1.2-6.2 1.6-6.4 6M0-1.6C3.8-1.2 6.2 1.6 6.4 6M0-1.6C-1.7.4-2.3 3-2.3 6.2M0-1.6C1.7.4 2.3 3 2.3 6.2'},
+ {id:'mangrove-roots',name:'Mangrove Roots',get x(){return moved()?544:-12;},get z(){return moved()?-27:166;},glyph:'sM0-6.6V-1.6C-3.8-1.2-6.2 1.6-6.4 6M0-1.6C3.8-1.2 6.2 1.6 6.4 6M0-1.6C-1.7.4-2.3 3-2.3 6.2M0-1.6C1.7.4 2.3 3 2.3 6.2'},
  {id:'lobster-rocks',name:'Lobster Rocks',x:-190,z:-420,glyph:'fM-1.5 7C-1.5 4.6-5.2 3.4-5.6-.6-6-4.4-3-7.2.8-6.9-1.4-4.7-1.2-2.4.5-1 .7-3.5 2.6-5.6 5.4-5.5 6.8-1.6 5 2.4 1.9 3.9L2 7z'},
  {id:'whales',name:'Whales',x:500,z:-540,glyph:'fM0 6.6C-.5 3.4-.9 1.5-4.2.1-6.4-.8-7.2-2.8-7-5c2.9-.3 5.7.6 7 3.2C1.3-4.4 4.1-5.3 7-5c.2 2.2-.6 4.2-2.8 5.1C.9 1.5.5 3.4 0 6.6z'}];
 /** The tones a quiet mark takes on water and on land, and the cream of its picture and name. */

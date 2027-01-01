@@ -1,7 +1,7 @@
 // West Stadium layout (Nov 12 2026, docs/stadium/PLAN.md): the numbers shared by the 3D build (westPark.ts), the maps and later
 // phases (stands, match venue, sponsor slots). Pure data, no three.js, so the map component can import it cheaply.
 import {onIsland,distanceToShore,INTERIOR_GRASS} from './shoreline';
-import {elevationOn} from './elevation';
+import {elevationOn} from './elevation';import {shore} from './shoreAll/gate';
 const S2W=(globalThis as {__fiStadium2Land?:import('./stadium2Gate').S2Land|null}).__fiStadium2Land||null;
 /** The stadium bowl: centre, outer size (x × z) and the full-size pitch inside (long axis north–south). */
 // stadium-S1b (Dec 10 2026, INTEGRATION-CHECKLIST row Z1): ONE switched stadium origin, read once at module load. Switch OFF (default):
@@ -124,7 +124,7 @@ export const TRAIL_WIDTH=4.5;
 /** Where a trail starts and ends: 'ring' / 'plaza' / 'pond' (on that paving), 'trail' (on another trail's centreline: a junction)
  *  or 'beach' (it runs on onto the sand, its paving blending into the beach). */
 export type TrailEnd='ring'|'plaza'|'pond'|'trail'|'beach'|'stair';
-export type Trail={id:string;curve:Curve;from:TrailEnd;to:TrailEnd};
+export type Trail={id:string;curve:Curve;from:TrailEnd;to:TrailEnd;/** instead of the one curve: cubics end to end */legs?:readonly Curve[]};
 // Winding gravel trails (Nov 13 2026 rework, owner: no kinks, no stubs, every coast-bound trail runs onto the beach). Each is one
 // cubic Bézier that leaves the ring (on a straight side) or the plaza edge square to it, so the join is tangent-smooth.
 // Nov 13 2026 (owner: "extend the beach south of that to make room for the pond"): the south coast moved out ~20 m here, so the
@@ -157,6 +157,7 @@ export const PARK_TRAILS:readonly Trail[]=[
 ];
 /* stadium-fix13 (first-load JS): lag_stadium2's trail changes (the shuttle's footpaths, the moved apron's walks, the west trail) from stadium2Land */
 if(S2W)S2W.s2ParkTrails(PARK_TRAILS as Trail[],BOWL_APRON,S2W);
+/* ?shore=1: the ways up to the raised stadium (shoreAll/ways.ts) */if(S2W)shore()?.stadiumTrails(PARK_TRAILS as Trail[]);
 /** The trails' curves (the older name; the map and tests read either). */
 export const PARK_PATHS:readonly Curve[]=PARK_TRAILS.map(t=>t.curve);
 /** Groves: where the park's trees cluster (centre, radius); a few more trees stand alone between them. */
@@ -189,7 +190,7 @@ function westStairLegs(c:Curve):readonly Curve[]{
  return [[[W.x0,W.z],[W.x0+dx/3,W.z],[W.x0+dx*2/3,W.z],[W.bend,W.z]],[[W.bend,W.z],[W.bend-W.lead,W.z],[m[0]-tx/l*W.meet,m[1]-tz/l*W.meet],m],tail];
 }
 /** A trail's route as cubic legs end to end: its curve, or (elevation on) the west trail's stair route. */
-export const trailLegs=(t:Trail):readonly Curve[]=>elevationOn()&&t.id==='west'&&!S2W?westStairLegs(t.curve):[t.curve];
+export const trailLegs=(t:Trail):readonly Curve[]=>t.legs??(elevationOn()&&t.id==='west'&&!S2W?westStairLegs(t.curve):[t.curve]);
 /** A trail as drawn, mapped and walked: its legs' points end to end (one point every ~1.2 m). */
 export const trailPoints=(t:Trail):P[]=>{const pts=trailLegs(t).flatMap((c,i)=>i?pathPoints(c).slice(1):pathPoints(c));
  /* stadium-join (lag_stadium2): no trail runs through the new bowl (the old ring walk is gone): each ends at the stadium's wall */

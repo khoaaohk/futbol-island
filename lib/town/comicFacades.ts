@@ -376,7 +376,7 @@ function shopFront(f:Fac,def:FacadeDef,L:number,R:number,H:number,doorX:number,s
  // awning over the bays, split at the door when there is room
  if(S.awn!=='none'&&!plain&&!S.arcade){if(E){for(const [a,b] of [[L+.05,doorX-dw-.2],[doorX+dw+.2,R-.05]])if(b-a>1.4)awning(f,a,b,yF-.02,1.28,.52,Math.max(2,Math.round(S.stripes*(b-a)/run)),P.awn[0],P.awn[1],S.awn);}else awning(f,L+.05,R-.05,yF-.02,1.28,.52,S.stripes,P.awn[0],P.awn[1],S.awn);}
  if(S.hang!=='none'&&!plain)hangingSign(f,S.hang,S.hangAt<0?L+.2:R-.2,H+.9,P);
- if(!plain){const bx=doorX+(doorX<0?1:-1)*(dw+.62);f.L('fine').bx(bx-.36,bx+.36,1.28,1.82,0,.045,K.woodD);f.sign(`board:${CS}`,bx,1.55,.05,.66,.42);}
+ if(!plain){const b0=doorX+(doorX<0?1:-1)*(dw+.62),bx=S.arcade?arcadePiers(L,R,doorX).reduce((a,x)=>Math.abs(x-b0)<Math.abs(a-b0)?x:a,1e9):b0,/* on an arcade's pier, on the wall, or on the front of the display window it hangs over (it stood behind the glazing bars and the goods) */z=S.arcade?ARC.z:S.kind!=='none'&&bays.some(([a,b])=>b-a>=.7&&bx+.36>a-.02&&bx-.36<b+.02)?.21:0;f.L('fine').bx(bx-.36,bx+.36,1.28,1.82,z,z+.045,K.woodD);f.sign(`board:${CS}`,bx,1.55,z+.05,.66,.42);}
  const lx=doorX-(doorX<0?1:-1)*(dw+.2),lp=wallLamp(f,Math.max(L+.14,Math.min(R-.14,lx)),2.5),o=f.W(lp[0],lp[1],lp[2]);spots.push({x:o[0],y:o[1],z:o[2],floor:.03,r:2.2,halo:.5});
  if(!plain){const c=f.W((L+R)/2,1.4,1.3);spots.push({x:c[0],y:c[1],z:c[2],floor:.03,r:3.6,halo:0});}
  if(!E)f.L('fine').bx(doorX+dw+.16,doorX+dw+.38,1.9,2.08,0,.03,K.cream).pl(doorX+dw+.2,doorX+dw+.34,1.94,2.04,.034,P.sign);if(S.arcade)arcade(f,L,R,yF,doorX,P);}
@@ -474,8 +474,11 @@ function roofDeco(f:Fac,it:RoofItem,y:number,def:FacadeDef,seed:number,spots:Fac
 
 /** An arcaded ground storey: piers and arches standing 0.42 m proud of the shop front (inside the awning line; the collider is the
  *  footprint as before). One bay is centred on the door. */
-function arcade(f:Fac,L:number,R:number,yF:number,doorX:number,P:FacadePaint){const z=.42,pw=.24,bw=(R-L)/Math.max(2,Math.round((R-L)/2.8)),xs=[L+pw,R-pw],N=8,dark=step(P.base,-.12);
- for(let x=doorX-bw/2;x>L+pw+1.3;x-=bw)xs.push(x);for(let x=doorX+bw/2;x<R-pw-1.3;x+=bw)xs.push(x);xs.sort((p,q)=>p-q);f.L('mid');
+const ARC={z:.42,pw:.24} as const;
+/** the arcade's piers (their middles), left to right */
+const arcadePiers=(L:number,R:number,doorX:number)=>{const pw=ARC.pw,bw=(R-L)/Math.max(2,Math.round((R-L)/2.8)),xs=[L+pw,R-pw];for(let x=doorX-bw/2;x>L+pw+1.3;x-=bw)xs.push(x);for(let x=doorX+bw/2;x<R-pw-1.3;x+=bw)xs.push(x);return xs.sort((p,q)=>p-q);};
+function arcade(f:Fac,L:number,R:number,yF:number,doorX:number,P:FacadePaint){const {z,pw}=ARC,xs=arcadePiers(L,R,doorX),N=8,dark=step(P.base,-.12);
+ f.L('mid');
  for(const x of xs)f.bx(x-pw,x+pw,0,yF,0,z,P.base,{nb:true,nt:true}).bx(x-pw-.05,x+pw+.05,0,.34,0,z+.05,P.trim,{nb:true});
  f.pl(L,R,yF-.2,yF,z,P.base).q([L,yF,z],[R,yF,z],[R,yF,0],[L,yF,0],P.trim);
  for(let i=0;i<xs.length-1;i++){const x0=xs[i]+pw,x1=xs[i+1]-pw,cx=(x0+x1)/2,rx=(x1-x0)/2,ry=Math.min(rx,1.25),ys=yF-.2-ry;if(rx<.3)continue;

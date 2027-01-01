@@ -10,7 +10,7 @@
 // Outside public/island nothing is restricted. tests/stadium2-bake-safety.cjs proves it.
 const fs=require('node:fs'),path=require('node:path');
 function allowFn(root,look){
- const R=path.resolve(root),s2=look+'s2-';
+ const R=path.resolve(root),s2=look+(process.env.FI_SHORE==='1'?'s2up-':'s2-')/* each bake its own folder */;
  return (p,{create=false}={})=>{const a=path.resolve(String(p));if(a!==R&&!a.startsWith(R+path.sep))return true;if(a===R)return false;
   const rel=path.relative(R,a).split(path.sep);
   if(rel[0].startsWith(s2))return true;

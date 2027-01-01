@@ -13,6 +13,7 @@ import {vendingComic,VC,VC_INK,VC_ATLAS,paintComicAtlas,comicCabinetExtras,comic
 import {drawDrink,drawDrinkTile} from './drinkArt';
 import {isFreed,keepCpu,onBeforeFree,earlyKeptTris} from './geometryCopies';
 import {DRINK_MACHINE_IDS,drinksAt,drinkStockOf,type Drink,type DrinkMachineId} from '../town/drinkMachines';
+import {boxReach} from '../town/reach';
 
 /**
  * Twelve Japanese-style vending machines (lib/town/vendingCatalog.ts, docs/vending-machines.md; eight until Sep 29 2026).
@@ -440,8 +441,8 @@ export function createVendingMachines(scene:T.Scene,opts:{coins?:()=>number|null
  /** Collision footprints (axis-aligned, covering the rotated cabinet). */
  const obstacles=entries.map(({machine:m})=>{const c=Math.abs(Math.cos(m.yaw)),s=Math.abs(Math.sin(m.yaw));return {x:m.x,z:m.z,w:+(c*w+s*d).toFixed(2),d:+(s*w+c*d).toFixed(2)};});
  const glowRoot=new T.Group();glowRoot.name='vending-selection';scene.add(glowRoot);const glow=createBuildingGlow(glowRoot,w,d,h,'vending');
- let target:VendingMachineId|null=null,glowUntil=0,hovered:VendingMachineId|null=null;const hit=new T.Vector3(),projected=new T.Vector3();
- const pick=(ray:T.Raycaster)=>{let best:VendingMachineId|null=null,bestD=Infinity;for(const e of entries)if(ray.ray.intersectBox(e.box,hit)){const dd=hit.distanceToSquared(ray.ray.origin);if(dd<bestD){bestD=dd;best=e.machine.id;}}return best;};
+ let target:VendingMachineId|null=null,glowUntil=0,hovered:VendingMachineId|null=null;const projected=new T.Vector3();
+ const pick=(ray:T.Raycaster)=>{let best:VendingMachineId|null=null,bestD=Infinity;for(const e of entries){const d=boxReach('vending',ray.ray,e.box);if(d<bestD){bestD=d;best=e.machine.id;}}return best;};
  // Camera zoom toward the glass front.
  let zoom:{id:VendingMachineId;t:number;dir:1|-1;onArrive?:()=>void;onDone?:()=>void;/** release time + ZOOM_OUT_CAP (ms) */until?:number;
   /** Camera lift (machine-local metres) that sees over a large occluder; undefined until the zoom's one-off occluder pass ran. */

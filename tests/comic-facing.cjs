@@ -18,12 +18,14 @@ global.window={location:{search:'?look=comic'},matchMedia:()=>({matches:true}),d
 const load=createLoader();load('lib/graphics/shadowEdgeFade.ts');
 const C=load('lib/graphics/comicLook.ts'),SH=load('lib/graphics/islandShadows.ts'),G=load('lib/town/parkingGarage.ts');
 const stock={...T.ShaderChunk},chunks={...stock,...C.comicChunks(stock)};
-const FACING=/[ \t]*if\(receiveShadow\)\{vec3 cG=cross\(dFdx\(vViewPosition\),dFdy\(vViewPosition\)\);cSh\*=step\([^;]*\);\}\n/;
+// Dec 31 2026: a soft boulder (COMIC_SOFT > 0, lib/town/shoreAll/roundStone.ts) leaves the line out; every other program must still compile the plain "if(receiveShadow)" one
+const FACING=/[ \t]*#ifdef COMIC_SOFT\n[ \t]*if\(receiveShadow&&COMIC_SOFT<=0\.\)\n[ \t]*#else\n[ \t]*if\(receiveShadow\)\n[ \t]*#endif\n[ \t]*\{vec3 cG=cross\(dFdx\(vViewPosition\),dFdy\(vViewPosition\)\);cSh\*=step\([^;]*\);\}\n/;
 const L=new T.Vector3(...SH.SUN_OFFSET).normalize(),K=C.COMIC_FACING_AWAY;
 
 ok('1. one facing line, default grade, non-ground branch, receivers only',()=>{
  assert.equal(C.comicGrade2(),false,'default grade');
  const s=chunks.lights_fragment_begin,m=FACING.exec(s);assert(m,'the facing line');
+ assert(/^\s*if\(receiveShadow\)\s*\{vec3 cG/.test(P.preprocess(m[0],{})),'a program without COMIC_SOFT: every shadow receiver, no other condition');
  assert.equal(s.split('dFdx(vViewPosition)').length,2,'once');
  const g=s.indexOf('#ifdef COMIC_GROUND_BAND'),e=s.indexOf('#else',g),end=s.indexOf('#endif',e);
  assert(m.index>e&&m.index<end,'inside the #else of COMIC_GROUND_BAND (the ground keeps its program)');

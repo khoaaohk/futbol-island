@@ -163,7 +163,7 @@ function merged(){
  for(const i of lawn){const s=all[i];assert(!s.dress&&!s.cue&&s.parts.reduce((n,p)=>n+p.count,0)<=R2.MAX_PROP_VERTICES,'a tree of the lawns is an island row that can animate');}
  const specs=all.filter((s,i)=>!lawn.has(i));
  const ISLAND=894;// the comic island's own props (896 until Dec 30 2026: the owner had the two green boards on Starfish and Turtle Sandbar taken away; 897 until bug round B, Dec 23 2026, took the tree at (16,-203) away), unchanged and first
- const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:52,lifebuoy:8,net:11,planter:39,pole:17,post:18,sign:50,stall:6,table:6,tree:16};// 386 (Chrome Math, as the bake)
+ /* Jan 1 2027, row by row against live 908ae5730: lamps 52 -> 50, the two torches of West Beach's sand court (193740c09, the owner wanted that beach simple); signs 50 -> 49, the one on the town square's paving at 76.4, -18.5 (226da66d4: nothing of the lawns on paving); every other dress row is the same */const DRESS={bench:46,bike:12,bollard:29,bush:16,crate:40,fence:10,flag:8,lamp:50,lifebuoy:8,net:11,planter:39,pole:17,post:18,sign:49,stall:6,table:6,tree:16};// 386 (Chrome Math, as the bake)
  const isl={},dress={};specs.forEach((s,i)=>{const o=i<ISLAND?isl:dress;o[s.kind]=(o[s.kind]??0)+1;});
  specs.forEach((s,i)=>assert.equal(!!s.dress,i>=ISLAND,'dress flag marks exactly the appended rows'));
  assert.deepEqual(isl,{palm:148,table:32,bench:59,planter:50,sign:34,tree:208,fence:11,bush:21,post:3,net:4,pole:6,lifebuoy:6,stall:1,lamp:168,bollard:57,flag:28,crate:6,bike:2,goal:2,signal:32,gashapon:16},'island props first, unchanged: '+JSON.stringify(isl));

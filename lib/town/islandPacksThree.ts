@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {packWeld,type PackChunk} from './islandPacks';
+/* ?animals=1 hands its fold over on the global (animals/gate.ts), so that this file needs no import more */const animalsCut=(g:T.BufferGeometry,b:readonly number[]|{center:T.Vector3;radius:number}|null|undefined)=>{(globalThis as {__fiAnimals?:{cut(g:T.BufferGeometry,b:unknown):number}|null}).__fiAnimals?.cut(g,b);};
 
 /**
  * three.js adapter for the island pack loader (lib/town/islandPacks.ts): a pack chunk -> BufferGeometry whose attributes and index
@@ -35,11 +36,12 @@ export function chunkToGeometry(c:PackChunk,m?:unknown):T.BufferGeometry{
  g.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),r);
  g.boundingBox=new T.Box3(new T.Vector3(b[0],b[1],b[2]),new T.Vector3(b[3],b[4],b[5]));
  g.name='island-pack-'+c.key;
+ animalsCut(g,c.box);/* ?animals=1: the still animals (animals/index.ts) */
  if(STRAY_CUT.length&&c.box)STRAY.n+=strayCut(g,c.box);return g;
 }
 /** SEO-REL-21 (AUDIT20-FIX 8 parity): the SAME cut on the device-built island (lib/town/world.ts merge: the fallback / ?prebuilt=0),
  *  so both paths draw identical chunks (tests/prebuilt-image.cjs). The bakes set `__fiBakeKeepStray` (scripts/bake-island.cjs,
  *  bake-island-data.cjs): the bake records the UNCUT chunk (bake ids unchanged) and chunkToGeometry cuts it at load, as here.
  *  The box is the merged geometry's sphere bounds (a superset of the bake's box: same triangles, a few more chunks scanned). */
-export function strayCutMerged(g:T.BufferGeometry){if(!STRAY_CUT.length||(globalThis as {__fiBakeKeepStray?:boolean}).__fiBakeKeepStray)return;
+export function strayCutMerged(g:T.BufferGeometry){if(!(globalThis as {__fiBakeKeepStray?:boolean}).__fiBakeKeepStray)animalsCut(g,g.boundingSphere);if(!STRAY_CUT.length||(globalThis as {__fiBakeKeepStray?:boolean}).__fiBakeKeepStray)return;
  const s=g.boundingSphere;if(!s)return;const {x,y,z}=s.center,r=s.radius;STRAY.n+=strayCut(g,[x-r,y-r,z-r,x+r,y+r,z+r]);}

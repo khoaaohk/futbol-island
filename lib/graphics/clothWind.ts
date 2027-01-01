@@ -204,7 +204,8 @@ export const PENNANT_ROCK=.13;
  *  the hoist (the cloth's own length x ~1.1) plus the ripple. */
 export const clothBound=(v:ClothVertex)=>v.kind<.5?v.amp*(6*v.a+1.6*v.w):v.kind<1.5?v.amp*v.w*4+v.a*.3:v.kind<2.5?v.amp*v.w*2.2:v.amp*(3.4*v.w+.4)+rideOf(v.a)*.3;
 
-const GLSL=`uniform float uClothT;uniform float uClothAmp;
+/** (exported: the strings' lights move by the very same words, shoreAll/stringLights.ts) */
+export const CLOTH_GLSL=`uniform float uClothT;uniform float uClothAmp;
 float clothGust(vec3 p,float t){float xw=p.x*.829+p.z*.559;float xc=p.z*.829-p.x*.559;
  float g=.5+.18*sin(xw*.157+xc*.05-t*.5)+.18*sin(xw*.1-xc*.12-t*.31+1.7)+.14*sin(xw*.06+xc*.11-t*.17+4.1);float x=clamp(.5+(g-.5)*1.5,0.,1.);return x*x*(3.-2.*x);}
 vec3 clothWind(vec3 p,vec2 c){
@@ -237,7 +238,7 @@ export function patchClothWind<M extends T.Material>(m:M):M{
  if(m.userData.clothWind)return m;m.userData.clothWind=true;
  const previous=m.onBeforeCompile,previousKey=m.customProgramCacheKey.bind(m);
  m.onBeforeCompile=(s,r)=>{previous.call(m,s,r);if(!s.vertexShader.includes(HOOK))return;s.uniforms.uClothT=CLOTH_WIND.uClothT;s.uniforms.uClothAmp=CLOTH_WIND.uClothAmp;
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+GLSL)
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+CLOTH_GLSL)
    .replace(HOOK,`if(uv.x>=1048576.&&uv.y>=256.&&uv.y<384.)mvPosition.xyz+=clothWind((modelMatrix*mvPosition).xyz,uv);\n${HOOK}`);};
  m.customProgramCacheKey=()=>previousKey()+'|cloth-wind-v6';return m;
 }

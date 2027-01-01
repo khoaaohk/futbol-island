@@ -1,5 +1,5 @@
 // stadium-S1b: the new bowl's flight rules (lazy chunk). Numbers pinned against layout.ts by tests/stadium2-flight.cjs.
-import {STADIUM} from '../westParkLayout';
+import {FACE} from './faceGate';import {STADIUM} from '../westParkLayout';import {stadiumUp} from '../shoreAll/gate';
 import type {FlightSolid,FlightSolidKind} from '../stadiumFlight';
 import {setStadium2Flight} from '../stadium2Lazy';
 import {installStadium2Ball} from './ballSurface';
@@ -18,7 +18,7 @@ import {S2RT} from '../stadium2Land';
 // the RIM (the outer block's top, 0.9 m over the upper deck's back row) above the stands and eases down a cone over the whole open bowl
 // (a flyer may drop in onto the pitch from any side and climb out); the big screen on the south rim and the four corner floodlight masts
 // get their own hold; (2) the bumps are the stands' masses (straight + the four corner stands, facet by facet), the screen and the masts.
-export const S2_FLIGHT={base:4.2,
+export const S2_FLIGHT={base:4.2+stadiumUp(),
  ew:{inner:40,lowerBack:54,upperFront:48,outerStart:64,wall:82.5,span:56},ns:{inner:57.5,lowerBack:71.5,upperFront:65.5,outerStart:81.5,wall:102.5,span:38},
  lowerTop:7,soffit:S2_PARAMS.upper.soffit/* stadium-open: 13.5 (was 10) */,outerTop:S2_PARAMS.outer.top/* stadium-open: 26.1 (was 22.6) */,clear:6,cone:.25,ramp:110,rampGrade:.1,rimKeep:5,
  /** the screen on the south rim (local z, half width, top over the ground); stadium-shape4: the rim floodlight masts' bank half width
@@ -122,6 +122,7 @@ export function s2Solids():FlightSolid[]{const F=S2_FLIGHT,out:FlightSolid[]=[],
  // the screen (frame + legs) and the masts (poles + heads)
  for(const sg of [1,-1])out.push({kind:'stand',x:STADIUM.x,z:STADIUM.z+sg*F.screen.z,hw:F.screen.hw,hd:.6,c:1,s:0,y0:B+F.outerTop,y1:B+F.screen.top,round:false,flag:-1,reach:F.screen.hw});// kind 'stand' (a bump); night-n4: both end screens
  for(const M of masts())out.push({kind:'head',x:M.cx,z:M.cz,hw:F.mast.head,hd:F.mast.deep,c:M.c,s:M.s,y0:B+F.outerTop,y1:M.top,round:false,flag:-1,reach:Math.hypot(F.mast.head,F.mast.deep)});/* night-n4: the eight rim banks (struts + grid: one box from the rim to the grid's top) */
+ /* ?shore=1: the skin, its struts and the bows over the corner gates (face.ts) */if(FACE.m)for(const q of FACE.m.faceBoxes())out.push({kind:'stand',x:q.x,z:q.z,hw:q.hw,hd:q.hd,c:q.c,s:q.s,y0:B+q.h0,y1:B+q.h1,round:false,flag:-1,reach:Math.hypot(q.hw,q.hd)});
  /* plaza-globe: the globe's body (an upright drum per latitude band) and its plinth */
  {const g=globePlace();if(!GLOBE_HOLO)for(const b of globeFlightBands())out.push({kind:'stand',x:g.x,z:g.z,hw:b.r,hd:b.r,c:1,s:0,y0:b.y0,y1:b.y1,round:true,flag:-1,reach:b.r});
   out.push({kind:'stand',x:g.x,z:g.z,hw:g.R,hd:g.R,c:1,s:0,y0:g.y,y1:g.y+1.6,round:true,flag:-1,reach:g.R});}

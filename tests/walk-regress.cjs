@@ -24,6 +24,9 @@
 //   the upright envelope: 2 cm beside today's path at the post, 9 cm after it. 4 m on, both meet the row of 0.75 m boxes @237.9,143.4: live
 //   stops dead there, today's code slides along the row (WALK-STOPS, Dec 9), hence the 0.57 m. 210 walks past this post from all sides: no jump,
 //   no step back, stopped dead 3 times (head-on), live 24 times.
+// TESTS (Jan 1 2027): a fourth named glance, the same turned post of the stall's twin @233.0,177.4 (23 x 18 cm). It stands on live too; the seeded picks met it
+//   only now, as four boxes before it in the list are gone (two torches of West Beach, a sign and two round things of the lawns on paving). From 24 frames on the walker goes 3.7 cm beside the upright
+//   envelope's path and passes sooner: 8.71 m made against 8.43, on the same flat ground. The branch and live (908ae5730) walk it the same.
 // GROUND-FIX + NOTCH-WALK (Dec 22 2026): 21 random walks end elsewhere than LIVE_REV's for a reason, each looked at next to the release before
 //   (874541e57) and named in REASON below; the ceiling for all others stays 5. None stands on a thing: every one keeps to the natural ground for the
 //   whole walk (checked here). They climb because they get further up a hill or go round a thing on its uphill side, or they get less far because what
@@ -84,7 +87,7 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
    assert.ok(pr(lb)>=pr(la)-.05&&Math.max(...b.map(q=>q[2]))<=Math.max(...a.map(q=>q[2]))+.05,`${name}: slid round (known) but made less progress / climbed (new ${pr(lb).toFixed(2)} live ${pr(la).toFixed(2)})`);return {a,b,dev};}
   assert.ok(dev<=PATH_EPS&&dh<=.05,`${name}: new leaves live's path by ${dev.toFixed(3)} m / ${dh.toFixed(2)} m height`);return {a,b,dev};};
  // FIX-1221B: posts whose glancing walk meets the corner and is slid round by PLAY-SNAGS2/4 (header): off live's path only by going further.
- const KNOWN_SLIDE=['326.8,95.3','579.0,-145.5','233.0,144.6'/* GROUND-FIX (header) */],knownHit=[];
+ const KNOWN_SLIDE=['326.8,95.3','579.0,-145.5','233.0,144.6'/* GROUND-FIX (header) */,'233.0,177.4'/* TESTS Jan 1 2027 (header) */],knownHit=[];
  let sameN=0;
  for(const z of [-58.48,-6.48]){
   const east=same('concourse east z'+z,-272.6,z,1,0,90),west=same('concourse west z'+z,-265.6,z,-1,0,90);sameN+=2;
@@ -199,6 +202,8 @@ const N=+(process.env.N||2000),SEED=+(process.env.SEED||20261207),SECS=6,FPS=30;
   '672.71,41.43':['climb',20.27,7.81,'the same slope, 22 cm higher than the release before'],'656.93,160.05':['climb',20.18,3.93,'round the board at 654.3,160.5 on its uphill side'],
   '682.86,55.53':['climb',18.63,11.71,SAME],'-184.51,84.06':['climb',16.26,1.94,SAME],'-131.9,60.78':['climb',20.34,2.43,SAME],'-298.53,-21.45':['progress+climb',9.21,2.04,SAME],'66.37,-34.88':['progress',20.08,0,SAME],'457.24,-122.98':['progress',11.61,0,SAME],
   '184.29,206.83':['progress',18.7,0,ROUND+' (199.6,195.2)'],'711.04,115.63':['progress',12.56,0,ROUND+' (713.7,113.6)'],'588.04,-171.93':['progress',17.56,0,ROUND+' (583.5,-168.3)'],
+  /* Jan 1 2027: nine the shifted picks met anew. Each was walked on live (908ae5730) too: the same place, to the millimetre, in all 180 frames */
+  '-89.62,-54.97':['climb',19.05,1.71,SAME],'647.34,158.22':['climb',9.45,2.61,SAME],'701.9,128.87':['climb',20.08,4.72,SAME],'-292.05,-96.91':['climb',8.32,1.75,SAME],'-81.78,-167.02':['climb',20.29,1.47,SAME],'649.15,46.6':['climb',11.26,2.12,SAME],'573.17,-96.74':['climb',20.71,0.71,SAME],'223.99,191.85':['progress',14.74,0,SAME],'-136.52,59.88':['climb',9.55,1.54,SAME],
   '63.88,-29.86':['rock',1.57,0,'the end of a post row beside the next post: 4 turns back, then at rest; the release before shook for as long as the stick was held (51 turns)']};
  const named=w=>{const r=REASON[w.start.join(',')];return !!r&&r[0]===w.why&&w.new.off<=.1&&w.new.prog>=r[1]-.5&&w.new.climb<=r[2]+.5&&w.new.osc<=(r[0]==='rock'?4:2);};
  const all=worse.length;for(let i=worse.length-1;i>=0;i--)if(named(worse[i]))worse.splice(i,1);console.log(`walk-regress: ${all-worse.length} of them named with a reason (all on natural ground), ${worse.length} others: ${worse.map(w=>w.why+' '+w.start.join(',')).join(' | ')}`);

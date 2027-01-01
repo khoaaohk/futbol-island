@@ -7,6 +7,7 @@
 import {DIVE_SPOTS} from '../town/water/diveSpots';
 import {H,type KindId} from './kinds';
 import {HABITATS} from './habitats';
+import {BAY,bayAt} from './coveBay';
 import {FIRST_PLACES,onPitch,PITCH,type Mood} from './seaPlaces';
 import {NAMES,ORIGIN} from './stretch';
 export type RGB=readonly [number,number,number];
@@ -50,11 +51,13 @@ const OWN:Record<string,Own>={
  'open-blue':of('Only blue water',[.62,.80,1.12],[.52,.70,1.06],[.16,.22,.52],[.22,.32,.62],['fan','buds','tubes'],[H.sky,H.lilac,H.teal],{bare:.95,ripple:1.2}),
  'night-garden':of('Rows of lamps',[.46,.48,.92],[.36,.34,.82],[.34,.10,.50],[.10,.26,.54],['glow','lettuce','anemone'],[H.pink,H.teal,H.violet],{lamp:H.glowViolet,alive:.9,ripple:.4,bare:.3}),
  'deep-vents':of('Black chimneys, embers',[.60,.50,.54],[.52,.43,.52],[.66,.20,.06],[.17,.12,.22],['tubes','anemone','fan'],[H.red,H.cream,H.orange],{alive:.45,bare:.82,ripple:.4}),
+ // ?cove=1: the south cove, in the colours it has from above
+ 'south-cove':of('Coral bay, palms',[1.10,1.11,1.05],[1.03,1.07,1.06],[.74,.28,.46],[.50,.34,.68],['table','stag','brain'],[H.violet,H.pink,H.orange],{all:true,ripple:2.1,crest:1.8,bare:.5,mood:[.99,1.06,1.04]}),
  'cleaning-station':of('Round heads, queue',[1.02,1.02,1.04],[.90,.96,1.05],[.56,.32,.64],[.26,.48,.60],['brain','table','anemone'],[H.sky,H.lilac,H.peach],{}),
 };
 const at=(id:string,x:number,z:number,r:number,own=id,mood?:Mood,shade?:Mood):Look=>({...OWN[own],id,x,z,r,mood:mood??OWN[own].mood??[1,1,1],shade});
 /** The three plains stand here by number (seaFinds.ts reads the plains' own words; tests/under-looks.cjs holds the two together). What is new comes last: the number picks the patches, and the places that were there keep theirs. */
-export const LOOKS:readonly Look[]=[...NAMES.filter(n=>n.id!=='reef').map(n=>at(n.id==='glow'?'glow-corner':n.id==='stern'?'stern-bay':'kelp-steps',n.x+ORIGIN.x,n.z+ORIGIN.z,n.r)),...DIVE_SPOTS.map(s=>at(s.id,s.x,s.z,24)),...FIRST_PLACES.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade)),at('eel-garden',386,444,22),at('nursery',-46,348,30),at('sand-waves',186,-300,30),...HABITATS.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade))].map((l,no)=>({...l,no}));
+export const LOOKS:readonly Look[]=[...NAMES.filter(n=>n.id!=='reef').map(n=>at(n.id==='glow'?'glow-corner':n.id==='stern'?'stern-bay':'kelp-steps',n.x+ORIGIN.x,n.z+ORIGIN.z,n.r)),...DIVE_SPOTS.map(s=>at(s.id,s.x,s.z,24)),...FIRST_PLACES.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade)),at('eel-garden',386,444,22),at('nursery',-46,348,30),at('sand-waves',186,-300,30),...HABITATS.map(p=>at(p.id,p.x,p.z,p.r,p.id,p.mood,p.shade)),...(BAY?[at('south-cove',-32,168,66)]:[])].map((l,no)=>({...l,no}));
 
 const hash=(i:number,j:number,s:number)=>{let h=Math.imul(i,374761393)^Math.imul(j,668265263)^Math.imul(s,2246822519);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const sm=(a:number,b:number,v:number)=>{const t=Math.max(0,Math.min(1,(v-a)/(b-a)));return t*t*(3-2*t);};
@@ -92,4 +95,5 @@ export function dye(near:readonly Look[],x:number,z:number,d:number,to:Uint8Arra
    const q=sm(.44,.62,p);for(let c=0;c<3;c++){T[c]=l.sand[c]+(l.far[c]-l.sand[c])*q;T[4+c]=l.a[c];T[8+c]=l.b[c];}{const h=(l.crest??1)*(crest>0?.035*crest:.085*crest);T[0]*=1+1.3*h;T[1]*=1+h;T[2]*=1+.6*h;}T[3]=Math.min(1,lawnAt(l,x,z)*(l.carpet??1));T[7]=l.alive;T[11]=T[3]>.2?.9+1.2*p:l.ripple;
    if(l.id==='old-ground'){/* the pitch: a lawn mown in stripes, worn thin in places */const P=onPitch(x,z),in_=sm(2.6,.2,Math.abs(P.u)-PITCH.l)*sm(2.6,.2,Math.abs(P.v)-PITCH.w);if(in_>0){T[3]=in_*(.95-.55*sm(.60,.80,soft(x,z,9,363)));T[11]=1.45+1.15*Math.max(-1,Math.min(1,2.6*Math.sin((P.u+PITCH.l)/PITCH.l*4*Math.PI)));}}
    for(let c=0;c<DYE;c++)V[c]+=(T[c]-V[c])*on*shore;}}
+ /* the cove's shallows (?cove=1) are as pale as they are from above: the light close under the top is turned down for everybody (water.ts softTop), here the sand gives it back */if(BAY&&d<4.6){const k=bayAt(x,z)*(1-sm(.8,4.6,d)),q=bayAt(x,z)*(1-sm(1.2,2.6,d));V[0]*=1+.30*k+.06*q;V[1]*=1+.38*k+.17*q;V[2]*=1+.52*k+.08*q;V[11]+=1.1*q;}
  const w=(k:number,v:number)=>{to[o+k]=Math.max(0,Math.min(255,Math.round(v*255)));};for(let c=0;c<3;c++){w(c,V[c]/SAND);w(4+c,V[4+c]);w(8+c,V[8+c]);}w(3,V[3]);w(7,V[7]);w(11,V[11]/RIPPLE);}

@@ -28,12 +28,12 @@ function nudgeMath(){const f=new Float64Array(1),u=new Uint32Array(f.buffer),up=
  const bits=x=>{f[0]=x;return (u[0]^u[1]*31)>>>0;};for(const k of ['sin','cos','exp','atan2']){const o=Math[k];Math[k]=(a,b)=>{const r=o(a,b);return bits(a)%50===7?up(r):r;};}}
 (async()=>{
 const utils=await import(base+'/node_modules/three/examples/jsm/utils/BufferGeometryUtils.js');
-async function world(search,poison,opts={}){
+async function world(search,poison,opts={}){search+=process.env.FI_TEST_Q||'';/* FI_TEST_Q='&lag_stadium2=1&shore=1': the same checks on that island's own bake (FI_SHORE) */
 const cache=new Map(),storage=new Map(),gradient={addColorStop(){}};let seed=12345;
 const M=Object.create(Math);M.random=()=>{seed=(seed*1103515245+12345)%2147483648;return seed/2147483648;};
 const ctx=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
 const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
-const context=vm.createContext({console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
+const context=vm.createContext({atob,console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
   window:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})},CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>({width:0,height:0,getContext:()=>ctx})}});
 function load(name){
  let file=path.isAbsolute(name)?name:path.resolve(base,name);if(!fs.existsSync(file)||fs.statSync(file).isDirectory())for(const ext of ['.ts','.tsx','.js'])if(fs.existsSync(file+ext)){file+=ext;break;}
@@ -49,11 +49,11 @@ function load(name){
   return {ok:true,status:200,json:async()=>JSON.parse(b.toString()),arrayBuffer:async()=>b.buffer.slice(b.byteOffset,b.byteOffset+b.length)};};
  const mem=[];const lb=load('lib/loadBeacon.ts'),steps=[],orig=lb.beacon;lb.beacon=(s,...r)=>{steps.push(s);if(process.env.MEM&&global.gc&&/^w:|pb:done/.test(s)){global.gc();const m=process.memoryUsage();mem.push(s.padEnd(16)+' heap '+(m.heapUsed/1048576).toFixed(0)+' ab '+(m.arrayBuffers/1048576).toFixed(0));}return orig(s,...r);};
  // image mode: correctly rounded Math while the town MODULES load (module-level constants), as components/root/gameLoader.ts does
- if(search.includes('pb_snap=1')&&!opts.noAtlas)load('lib/town/islandTextures.ts').__setIslandTexturesForTest(MAN,a=>(opts.atlasFail||[]).includes(a.name)?null:fakeAtlas(a));
- const crLoad=search.includes('prebuilt=1')&&!search.includes('pbmath=0')?crm.install(Math):null;let worldMod;try{worldMod=load('lib/town/world.ts');}finally{crLoad&&crLoad();}
+ const atlases=()=>{if(search.includes('pb_snap=1')&&!opts.noAtlas)load('lib/town/islandTextures.ts').__setIslandTexturesForTest(MAN,a=>(opts.atlasFail||[]).includes(a.name)?null:fakeAtlas(a));};
+ const crLoad=search.includes('prebuilt=1')&&!search.includes('pbmath=0')?crm.install(Math):null;let worldMod;try{if(process.env.FI_TEST_Q&&/lag_stadium2=1/.test(search)){context.__fiStadium2Land=load('lib/town/stadium2Land.ts');require('../scripts/shore-hand.cjs')(load,search);load('lib/town/stadium2Lazy.ts').setStadium2Mod(load('lib/town/stadium2/mount.ts'));}atlases();/* after the coast is handed over, as on the page: it reads the island's modules */worldMod=load('lib/town/world.ts');}finally{crLoad&&crLoad();}
  const scene=new T.Scene(),t0=Date.now(),gen=worldMod.buildTownSteps(scene);let waits=0;
  let W;for(;;){const r=gen.next();if(r.done){W=r.value;break;}if(r.value&&typeof r.value.then==='function')await r.value;else await new Promise(res=>setImmediate(res));waits++;}
- const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-'))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
+ const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith('island-chunk-')&&o.userData.mergeIndex!==undefined)chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const data={};for(const k of DATA)data[k]=JSON.stringify(W[k]);
  // final scene: every object that is not an island chunk (path, type, name, transform, geometry counts) + the prop specs by value
  // The image tiles share an island-wide attribute. The packed tiles have one attribute each.
@@ -65,14 +65,14 @@ function load(name){
    const used=new Set(g.index.array);
    for(const i of used)assert(i>=0&&i<p.count,'contact shade index out of bounds');
    if(packed)assert.equal(used.size,p.count,'packed shade tile has unreferenced vertices');
-   else {sharedShade??=p;assert.equal(p,sharedShade,'image tiles must share their position buffer');}
+   else if(process.env.FI_TEST_Q&&used.size===p.count){/* a raised tile has a list of its own, only what it uses (shoreAll/raise.ts laid) */}else {sharedShade??=p;assert.equal(p,sharedShade,'image tiles must share their position buffer');}
    data.shadeVertices+=used.size;
   }
   objs.push([o.type,o.name,o.visible,...o.matrixWorld.elements.map(rnd),p?p.count:-1,g&&g.index?g.index.count:-1,o.material&&!Array.isArray(o.material)?o.material.type:''].join(','));});
  data.sceneObjects=objs.length;data.objList=objs;data.scene=require('node:crypto').createHash('md5').update(objs.join('\n')).digest('hex');
  // pieces the builders took out of the scene again: elevation's list may not keep them alive (Dec 26 2026: 624 of them, 17 MB with their objects)
  {const inScene=new Set();scene.traverse(o=>inScene.add(o));data.loosePieces=load('lib/town/elevation.ts').elevBuild.pieces.filter(p=>!inScene.has(p.mesh)).length;}
- data.propSpecs=JSON.stringify((W.propSpecs||[]).map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data,W,load};
+ data.propSpecs=JSON.stringify((()=>{/* a bake keeps no thing whose mesh is not in the scene (prebuiltData.ts serializeWorldData): with the new stadium the old one's lamps */const all=W.propSpecs||[];if(!process.env.FI_TEST_Q)return all;const o=new Set();scene.traverse(m=>{if(m.geometry)for(const k in m.geometry.attributes)o.add(m.geometry.attributes[k]);});const gone=all.filter(sp=>!sp.parts.every(p=>o.has(p.attribute)));if(gone.length)console.log('things without a mesh in the scene: '+gone.length+' '+[...new Set(gone.map(g=>g.kind))].join()+' x '+Math.min(...gone.map(g=>g.min.x)).toFixed(0)+'..'+Math.max(...gone.map(g=>g.max.x)).toFixed(0)+' z '+Math.min(...gone.map(g=>g.min.z)).toFixed(0)+'..'+Math.max(...gone.map(g=>g.max.z)).toFixed(0));return all.filter(sp=>!gone.includes(sp));})().map(sp=>({k:sp.kind,n:sp.parts.length,c:sp.parts.reduce((a,p)=>a+p.count,0),min:sp.min,max:sp.max})));if(mem.length)console.log(search+'\n'+mem.join('\n'));return {scene,fb:load('lib/graphics/fishingBackdrop.ts'),chunks,ms:Date.now()-t0,steps,fetchCalls,state:load('lib/town/prebuiltIsland.ts').prebuiltState(),data,W,load};
 }
 const DATA=['walls','obstacles','roofObstacles','buildings','walkSurfaces','canopies','surfaceAreas','roads','roadJunctions','destinations','landingExclusions','assets','westPark','railAudit','signalHeads'];
 const zlib=require('node:zlib'),PM_FILE='lib/town/prebuiltMeta.ts';
@@ -116,7 +116,7 @@ check(S.chunks===B.chunks,`(1) chunk count ${S.chunks} = ${B.chunks}`);
  console.log('       scene hash (traversal ORDER included): '+(B.data.scene===S.data.scene?'equal':'differs (order only: the ferry group is made before the leftovers)'));
  const canon=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(kk=>[kk,x[kk]])):x);
  const order=[...DATA,'propSpecs'].filter(k=>B.data[k]!==S.data[k]);if(order.length)console.log('       key order differs (values compared with sorted keys): '+order.join(','));
- const bad=[...DATA,'propSpecs'].filter(k=>B.data[k]!==S.data[k]&&canon(JSON.parse(B.data[k]||'null'))!==canon(JSON.parse(S.data[k]||'null')));for(const k of bad){const x=String(B.data[k]),y=String(S.data[k]);let i=0;while(x[i]===y[i])i++;console.log('       '+k+' first difference at '+i+': image '+x.slice(Math.max(0,i-80),i+60)+' | snap '+y.slice(Math.max(0,i-80),i+60));}check(!bad.length,`(2) world data ${DATA.length} fields + ${JSON.parse(B.data.propSpecs).length} prop specs equal${bad.length?' DIFF '+bad.join(','):''}`);}
+ const bad=[...DATA,'propSpecs'].filter(k=>B.data[k]!==S.data[k]&&canon(JSON.parse(B.data[k]||'null'))!==canon(JSON.parse(S.data[k]||'null')));for(const k of bad){const P=JSON.parse(B.data[k]||'[]'),Q=JSON.parse(S.data[k]||'[]');if(Array.isArray(P)&&Array.isArray(Q)){const n=l=>{const m=new Map();for(const e of l){const j=canon(e);m.set(j,(m.get(j)??0)+1);}return m;},p=n(P),q=n(Q),only=(a,b)=>[...a].filter(([j,c])=>c>(b.get(j)??0)).map(e=>e[0]);const l=only(p,q),r=only(q,p);console.log('       '+k+': '+P.length+' / '+Q.length+', only image '+l.length+': '+l.slice(0,4).join(' ').slice(0,700)+' | only snap '+r.length+': '+r.slice(0,4).join(' ').slice(0,700));}const x=String(B.data[k]),y=String(S.data[k]);let i=0;while(x[i]===y[i])i++;console.log('       '+k+' first difference at '+i+': image '+x.slice(Math.max(0,i-80),i+60)+' | snap '+y.slice(Math.max(0,i-80),i+60));}check(!bad.length,`(2) world data ${DATA.length} fields + ${JSON.parse(B.data.propSpecs).length} prop specs equal${bad.length?' DIFF '+bad.join(','):''}`);}
 // (3)
 for(const [k,v] of Object.entries(B.handles)){const d=diff(v,S.handles[k]);check(!d.length,`(3) ${k} deep-equal${d.length?' DIFF '+d.join('; '):''}`);}
 // (4)

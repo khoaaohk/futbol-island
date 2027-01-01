@@ -1,5 +1,9 @@
 # Performance reference for future Futbol Island updates
 
+## Small map at sea, Dec 31 2026
+
+- The small map at sea (Dec 31 2026, `?shore=1` only, local, not deployed): `components/SmallMapSea.tsx` + `lib/town/seaMarks.ts` are one lazy chunk, fetched the first time the player is at sea or on the west cliffs with the small map open. No loop, timer or poll: it listens to the position the island publishes anyway (150 ms), looks again after 3 m of way and re-renders only when what it says changed. The marks in the water are one extra layer, never larger than the circle (128 points on a phone), moved by the existing frame writer; arrow and rim marks are redrawn, not animated. A wider step in the sea's tone was tried and left out: the drawing ends in the water west of the cliffs and the step ended there in a straight line. No GPU or phone temperature measurement.
+
 ## Town depth and island loading, Dec 27 2026
 
 These changes are on the local `codex/dec27-preview` branch. The production site and live device performance are unverified.
@@ -41,6 +45,9 @@ These changes are on the local `codex/dec27-preview` branch. The production site
 - Stadium paving shares the sand colour of the walls. The fallback wall retint excludes thin horizontal, non-shadowing planes at terrace height. The unchanged `stadium2-flat-stack` found four conflicting colour groups before the fix and zero afterwards over 29,402 faces. In the stadium map, 20 vertices across three packs changed colour and UV markings. The other map was identical. `town-wall-depth` also checks that the vertical panels still receive the plaster finish.
 - On the original stadium layout, the Garden Café patio plate arrives after the scenery is built. The comic builder now seats props there using the same bounds and drop as both generated ground tables. This avoids pulling the café tree 9.2 cm into the lawn and needs no extra network requests. Only the original layout's `t2_-1` pack changed. It now matches the stadium version byte for byte. After a patio change, compare the two ground tables and run `stadium2-grounding`, `ground-contact` and `seat-floors`.
 - The island's air (Dec 28 2026): ISLAND_AIR in islandLighting.ts holds twelve numbers an hour (haze, glow towards the sun, colour after the film curve, shadow edge, the fill in the sun, the veil in the shade). They sit in three shared uniforms of the lit programs that already have fog: arithmetic only, no texture read, no pass, no draw call. A scene without `userData.air` (rooms, shops, dive room, surf, item pictures) gets zeros and looks as before. The haze is clear to 70 metres, grows to 260, is thinner 45 to 60 metres up so that landmarks stay clear, never passes .56, and fades out in short camera ranges. Water has its own horizon blending and an explicit material define. The sun's height for shadows is the hour's (SUN_HEIGHT in islandShadows.ts: 23 degrees at sunset, 31 by day and at night) with the same shadow map and samples; the height moves only on a change of the hour. The geometric facing cutoff keeps a smoothed 30-degree trunk facet inside the shade band.
+- Three layers of depth, `?haze=1` medium, `?haze=2` strong, OFF by default (Dec 31 2026, FAR_AIR in comicLook.ts): the haze above gives the town's own blocks almost nothing (2 % at 130 m, 9 at 200). With the switch the haze begins softly at 40 m and keeps rising, so that houses, stadium and far shore are three steps; at most .6 of the air's colour by day and at sunset, .48 at night (strong: .76 and .62). The air is the horizon's colour, a little paler and warmer by day and at sunset; lit windows keep 85 % of their light out of it. Its numbers come from two shared uniforms (`uAirFar`, `uAirTone`), worked out once a drawn scene. Cost: 22 sums a pixel more in the lit programs (396 to 418 by tests/glsl-program-cost.cjs, about 5 %), no texture read, pass or draw; not measured on a phone. Below the sea's level the old haze stays (the seabed is seen through the water: its colours are locked), and so it does inside the stadium's bowl (bowlHaze.ts brings the far fade's ends within 14 m) and in short views. Off = the shader text of before, to the letter (town-atmosphere).
+- Night light, `?shore=1` only (Dec 31 2026, `lib/graphics/nightLight.ts`): one block in the lit programs gives every surface one moon tone and reads the lamps from one small map of the island seen from above (two bytes a cell of 0.8 m, drawn once at build). The pool cards of street lamps, glow spots and lanterns are no longer drawn (fewer draws, no see-through card over the ground); in their place every lit pixel reads the map once, at night only: a uniform test by day. No light, pass or program more. Headless Mac only: phone heat not measured.
+- The stadium at night, `?shore=1` only (Dec 31 2026, branch `stadium-night`, `lib/town/stadium2/faceNight.ts`, not deployed, no phone test): the shell's glow is the weight the bowl's corners already carry in their uv (machineNightGlow.ts), a function of height and nearness to a gate, so near and far form agree and day and sunset draw what they drew. A weight under 0 at the rim makes the glow end inside a face without more corners. The haze over the roof, the floodlights' points and the light on the sea are 25 quads in the spare places of the island's glow-spot draw (`lampWays.ts addNightGlows`, `addLampWays`, 50 places, 24 stay free). 0 draws, lights, passes, textures, programs or triangles of the bowl more; what it costs is overdraw at night: the haze (116 x 60 m half size) is gone under 105 m from the middle. One number: `STADIUM_BRIGHT`. Nothing of it is baked. Headless Mac only: phone heat not measured.
 - Ground paints: a builder names a ground by its old hex, groundPaint.ts says what it is painted with. Change a paint there, then bake (the packs and the far stand-ins hold the colour in their vertices).
 - Glass catches directional light during the day and sunset. Night remains the only time for interior lamp glow. The facade shader tests exercise the real fragment on the CPU. The added balconies, porch roofs and window plants use existing materials and roof collision data. Full discs triangulate from their rim, avoiding two triangles per flower without changing the silhouette. Grocers' produce has a single tip in place of a tiny cap. The four fronts in the busiest Club Grounds tile went from 14,880 triangles in the first revision to 13,908, below the original 14,084. Use pre-translation coordinates to reproduce the paint seeds. Across the 27 affected fronts at production seeds the geometry delta is 280 distant and 557 near triangles. The final `t1_-2` tile in the stadium world fits in one pack at 4,150,802 bytes, 43,502 under the split. The existing 100 MiB budget and eviction policy stay in place. On the simulated phone the second Arcade turn loads eight packs and the worst wait is 500 ms. The two maps keep their original 96 and 103 packs. Aggregate compressed pack bytes grew by 15,968 and 16,203 respectively. Spawn still needs 49 and 45 packs, up 14,588 and 14,826 compressed bytes. Other starting positions use different pack sets.
 - The client shader comment loader also processes the water material. Keep the program splice markers for costumes, shoals and surf. `node tests/shader-comments.cjs` compares the programs with and without the loader. Check `tests/bundle-budget.cjs` on a production build.
@@ -100,6 +107,7 @@ These changes are on the local `codex/dec27-preview` branch. The production site
     Next step: draw each of these programs once where nobody sees it (a stand-in triangle on the title or behind the card), so that no first draw is left after control.
 
 ## The big sea joined to the island (Dec 24 2026, branch `under-final`, ON by default, off with `?under=0` or `lag=0`; local, not deployed, no phone test)
+- **The sailfish's leap (Dec 30 2026, branch `sailfish-splash`, OFF by default: `?leap=1`, `lib/under/leapGate.ts`):** `lib/under/leapFx.ts` comes with the sailfish's own file, never in the first download. 2 draws and at most 2,988 triangles while it plays (2,608 and 2,368 on the lower tiers), 0 draws when idle; a fixed ring of 450 / 260 / 140 cards, written at birth, moved in the vertex shader. Its programs are built and drawn ahead with the sailfish's (`part()` in `addSail`). Not measured on a phone. `node tests/under-leap.cjs`.
 
 - **Files:** `lib/under/isleSwitch.ts` (the switch), `isle.ts` (island side: when to fetch, the Dive button, finds), `isleRoom.ts` (one renderer for both, the way down and up), `isleSeam.ts` (sums: the water line on the glass, free places). The slot is `SAND.d` in `lib/town/sandLazy.ts`.
 - **Switch off:** `SAND.d` does not exist; nothing is fetched and the old dive room opens as before.
@@ -211,6 +219,18 @@ Mac numbers (headless Chrome, phone page, CPU 4x), no iPhone, no temperature. Re
 - **Arcade** (`lib/arcade/gameWarm.ts`): a game's scene is built ahead only while the player stands still (0.6 s), the game they stand at first. A tap on Play never waits for that.
 - **Stadium**: the globe's letters are met one size a frame before its whole paint (the paint stays whole, WebKit); the shop and globe panels' code is asked for 150 and 300 ms after the first frame.
 - **Android on a slow line** (`lib/town/packsLater.ts`, lazy): after a minute of standing island the arrival packs, data files and pictures are fetched one at a time for the next visit; never with Save-Data, stops while hidden. The mark (`b<build>`) counts for this build only. Added runtime cost: about 11.5 MB of radio once per release on those phones; nobody else runs it.
+
+## The stadium's outside "The Ball" (Dec 31 2026, branch `stadium-a`, only with ?shore=1, not deployed, no phone test)
+
+- `lib/town/stadium2/face.ts`, a chunk of its own, fetched by `world.ts` only with the switch, before the bowl is built (`faceGate.ts` is its slot; `dress.ts`, `corners.ts`
+  and `entrances.ts` leave their piers and windows out while it is filled). Without the switch the bowl's arrays are the same byte for byte (checked by hash, Dec 31).
+- **Cost:** 0 draws, 0 materials, 0 textures. Triangles of all stadium meshes: near 27,147 -> 32,891, from afar (over 230 m) 18,226 -> 18,220. No shadow casters.
+- **Three layers in one mesh:** `stadium2-outer` is laid out [only from afar][always][only near]; near draws from `s2From` to the end, afar the first `s2Near` corners.
+- **STADFIX (Dec 31 2026, branch `stad-fix`, not deployed, no phone test):** the layers are now [soft: only beyond `MID_FAR` 430 m][afar][always][mid: near and up to 430 m][near]; every distance still draws ONE run (`s2Soft`, `s2From`, `s2Near`, `s2Mid`, `s2All`). Stadium triangles: near 32,891 -> 32,423, 230 to 430 m 18,220 -> 18,464, beyond 18,220 -> 17,952; same meshes and materials. Paid for by flat seams, hidden faces of the old wall left out (`faceJoin`) and specks under .34 m2 near only. The flight test has 80 more boxes (the sails; 349 in all, a plain loop, time not measured).
+- **Thin lines from afar:** a seam 0.4 m wide is about one pixel at 230 m and would crawl. From afar it is a pale 0.84 m band, the struts take the wall's tone, nets and
+  ground pieces are not drawn. Keep that rule for anything thin on the skin.
+- **Flight:** 138 boxes more in `s2Solids()` (269 in all; each is a rejected distance test unless near). `tests/stadium2-face.cjs` holds budget, pattern, ways in, view, flight, gaps.
+- Not measured: phone heat, frame time, the GPU memory of the extra corners (by count about +0.8 MB).
 
 ## Shadow-only shapes: the new stadium's shadow on the ground (Dec 22 2026, branch `look-fixes`, local, not deployed, no phone test)
 
@@ -857,6 +877,10 @@ rendered frames, CDP TaskDuration and a heap *sampling* profile that counts coll
   4x MSAA target), the blur within noise. Reduced work, not a measured iPhone result: no real device was used.
 - Tradeoff: the 0.82 target is not shown for the dive on a phone in every run (0.69 to 0.91), so the far blur stays off there by default.
 
+## The sea's tones by its real depth (`?seamatch=1`, Dec 30 2026, a trial, off, not deployed, no phone test)
+
+`lib/graphics/seaMatch.ts` (lazy) adds one read of `public/under/above.bin` (290 x 190, 215 KB on the chip, 39 KB to download, low priority) and about 45 weighted sums to the ocean's one program: 3 to 4 % by `tests/glsl-program-cost.cjs`. No pass, draw or program more. Off: not a letter of the programs changes, nothing is fetched. Run `node scripts/bake-under.cjs above` after every bake of floor pieces (`tests/above-below.cjs`).
+
 ## Dive spots in the water of the new sea (`sea_surf`, Dec 23 2026, branch `dive-match`, not deployed)
 
 `lib/graphics/diveSea.ts` (in the dive room's own lazy chunk), only with `sea_surf`; without it every shader text, number and shape is the old one (`BASE=a31d627c6 node tests/dive-sea.cjs`).
@@ -1472,6 +1496,43 @@ Validation: `tests/pitch-stripes.cjs`, field-lighting, heat-render, seven-build-
 heat-tiers, heat-idle, frame-cap, town, static-shadow-batches, npc-style-batches, striker and pass-puzzle tests, `tsc`. At the
 time of this note `device-guards` (TacticsBoard select font size) and `oct1-ui` (plan page) failed on other agents' in-progress
 files, unrelated to this change.
+
+### Mown turf: blades, soft fields, broken wear on the same slabs — December 30, 2026 (branch pitch-1, not deployed)
+
+Owner, two night pictures from the air: "the fields need some type of light texture. it feels flat". Ground kind `pitch` (`lib/graphics/groundTint.ts` `pitchTint`, look and
+numbers in `lib/graphics/comicGround.ts` `COMIC_PITCH`), comic look only; `?pitch=0` = the slab as it was. Test: `tests/pitch-turf.cjs`.
+
+- **Where the grass comes from.** The lawn's painted tile, already in memory, read ONCE a pixel at half the lawn's size (6.4 m a repeat). A corner of the slab says where it reads
+  (`uv`, `turfUv`): every second mowing band is mirrored, so its blades lean the other way as after a roller, and every band starts elsewhere in the tile, so no repeat shows. The
+  light and dark bands stay in the vertex colours, the floodlights and the hour still drive the one shared material colour. The soft fields are the ground's own sine mottle at 1.7 times its pace (4.5 to 12 m).
+- **Worn goalmouths** were cells of flat colour with square steps. The wear is now one number a corner (`aWear`), smooth between corners, and the tile's tufts break its edge.
+- **No ground mark on it** (`uComicMark`): the ink pass leaves out the ground's side of an outline there, and the ball's line would be half as thick on the pitch.
+- **Every grass pitch.** Format slabs (built on the device); Summit 5s (its white lines are in the same piece and stand on `TURF_PLAIN`, a gap between two strokes of the tile); the
+  stadium (the ten bands are the turf's own corners now, one layer instead of a dark box under five light ones; its night light is patched on top as before); the coaches' practice ground (it had
+  a draw of its own already; it was one flat green and is mown now). The rooftop turf lies in the town's shared paint, which has no room for a picture read without a price for every wall: it gets
+  its bands and soft fields in the corners (`mownPatch`, as many triangles as its eight boxes had), no blades. Blades there = one draw more while the roof is in view.
+- **Baked island:** Summit, stadium, practice ground and rooftop are baked, so they change with the next bake; the paints go through it (`FI_STADIUM2=1 SNAP_QUICK=1 node tests/snap-bake.cjs`: every paint and corner list reads back the same). `?pitch=0` cannot undo a baked piece. The format pitches change at once.
+
+| Mown turf | slab as it was | turf |
+|---|---|---|
+| draws / materials / meshes of the whole island | 1,134 meshes, 248 paints | the same |
+| triangles of the whole island | 1,922,701 | 1,922,677 |
+| draws in the owner's two views and from the play camera | 273, 537, 178 | 273, 537, 178 |
+| draws in a live 9v9 at phone size, the same seeded match (triangles 158,707 both) | 73 | 73 |
+| the ball against the turf round it, in display levels: day, night | 39, 16 | 37, 15 |
+| pictures in memory | (the lawn's tile) | none more |
+| programs | the plain vertex colour paint, which other things use too | one more (warmed with the ground's, `progWarm.ts` recipe `ground`) |
+| sums / picture reads a pixel (`tests/glsl-program-cost.cjs`; a lawn pixel: 504 / 17) | 407 / 16 | 447 / 17 |
+| the same at heat tiers 3-4 and Battery saver | 407 / 16 | 446 / 16 |
+| script, zipped | | +1.3 KB |
+| one picture, play camera on the 11v11, 393 x 760 at 1.75, chip slowed 4 times, by turns (16 pairs, middle one) | 2.74 ms | 2.93 ms, by pairs +0.27 ms |
+| the same at night | 2.83 ms | 3.22 ms, by pairs +0.21 ms |
+| nothing but turf in the picture | 1.59 ms | 1.65 ms, by pairs +0.11 ms |
+| one spot of the ground from picture to picture, camera sliding 8 m/s (mean jump; worst 1 in 100) | 0.05 %; 1.30 % | 0.19 %; 1.35 % |
+| the same along the touchline, turf and lawn in one picture | | turf 0.14 %; 0.94 %, the lawn beside it 0.29 %; 3.83 % |
+
+The picture times are three runs of the same check; by day the turf cost +0.12, +0.10 and +0.27 ms (single pairs from -0.50 to +0.73 ms), so read it as a tenth to a quarter of a millisecond, not as nothing.
+Measured on a Mac in headless Chrome, on the beauty lab's page (the whole island, no players; the live match is `createFieldRuntime` run on that page, not the whole game). No phone was measured: a pitch pixel does more work than before and less than a lawn pixel; that is all that is known about heat.
 
 ## Save codes: what they cost at run time — October 9, 2026 (local, not deployed)
 
@@ -9344,12 +9405,73 @@ The owner asked for the water, the foam and the way the waves move as he saw the
   that never change, sand picture with a mean of one half). `tests/ground-audit.cjs` is red over one zipline prop at 564,-118, which this work does not touch. Looked at in the real build at five places by day, at sunset and at night, phone and desktop, and as rows of nine
   pictures over a wave: `_recovery-nov20/dec29/shore1/`.
 - **Trade-offs**: by day the sea by the shore costs 38 instructions a pixel more, the strip 45, the wave's sheet about 70, for no more picture reads; the beaches' ground picture takes 340 KB on the graphics chip. Desktop counts, not heat: no real phone was measured. Not deployed.
+
+### WATER-COVE: the sea of one cove, Dec 30 2026 (branch `cove-water`, behind `?cove=1`, not deployed)
+
+The owner wants to see one cove with everything first; the sea everywhere else stays as it is. So the one sea program carries two waters, and a pixel outside must not pay for it.
+
+- **The mark** (`lib/town/shoreHills/coveSea.ts`): every sea pixel reads the shore field (`uIsleTex`) anyway, and its fourth number is 0 to 3 all round the island. After the floor is painted (`seaFloorPaint.ts`) the squares inside the
+  limit get -(16 + q) there. One question, `if(s.a<0.)`, parts the waters: colour, froth (only within 18 m of a shore), clearness (only in the see-through window). Outside a pixel pays the comparison and a jump it does not take; its own
+  words are today's letter for letter (`tests/cove-sea.cjs` takes the cove's blocks out and compares). No test of the place in the shader, no second sea program (it is the longest of the game to link), no uniform, no read.
+- **q is a weight, not a flag**: 0..1 over 12 m = how much cove, 1..2 = how much shelf near the beach, how much deep blue out in the bay. At 0 the cove's words give today's numbers. Traps: between a marked and an unmarked square the
+  number runs through everything between (clamp the weight); what the fourth number said before (painted reef) is gone under the mark, so a reef that crosses the limit stays whole and the cove begins at its edge; at sunset and at night the
+  island keeps its old way of running up, so on the way in the wash comes to rest, changes and rises again.
+- **The wave** (`coveWave.ts`): its own small sheet (instanced, the columns of `seaCrest.ts` that stand in the cove, today's sheet lies flat there): one draw more, only near the cove. Same clock, places and seeds as the froth and the wash.
+- **Everything is lazy**: hooks sit in files that load after the title; `waterSurface.ts`, `islandShore.ts`, `islandSea.ts` and `seaSurf.ts` did not change.
+- **Cost** (instructions / picture reads, `tests/cove-sea.cjs`, the path that runs by a shore): @@COST@@
+
 ### Shade colours on the land, 29 December 2026 (branch shade-1, not deployed, no phone test)
 
 - Shade kept 44 / 56 / 87 % of a sunny road's red / green / blue, so it read as navy. Now about 70 / 77 / 95 % by day; softer violet at sunset; night unchanged.
 - One number, `uAirShade.w` (`islandLighting.ts` ISLAND_AIR), lifts the shade fill in the existing light chunk (`comicLook.ts`): one multiply-add in the lit shader. No pass, texture, draw call or uniform more.
 - Only scenes with `userData.air` have it: the sea, the surf, the dive and the rooms keep their light. Off switch: set the fourth number to 0.
 - Judge a shade change on a WHOLE street in shade (47,-133 looking 2.0), not only on a thin shadow: a thin one hid a blue cast at sunset.
+## Palms that sweep to the sea, in the south cove behind `?cove=1` (Dec 30 2026, branch `palms-2`, not deployed, no phone test)
+
+**What.** `lib/town/palmSweep.ts` builds a shore palm: its trunk leaves the ground at a slant and turns up in one long curve, two bunches of coconuts under the crown. `lib/town/covePalms.ts` plants 19 of them in the cove (4 hang over the water, the others in pairs and threes). Both files are in the cove's own lazy file (`lib/town/shoreHills`): without `?cove=1` nothing is fetched, built or drawn, and every other palm is the same to the last corner (`palmPieces` compared before and after: 1,800 pieces, one hash).
+
+**How it is paid for.**
+- Planted once, a palm a step, at the end of the island's build and in every way of building it (device, ready-made, snapshot). The packs do not change. The pieces use the island's own paint: no material, texture or pass of their own.
+- One mesh a 50 m square, three in all: up to three draws more, and three more when the shadows are drawn. They go once the palms are baked into the squares' own pieces.
+- A palm costs what a street palm costs: at most 324 triangles from far and in the shadows, 878 from near (`tests/palm-art.cjs` allows 358 and 900).
+- **Measured** on the whole island in the lab, same camera, palms out and in: 1 to 3 draws and 4,600 to 12,400 triangles more in a view. That is +0.5 to +3.3 % where a view is heavy (swimmer, street, along the beach, air) and +5 to +24 % where it holds little but sea, sand and palms (35,000 to 130,000 triangles in all). So the aim of +3 % is met in the heavy views only.
+- **Fine crowns only where they show.** A lamp batch turns fine as a whole; here a mesh keeps a list of its own for the picture at the end of its index: of each palm or plant that is in the picture (or within 3 m beside it) its trunk, and its fine form within its reach (palms 36 m, 19 m on a warm phone), its plain one beyond. It is written anew (at most 100 KB, only when one comes in or changes its form, or when 6,000 corners of it have gone out of the picture); from far, with all of them in the picture, the plain run at the front is drawn, which also throws the shadows. Counted over 4,908 phone pictures all over the cove, palms and plants: 6,623 triangles on the mean and 20,841 at the most with everything near drawn fine, 3,853 and 15,859 with the list (in Node, not on a phone). A way for the chunks' own lamp batches too.
+- A trunk over the water is not land: the two height maps drawn from above (`islandShore.ts`, `fishing/shoreWater.ts`) use the only flat cameras that look at the island, and the palms draw nothing for those.
+
+**Solid.** A post stands only where the trunk is lower than a head; above that, boxes in the air (`roofObstacles` with a floor), each narrower than a place to land on. So one walks under an arch and a ball or a flyer meets it. A post says how high it is (`over`), so a high ball passes over a low trunk.
+
+**Checks.** `tests/palm-sweep.cjs`: the plan (what must stay free: rails, sand castle place, swimmers, dive marker, fishing post, the streets' views, the way to the lookout), the shape, the price, the planting, posts and boxes, nobody walled in on foot or on wheels, and that only the cove's file knows of it. `tests/palm-camera.cjs`: the player's view beside them, feet closed into the ground, posts round the drawn trunks. Run both after every change of the cove's ground.
+
+## The cove's bank as one sees it, behind `?cove=1` (Dec 30 2026, branch `cove-1`, not deployed, no phone test)
+- **Fault:** the island's flat base (`fields.ts`: sand ribbon, lawn, foundation) is in no ready-made piece, so `liftChunk` never raised it, but the walk height rose: the player hung up to 2.3 m over the knolls and a metre over the bank. Whatever raises the ground must raise what `fields.ts` draws too.
+- **Not done:** cutting those meshes to the bank (+11,974 triangles). **Done:** `shoreHills/bankSheet.ts`, one sheet of sand and grass over them in the cove's own mesh (no draw more), its corners picked where the ground bends (`scripts/bake-cove-bank.cjs` -> `bankSheet.data.ts`). It replaces the old belt of grass. Run the script again when the bank, the rails, the shore or the skin's border change.
+- `node tests/cove-drawn.cjs` compares drawn and walked height on a half-metre grid over the whole cove with the real base and the real pieces (12 cm at most; 4,685 places failed before), and that no path is buried.
+- The walk height of the headland is read off its triangles on a half-metre grid (it was 1 m: up to 20 cm beside what is drawn).
+- Palms' and plants' two eastern squares are one mesh (draws from the headland +5 -> +4); fine crowns within 31 m instead of 36. Lab, 2,208 phone views against the switch off: at most +19.9 thousand triangles and +4 draws; the cove's own wave is not in the lab (one draw more where the bay is in the picture).
+
+## The cove's wave, laid down only where it is seen, behind `?cove=1` (Dec 30 2026, branch `cove-1`, not deployed, no phone test)
+
+- **Before:** 37,520 triangles in one draw whenever a corner of the bay was in view. **Now** (`lib/town/shoreHills/coveWave.ts`): 14 triangles an instance; every picture lists only the pieces of coast in the frustum that have a wave on them, 1 m with all 15 lines of the outline to 30 m, 2 m with 8 lines beyond. Columns and outlines sit in one small float texture that never changes. Mean 1,971, most 9,520 triangles over 2,208 lab views; same look within about 2 % of the pixels.
+- The list reaches the chip one picture late, so the frustum has a margin; waves keep their slot number for the same reason. A second camera in the same picture gets the whole list.
+- Today's sheet (`lib/graphics/seaCrest.ts`) is not drawn beside the cove when none of it is in the picture (asked only with the switch on).
+- The whole cove, waves included, against the switch off: mean -446 triangles, most +19,103; draws +4 at most in 2,205 of 2,208 views, +5 in 3. Lab numbers on a Mac, no phone heat measured. `tests/cove-wave.cjs` holds the wave's budget; `_recovery-nov20/dec30/cove1/fix/sweep.cjs` counts the whole.
+
+## What grows round the cove's palms, and its rock in beds, behind `?cove=1` (Dec 30 2026, branch `cove-plants`, not deployed, no phone test)
+
+**What.** `lib/town/covePlants.ts` says where 106 plants stand, `lib/town/shoreGreen.ts` builds them: round bushes (some with red flowers), broad leaves, long grass with violet and gold flowers, creepers that run out on the sand, two low trees. They stand in 17 clumps, the big dark ones behind, long grass and creepers in front. `lib/town/coveStone.ts` gives the crag, the headland's rock and the stones beds with a dark foot and a worn light edge, a wet foot below the tide line and some green in the joints. All of it is in the cove's own lazy file: without `?cove=1` nothing is fetched, built or drawn.
+
+**How it is paid for.**
+- **No draw, no material, no texture.** The plants ride in the palms' three meshes, in the island's own paint; the rock stays in the cove's ground mesh, its look is corner colours and normals.
+- A plant has two forms: from far (and always in the shadows) 28 to 112 triangles, from near 126 to 470. Reach of the fine form: bush 17 m, broad leaf and grass 15 m, creeper 13 m, tree 26 m, about half of it on a warm phone.
+- Ground, rock, palms and plants together stay under 20,000 triangles in every one of 4,908 phone pictures (`tests/cove-plants.cjs` holds it). The rock went from 820 to 2,267 triangles: the cuts along the beds are what lets the paint step without a texture.
+- A leaf mass is closed at its foot by letting it down into the slope, not by a skirt; under the ground nothing lies deeper than .8 m.
+
+**Not solid.** One walks, rides and dribbles through; whoever is faster than a stroll sets off the plant's rustle (`brushed()`, the same cue as a palm's). No obstacle is added; the camera keeps out of the two trees only.
+
+**Football.** Lesson idea, not built: a rustle tells you your dribble went too wide, the bushes are the beach pitch's touchline.
+
+**Checks.** `tests/cove-plants.cjs`: the plan (clumps, no rows, nobody alone), what stays free (trails, half-buried stones, gully, the brink one jumps from, lookout, the streets' views, rails, poles, tables, sand castle place), feet closed on a slope and yet standing out of the ground, the wind's marks, the price, no obstacle, the rock at most 40 cm off its old shape with no crack, and the switch. Pictures without a browser in under a second: `_recovery-nov20/dec30/plants/tools/cpu.cjs` (not the game's shader); on the whole island in the lab: `isle.cjs` there.
+
 ## Palms with hanging leaflets, and plants that move bough by bough (Dec 29 2026, branch `palms-1`, not deployed, no phone test)
 
 **What.** All palms of the comic island (148 in the town and on the beaches, 73 more round the new stadium and on the lawns, 16 on Summit Isle) come from one builder, `lib/town/palmArt.ts` `palmPieces`: a bent trunk in rings with roots, and a spiral of fronds from upright (young) to hanging (old). The classic look, and a page whose walls' file did not load, keep the plain strips of `world.ts` `palmParts`.
@@ -9503,3 +9625,200 @@ The first download is unchanged for the script (2,625 KB gzip). Returning visito
 **Signs at night:** a board's white paint takes the night's own light, so turning its glow down alone hardly shows. `userData.nightShade` (world.ts, `setNight`) takes the paint down as well: one colour value set when the hour changes, nothing per frame.
 **Crossing signs:** two quads in one plane (white bar and red tip) fought for the same pixels while moving; the white bar now ends where the tip begins. Look for shared planes before blaming the depth range.
 Not measured: heat, a real iPhone.
+
+## The raised town (?shore=1, Dec 30 2026, off by default)
+**A tile that is cut again must keep only its own corners.** The lawn's and the contact shadows' tiles share one list of corners and carry bounds made by hand. Recomputing bounds over the shared list gave every tile the whole island's radius: no view skipped any (up to 70,000 triangles more) and each tile held a copy of the list. `laid` (lib/town/shoreAll/raise.ts) now drops the corners a tile does not use. Compare the triangles in several views, not only the island's total.
+**A floor on a grid** (the sand under the slopes): one rectangle as long as the slope is straight within 2.5 cm: 9,284 to 3,804 triangles in a mesh that is drawn in every view.
+The island: +47,441 triangles, draw calls the same; ten of twelve phone views +3 to +5 %, the 11v11 pitch +6.8 % and the south-west hill +11.2 % (both light views). The raising is part of the build: the bake carries it, a phone must not compute it.
+Not measured: frame time, heat, a real iPhone, the size of the baked pieces.
+
+## South cove under water (`?cove=1`, Dec 30 2026, branch cove-under, not deployed)
+`lib/under/coveBay.ts` holds everything that differs with the switch: the cove is a coral bay (corals from the surface's own rule, `scripts/bake-cove-reef.cjs`), the Mangrove Roots stand in the strait between Coral Cay and Summit Isle. After a change of the shore field or `reefTropical.ts`: run that script, then `FI_COVE=1 node scripts/bake-under.cjs -3_1 -3_2 -2_1 -2_2 -1_1 -1_2 5_-2 6_-2 5_-1 6_-1 5_0 6_0`; tests/cove-under.cjs. Desktop lab at phone size, tier 0, 784 old and 832 new views in the cove: triangles at most 58,693 (mangrove wood: 67,017), mean 29,683 (32,050); draws at most 32 (33), mean 21.2 (21.2). Single views over what was bare sand cost more. No phone, heat or frame time was measured.
+
+## The west cliffs in one draw, behind `?shore=1` (Dec 30 2026, branch `west-cliffs`, not deployed, no phone test)
+
+**What.** `lib/town/shoreWest/look.ts` draws rock, ground and all plants of the west coast as one mesh. Its triangle list is written per picture: only the 32 m stretches and the plants in view, each plant near, plain or as a few faces (`plants.ts` SKETCH, about 70 m). The under-water wall (`lib/under/westWall.ts`) draws only 78 m either side of the camera. Places are stored once (`scripts/west/write.cjs`), 10 KB gzip less.
+**Measured in the lab, phone size, against `?cove=1`, 16 views:** 0 to +2 draws, 0 to +5,934 triangles. Download 89.2 KB gzip, lazy, only with the switch. No claim about heat: nothing was run on a phone.
+**Shaders.** The shore's program is made in progWarm.ts, recipe `ground`, only with the switch.
+
+### Round three: the foot in the water, the stone from near, the planting merged (Dec 30 2026 night, not deployed, no phone test)
+
+**What.** The rock's shader (`shoreWest/look.ts`) got small joints, a grain and thin layers that fade out by distance, a wet foot, a moving line of froth and, only under the water line, the colour of the bed there (`sink`: no texture read, but a dozen terms a pixel). Four more texture reads for a rock pixel in all, none for lawn or sand. No `discard` above the water, so rock keeps its early depth test; the wall under water (`lib/under/westWall.ts`) has one at its very top.
+**Mesh.** The stone ends 1.95 m under water instead of 3.6. The wash's sheet touches no rock.
+**Shadows on phones.** Only rock and palms throw one, crowns with every third frond: 4,702 faces a redraw instead of 9,593 (desktop unchanged). Kept by tests/west-tropic.cjs.
+**Loading.** `outward.ts` spreads the new sea depths once when the shore map is applied: 26 + 32 ms in Node on a busy Mac, not measured on a phone.
+**Numbers.** Lab, phone size, against `?cove=1`, 16 views, plants included: 0 to +3 draws (+3 in two views, over the limit of 2), +0 to +11,689 triangles (most: the crown of the way; hidden beach +9,547, at the arch +8,949, West Beach +3,919), the shadow pass not counted. Own code and data 92.9 KB gzip (limit 90) without the plants, about 104 with them: a sum over single files, no production build.
+
+## Butterflies, bees and fireflies (`lib/town/insects`, Dec 30 2026, only with `?cove=1` / `?shore=1`)
+
+- **One pool for the whole island, two draws at most** (`life.ts`, `shape.ts`): all butterflies and bees are one mesh, all fireflies another. By day one draw, at night one, both only during the ten seconds of dusk or dawn. A butterfly is 162 triangles, a bee 136: a place on the cliffs with 6 + 3 is 1,380, a greenhouse with 20 + 5 is 3,920. At most three groups of flowers and two thickets, the nearest within 45 m, are awake. The mesh is one buffer with a slot an animal (bees first, then butterflies), so the run that is drawn is unbroken and short.
+- **Per picture:** a few numbers an animal in typed arrays, 96 vec4 uniforms, no matrices, no buffer upload. 0.012 ms for 25 animals in Node on the Mac; about 0.8 KB of loose numbers a picture and no objects. Behind the eye or beyond 45 m: no work, no draw. Heat tier 2 and up: half as many. Reduced motion: they sit and breathe with their wings; fireflies at a third of the speed.
+- **The sheet** (32 painted wings) is drawn by code, a wing a picture, when the first place comes near: 768 x 768 on phones (about 3 MB with its small copies), 1024 x 1024 elsewhere; the canvas is let go after the upload. The two programs are made with `compileAsync` before the first draw.
+- **`forceSinglePass`** on the see-through, two-sided wings matters: without it three.js draws them twice and every back counts as a front (the undersides vanish).
+- Chunk: 23.5 KB gzip, fetched 2.5 s after the game has begun, by the cove's chunk alone. Test: `tests/insects.cjs`. No phone has measured it yet.
+- **They answer the player** (REACT, Dec 31 2026, branch `insects-react`; built, not audited, no phone test). Same pool, same two draws, no more insects. `life.ts` `track` takes the player's and the ball's speed from their places alone, so it holds for every ride; a leap of more than 2 m a picture counts as no speed. From 2.4 m/s on a runner or a kicked ball sends butterflies up in a burst (`burst`), the alarm walks to the neighbours, they return one by one. Slower: only those within about a metre make way. After 1.7 s of rest one or two come, one settles on the head (`crown.ts`: the game's own joints, with hair, hat or hood; worked out only while there is a guest) or the ball. Reduced motion: neither burst nor guest.
+- **Fireflies have no memory:** `shape.ts` `AROUND` works out in the vertex shader where each is from four small uniforms (end of the wake, a point ahead, the resting place, turn). Smooth those numbers, never the fireflies. About 144 sums and 30 functions a corner, 192 corners. The test runs these very lines in Node, so keep them to single numbers.
+- **`Math.hypot` makes garbage in V8** (about 300 bytes a call when it is not inlined): `life.ts` has its own. That pays for the new behaviour: 25 animals cost the same time a picture as before in Node on the Mac, with a third of the garbage or less.
+
+## The Community Garden: many small things for a fixed price (Dec 30 2026, branch `garden-dec30`, `?garden=1`, no phone test)
+
+**White crops on live:** a comic mound is painted white and carries its greens in `userData.leafShade`; only the batching pass writes them, and only for a palette paint. The beds gave each plant its own copy of the paint, so 2,160 triangles stayed white. Rule: never clone the paint of something that has `leafShade`. `tests/garden-crops.cjs` watches the whole island for it.
+
+**One mesh, chosen from the eye** (`lib/town/garden/pick.ts`): about 43,000 triangles are kept, at most 11,200 are drawn and 3,500 cast. Every stroke (a leaf, a board, a berry) knows its size; the largest as seen from the eye go first until the budget is full. It is chosen anew after 1.1 m or 13 degrees, and only the index changes. Beyond 17 m a plant is one low dome in its two colours (its stand-in): without it the budget left far beds as bare soil.
+**The new list is used from the next picture on:** three sends an index before `onBeforeRender`, so list and range must change together (`mount.ts` `next` / `drawn`).
+**Paint:** the mesh wears the old garden's own material (no new shader). The old pieces have a batch cell of their own (`GARDEN_CELL`), so they go in one step.
+
+## The animals live (Dec 30 2026, branch `animals-dec30`, `?animals=1`, off by default; built, not audited, no phone test)
+
+Owner: "these birds in the plaza don't move, any animals added should move". 21 pigeons, 6 gulls, 10 ducks, 3 bird-box birds and 6 crabs were part of the baked island.
+
+- **One pool a kind** (`lib/town/animals/life.ts`): one instanced draw for all pigeons of the island, one for all ducks and so on; nothing when none is in view. Four `vec4` per animal are written per picture; the gait, the wing beat, the neck and the shadow on the ground are made in the vertex shader (`shape.ts`). No shadow pass: the soft shadow is four corners of the same draw.
+- **Thinking is cheap and stops:** every picture up to 40 m, eight times a second to 62 m (phone) / 85 m, nothing out of view or further. About 5 µs a picture for the plaza's 21 on the Mac, no arrays or objects made (0.1 to 0.5 KB of boxed numbers).
+- **The feet lead:** a walk's phase is the way gone divided by the length of a step, so a foot on the ground cannot slide. A turn on the spot steps too.
+- **The still ones** are folded to nothing while the ready-made pieces are read (`index.ts` `cut`), as `STRAY_CUT` does. Their triangles still go to the graphics card until the next bake leaves them out.
+- **First download:** the gate and four hooks only; the rest is two lazy pieces that come with the switch. (By reading the imports; not measured with a build.) The return page (`seaReturn.ts`) carries the fold's 5 KB itself.
+- **Heights:** the drawn sand lies 10 cm under the walked height, the paving does not. `scripts/animals/floors.cjs` and `an.ray` in the lab tell what is drawn; do not trust the walk height for feet.
+- **To make it the standard:** `animalsWanted` true by default; at the next bake leave out the rows named in the lane's ANIMALS.md, then empty `cuts.data.ts`.
+- `node --expose-gc tests/animals.cjs`; pictures: `node scripts/animals/look.cjs PLAN.cjs OUT small`.
+
+### Waves break on the west cliffs (Dec 31 2026, branch `west-crash`, not deployed, no phone test)
+
+**What.** `lib/town/shoreWest/crash.ts`, loaded lazily within 130 m of the cliffs: two instanced draws with a fixed pool (hits / spray cards: desktop 14 / 520, phone 11 / 380, warm phone 7 / 200), timed by the sea's own clock. Spray within 60 m, foam alone to 95 m (since then 95 and 130, see below), asleep beyond and under water. Wet stone is one 64 x 168 picture written by the processor. The strip tiles that lie wholly on this coast were merged into the west's one piece.
+**Validation.** Lab, phone size, 20 views against bdc4cd5ca, highest of about 26 moments: -2 to +1 draws, +926 to +2,180 triangles; about 32 bytes of memory a picture. Kept by tests/west-crash.cjs.
+**In the real game (Dec 31 2026, branch `wave-look`, not deployed, no phone test).** Its first version was never drawn: the low views' content gate judged the meshes by their sphere at 0,0 (`userData.landmark`, kept by tests/gate-marks.cjs). Now: spray within 95 m (beyond 38 m 65 %, beyond 58 m 40 % of the cards), foam to 130 m, also for an eye on the grass up to 30 m behind the brink; the last four nets stay free for places within 35 m. Two neighbours break together; about one hit in seven on the open side throws its spray over the brink (`tall`). Same pools, same two draws, still at most 28 % of the places at once and under 3,000 triangles; a warm phone has no tall ones. Longer reach means more pictures with these two draws in them (from the air and from the grass). The cliffs' shade on the sea is torn and under half as strong (`softShade` in join.ts): two texture reads for each pixel of the sea inside the cliffs' box, none outside it, and only with `?shore=1`.
+**Tradeoffs.** 7.7 KB gzip lazily (6.6 the module, 1.1 in the cliffs' chunk) and about 10 bytes in the first download for the quieter splash. The shaders are compiled ahead while the eye is within 130 m, not by progWarm. Frame times and heat on a real phone are not measured.
+
+### Plants on the raised stadium's bank, behind `?shore=1` (Dec 31 2026, branch `bank-plants`, not deployed, no phone test)
+
+**What.** 43 coconut palms and 334 low plants (`lib/town/shoreAll/bankGreen.ts`, places from `scripts/bake-stadium-bank.cjs`) in one mesh laid by `northGreen.ts`: fine form to 22 m, plain to 54 m (palms) or 41 m (the rest), a few faces beyond and in the shadows. Its visibility pass runs over 377 items, only while the mesh is in the picture.
+**Validation.** Lab page, 844 x 390, 26 views with and without: +1 draw in each; +0.1 to +2.3 % triangles in 23 of them, but +7 to +9 % (about 7,400) in three light ones that look down over the bank (80,000 to 100,000 triangles in all). `tests/shore-bank.cjs`.
+**Tradeoffs.** About 5 KB gzip in the late shore chunk, plus up to 9 KB if the bundler ships `tropic.ts` in two late chunks. Frame times and heat on a real phone are not measured.
+
+### The west cliffs' brink, rock, trail and lawn, behind `?shore=1` (Dec 31 2026, branch `cliff-ground`, not deployed, no phone test)
+
+**What.** `lib/town/shoreWest/brink.ts`: turf, tufts, stones and fallen blocks along 935 m of brink in a second mesh with the cliffs' own material and program: one draw more, nothing to download, no shadow of its own. Two forms (near within 52 m); its list holds only the cells in the picture and is rewritten only when a cell comes, goes or changes form. The words for rock and ground in `look.ts` are new; the south cove keeps its own.
+**Validation.** Static count (`tests/glsl-program-cost.cjs`, worst pixel): rock 1,437 to 1,546 sums, 23 texture reads as before; lawn 794 to 904 and 13 to 14 reads (the added read only near the lens; about half of the added sums only within 4.5 m of a way). Lab views: +1 draw, +3,000 to +11,000 triangles. `tests/west-brink.cjs`.
+**Tradeoffs.** Lab frame times differ by less than their own noise in two of four views, +5 % on a wall and +9 to 14 % on a lawn that fills the picture. Frame times and heat on a real phone are not measured.
+
+## West Beach's palms (`?shore=1`, Dec 31 2026, branch `palm-beach`, not deployed, no phone test)
+
+Khoa: "slanted more and face towards the ocean more ... add more palm trees on the beach and have some curve and over the water". 41 palms on the sand between rails and sea (`scripts/west/beach.cjs` -> `shoreWest/beachPalms.data.ts`), ten of them with the crown over the water, in the mesh the cliffs' palms have already: no draw, texture or program more. With tufts and coconuts, which go with a palm's plain form (42 m on a phone), the mesh passes 65,535 corners, so its list is 32 bit (about .5 MB more). Each palm costs 499, 195, 113 or 50 triangles by distance as on the cliffs. `--check` of `beach.cjs` and `lean-old.cjs` asks the finished island about rails, signs, lamps, ways, beach things and the stadium stairs' view.
+
+## The cliffs' palms are the beach palms (`?shore=1`, Dec 31 2026, branch `palm-look`, not deployed, no phone test)
+
+**What.** The palms on the west cliffs, the stadium's bank, the north hills, the road's islets, Turtle Sandbar and Coral Cay's hill share one builder, `shoreWest/tropic.ts` `coco`: the beach palms' leaflets, ribs and paint (`palmArt.ts`), four kinds of crown, slender ringed trunks. The posts and boxes one walks into are unchanged.
+**One set of corners, four forms.** Every leaflet's tip stays where it is; the plainer forms draw fewer leaflets on wider feet: 499 triangles a palm to 18 m, 195 to 42 m, 113 to 80 m, 50 beyond on a phone; a desktop goes twice as far with each; in heat tier 2 the distances halve, about (before: about 2,100, 321, 162, 50). `tests/west-tropic.cjs` lays the outlines of the forms over one another and holds the prices.
+**A leaf is one face seen from both sides** (`shoreWest/leaves.ts`): the same paint, asked for both sides. Half the faces, one shader program more (only with the switch), made with the first picture.
+**The palms are a mesh of their own** (`shoreWest/palms.ts`): one draw more and one more in the shadows, 56,000 corners. The cliffs' mesh went from 64,194 to 36,973 corners, the plants beside the lens (`near.ts`) from 255 to 200 pages (150 on phones) and no longer hold palms; so the low growth takes its fine form from 17 m on instead of 13.
+**Leaves are faces, not cut-outs.** Cut-out cards along the same ribs would cover 3.8 times the area (72.6 against 19.3 square metres a palm) and need `discard`.
+**Measured** in Node, phone's picture (393 x 760, 75 degrees), rock and plants together, before -> after. Layers = faces drawn over a pixel, averaged over the picture, without what the depth test saves:
+
+| eye | triangles | layers a pixel |
+|---|---|---|
+| in a clump | 20,468 -> 18,034 | 2.07 -> 2.03 (mean of 18 eyes in three clumps 14,897 -> 13,687 and 1.09 -> 1.01) |
+| on the trail | 17,992 -> 17,567 | .80 -> .71 |
+| from the sea | 7,939 -> 7,713 | .31 -> .26 |
+| from the beach | 12,033 -> 11,022 | .41 -> .36 |
+| jetpack | 10,834 -> 9,357 | 1.24 -> 1.03 |
+
+**They lean to the sea** (Khoa, Dec 31 2026). Cliffs: `LEAN=1 node scripts/west/plant.cjs` throws only the leans anew, every foot stays. Bank: `scripts/bake-stadium-bank.cjs`. The 34 older palms of West Beach and the north-west beach: `scripts/west/lean-old.cjs` writes `shoreWest/leanOld.data.ts` (`--check` = test it), drawn by `palmArt.ts` (`tilt`), made solid by `leanOld.ts`; they are in the ready-made packs, so AFTER A CHANGE THE SHORE'S BAKE (`FI_SHORE=1`) MUST RUN, until then those 34 stand upright and keep their upright posts. Table values are with the lean.
+
+After a change of the ground: `node scripts/west/plant.cjs` as before; `THIN=1` only takes out palms whose crowns stand too close, nothing else moves. Not measured: heat, frame time, a real iPhone.
+
+### Every palm in the one family (`?shore=1`, Dec 31 2026, branch `palm-all`, not deployed, no phone test)
+
+**What.** Streets, squares, beaches, park, Coral Cay and Summit Isle ask `shoreWest/palmAll.ts` `familyPieces`, the south cove's 19 `shoreWest/covePalmKin.ts`. 86 more palms on the other shores lean to their sea (`scripts/west/lean-old.cjs --rest`), 118 in all; streets and inland stay upright. They ride in the 50 m paint batches as before: no draw, material or texture more.
+**North Beach has nine new curved palms** (`shoreAll/northBeachPalms.ts`), four of them out over the water. They ride in the north hills' meshes.
+**Triangles a palm**, old -> new: full 324 -> 318 from afar, 872 -> 766 near; lite 190 -> 188, 469 -> 458; leaning 202 -> 198, 481 -> 468; Summit Isle 182 -> 208 (16 palms). The cove's 19 together 5,818 -> 3,624 from afar, 15,705 -> 9,098 near. Corners kept in memory rise: 1,021 -> 1,031, 578 -> 618, 590 -> 623, Summit Isle 158 -> 282.
+**Seven phone pictures**, the whole picture counted in the lab (393 x 760), before (cove-under d77246e07) -> after:
+
+| picture | triangles | draws |
+|---|---|---|
+| West Beach | 108,787 -> 108,787 | 37 |
+| North Beach, with the new palms | 51,638 -> 52,358 | 29 |
+| Palm Street | 442,895 -> 441,758 | 181 |
+| South beach | 420,850 -> 419,916 | 185 |
+| South cove | 435,836 -> 432,896 | 196 |
+| Coral Cay | 179,201 -> 175,929 | 54 |
+| From the air | 448,672 -> 448,099 | 200 |
+| together | 2,087,879 -> 2,079,743 | the same in each |
+
+`tests/palm-whole.cjs` holds every palm's record, posts, boxes in the air and cast shadow against its drawn trunk. Heat, frame time and a real iPhone: not measured. AFTER A CHANGE THE SHORE'S BAKE MUST RUN (both islands and the far layer).
+
+### The lawn's rim on the beach, behind `?shore=1` (Dec 31 2026, branch `sand-edge`, not deployed, no phone test)
+
+**What.** `lib/town/shoreAll/lawnRim.ts`: the sandy side of the lawn's rim draws the beach's own sand (`comicSandGlsl`, the same words) in place of a tone of its own that was 3 to 4 % lighter, and the grass thins out in tufts over about 1.1 m. The wind lines come from the lawn tile's G channel, which no program read: `sandPicture.ts` copies its own G into it once (one more upload of a 256 x 256 tile). `pathSkin.ts` uses the same rim beside a path. `shoreWest/meetLawn.ts` changes numbers of the cliffs' foot where it dips under the island's lawn.
+**Cost.** No draw, triangle, texture or sampler more. Two reads of the lawn's own tile more, and 91 sums on the 1.6 to 2.5 m wide rim alone (static count: 493 to 584, `tests/shore-rim.cjs`); an open lawn pixel costs what it did (450). Program key `-rim`.
+**Tradeoffs.** Frame times and heat on a real phone are not measured. By day the rim's fine grain is not the beach's grain dot for dot (same strength, other pattern).
+
+### Footpaths on grass: fine gravel, behind `?shore=1` (Dec 31 2026, branch `sand-edge`, not deployed, no phone test)
+
+**What.** `lib/town/shoreAll/pathGravel.ts`: the trails' own program draws pressed gravel, earthy shoulders and an uneven lawn edge in place of one flat colour. `pathEnds.ts greenPath` lays the inland legs of the two west crossings as such strips, with rounded curves; one island batch less (924 to 923). Walk surface and solid edges are the same (`tests/path-texture.cjs` compares the whole island, switch off and on).
+**Cost.** One 256 x 256 picture, made once on the page and shared by every path (340 KB with its mips); its details fade out by its mips. Two reads and 94 sums more on a path's own pixels (static count: 492 to 586); 106 sums and 3 reads where it ends on a beach (639 to 745). Program key `-gravel`; the paving's night tone (`uPaveTone`) stays in it.
+**Tradeoffs.** Frame times and heat on a real phone are not measured. `shoreWest/look.ts` (`-west14`) reads the lawn's tile once more within 2.4 m of the grass line at the west cliffs' foot.
+
+### Raised ground without the points it does not need, behind `?shore=1` (Dec 31 2026, branch `sand-edge`, not deployed, no phone test)
+
+**What.** `lib/town/shoreAll/thin.ts`, called by `raise.ts` after the lawn and the gravel sheets are cut to the raised ground: a point goes when the sheet then stays within 6 mm of every point that went, with the same lean and colour. Borders, torn rims and the worn sheets on the paths keep every triangle. It runs in the bake; a phone that builds the island itself spends the time too (under 0.5 s on the Mac for all of it).
+**Cost.** The raised town against the island without it: +83,162 triangles before, +70,005 now (lawn about 9,600 fewer, gravel about 3,600). No draw more or less. `tests/shore-thin.cjs`, `tests/shore-raised.cjs` (limit 72,000). Jan 1 2027 (not deployed, no phone test): the beach sheet alone is cut finer beside slopes (2 cm, 1.5 m edges) and lies up to 4 cm lower under the lawn's soft rim, because it lay over that rim: 6,613 -> 9,186 triangles. `tests/raised-feet.cjs`.
+
+### Hover and taps only near the player and in sight (Dec 31 2026, branch `near-only`, not deployed, no phone test)
+
+**What.** `lib/town/reach.ts`: one table of metres (machines 14, people and stamps 15, trains and ferry 20, doors 25, match players 30) and one helper for every hover, glow, cursor and tap in the world. Distance is from the player to the thing's nearest edge; then the line from the camera to the point aimed at must be clear of the ground (12 height samples) and of the building and stadium blocks.
+**Cost.** Out of reach: one box distance in place of a ray test, and no mesh raycast of the townspeople when none is within 15 m (before: every frame with the pointer on the canvas). In reach under the pointer: 12 height reads and one pass over the blocks, remembered while camera and aim rest. Nothing on a phone but at a tap. `tests/near-only.cjs`; frame time not measured.
+
+### The green on the long beach below the Lily Pond, behind `?shore=1` (Dec 31 2026, branch `beach-green`, not deployed, no phone test)
+
+**What.** `lib/town/shoreAll/beachGreen.ts`, its own late chunk, asked for by `lib/sand/sandIsland.ts` when the Pond Beach castle first comes within 170 m; made on the device in small steps, kept afterwards. Two meshes, two draws, no shadow of their own, no texture: a flat see-through sheet (3,700 triangles, its ragged edge made in the fragment) and the blades (all 13,400; one index list a 13 m tile in three steps: all, two, one blade a tuft; on a phone 60 % of the tufts and shorter reaches). The list is written anew only when a tile changes its step, looked at 4 times a second.
+**Validation.** `tests/beach-green.cjs` (spread, budget, what stays free). Numbers of the whole picture before and after: see the commit.
+**Tradeoffs.** The mesh is one piece: tiles beside the picture are still sent (they are few faces). Frame times and heat on a real phone are not measured.
+
+## Nando's home, the room (Dec 31 2026, branch `legend-home`, local, not deployed, no phone test)
+- **The island behind the room is the real one** (`lib/rooms/legendHome/homeWorld.ts`): drawn on the page's own renderer under the room, its life asleep; only water, wind and clouds step on.
+- **What no opening shows is not drawn** (`homePortal.ts`): each door, window, open side and the glass in the floor makes a narrow pyramid from the eye; a thing whose ball touches none of them gets an empty layer mask for that picture. Chosen anew when the eye has moved 12 cm, and every 15 pictures. Things with `frustumCulled=false` (sky, sea) are always drawn. Test: `tests/home-ways.cjs` (28,800 things behind openings, none left out).
+- **Boxes after balls** (HOME4, Dec 31): a flat wide piece of island fills little of its ball, so what the ball lets through is asked again with its box (`portals(...)(c, r, hx, hy, hz)`; radius over 4 m, at most 24 new boxes measured per choice, 0.6 m added for wind). Compared with the picture of the whole island from 12 places (`outsideAll(true)`): only moving things differ.
+- **Measured** (headless Chrome, 1280 x 760, production build with one-house joined, before -> after the boxes and the lighter room): room 37 draws / 78k -> 36 / 70k triangles by day, 73k at night, of which the two beans take 20k and the still room 46k; island at the greeting 95 -> 91 draws, towards the town 288 -> 279, along the gallery 115 -> 85, from the loft 105 -> 58, sunset and open sea 30 to 58. **Heaviest: standing in the front door, 337 (night 356) draws / 750k triangles of island** + 26 of the room; still about the cost of standing outside. What is left there is the near coast itself (chunks of 80k to 240k triangles in one draw); only a far form for it would help. No phone was measured.
+- **The cut-away before the lens** (`homeCut.ts`) needs `discard`, which costs a phone its early depth test: a part of the house wears that material only in pictures in which it stands between lens and player; both programs are made before the door opens.
+- **Camera** (`homeCamera.ts`, `homeSpace.ts`): one grid of 12.5 cm cells (2 x 0.9 MB) written while the room is built; 10 to 26 microseconds a picture in Node on the Mac, 3 ms at most when it looks for a new way round a post (A* over at most 420 cells of 25 cm).
+
+### Nando's house on stilts (`lib/town/stilt`, Dec 31 2026, branch `stilt-house`, only with `?shore=1`, not deployed, no phone test)
+- One list of corners for the whole house (`house.ts` + `green.ts`), one Lambert material (`look.ts`): near = 1 draw, about 35k triangles, plus about 10k small things only within 34 to 56 m by heat tier (`SEE.fine`). Beyond 78 to 120 m a stand-in of 2.7k in 1 draw. The sea floor (about 4.4k), fish, water sheet and light stripes add 4 draws while one is close.
+- Built only when somebody comes within 150 m, in slices of 2.5 ms per frame. No light, no picture, no shadow map: lamp light and shade are written into the colours while it is built.
+- The clear water borrows the second dive slot (`uDiveSpots[1]`): no dive spot lies near enough to want it at the same time.
+- The wind is one slow factor shared by cloth, leaves, ropes and smoke in the vertex shader; reduced motion stills it.
+- `tests/stilt-house.cjs` walks every floor, stair and ladder, swims the lanes, and holds the triangle budget and the free line to the sunset sun.
+
+### Nando's home from under water, and its camera (`lib/under/stiltOver.ts`, `lib/town/stilt/camera.ts`, Dec 31 2026, only with `?shore=1`, not deployed, no phone test)
+- Underside 7k triangles in one draw, shade on the sand 2.2k in one; both built at the first dive within 46 m, hidden beyond it and out of the water. No picture, pass or light. The under-water picture stays at 62k to 73k triangles on a desktop.
+- The hole that keeps the player visible is arithmetic per point in the house's own material: no draw and no search. The camera arm gets the house's boxes only within 60 m.
+- The lamps' light on the sea uses free places in the island's glow draw (`addLampWays`); the old dashes are gone.
+
+### One house, outside = inside (`lib/town/stilt/onePlan.ts`, Dec 31 2026, branch `one-house`, only with `?shore=1`, not deployed, no phone test)
+- The body and the room behind it ('stilt-near', about 10k) and all that stands round it ('stilt-around', about 26k, plus 8k small things) are two draws instead of one, same material and same program. Nando's room hides the first and shows the second.
+- Both share one set of corners while it is built; `half()` splits them, `bySize` orders each, and the draw range of each shrinks with distance. The far form is 4.2k triangles in its own draw, colours measured by `scripts/stilt-far.cjs tint`: run it again after any change of either form.
+- No new light, picture, loop or shadow map. The flag waves in the vertex program.
+### Light on the raised shores, behind `?shore=1` (Dec 31 2026, branch `light-fix`, not deployed, no phone test)
+
+**What.** No new light, shadow map or pass. Boulders and cliffs look up their shadow a few metres nearer to the sun (`islandWind.ts` `STONE_UV`), so a stone never stripes itself; its corners share one rounded normal (`shoreAll/roundStone.ts`), and its light turns over a wider band (`COMIC_SOFT`). Leaves and rock edges between the eye and the sun get a warm back light (`backLight.ts`), a few sums per pixel.
+**Cost.** West Beach's 48 palms now cast (`shoreHills/palmCast.ts`): 2,672 triangles in four chunks, 1,090,929 to 1,093,601 over all the town's chunks. It is decided at run time, so the ready-made island stays as it is. Frame times and heat on a real phone are not measured.
+
+### What stands between the lens and the player gives way (Dec 31 2026, branch `seat-cam`, not deployed, no phone test)
+
+**What.** `lib/town/viewHole.ts`: a soft, dithered round hole about the line from the lens to the player's chest, in the shared island paint (`wallArt.ts` patchWalls) and, once, in the paints of the umbrellas a ball can pop and of the stations' boards. Plain paint is gone between 1.5 and .75 m from the lens, before the near plane can cut it. Shadows are drawn as before. Off in the Original view. A parasol is not holed: it fades as ONE thing (canopy, ribs, pole, foot, what hangs under it) in .28 s and comes back as softly; 17 kit parasols are a table (`KIT_PARASOLS`), the 27 to 32 kick-about umbrellas are found in the scene once. So the player can see their ball and who they talk to under a parasol.
+**Cost.** No draw. A frame: one distance check for each of about 45 parasols, and for at most three near the player some 40 distances each; shared uniforms only. Pixels beyond the player: 6 sums more; pixels nearer than the player: 78; with parasols in the way up to 26 each, for pixels up to 5 m past the player too (`tests/walls.cjs` holds the limits). One program more for the umbrellas. It adds a `discard` to paint that had none, which can cost hidden-surface removal on a phone's GPU. Measured on the Mac only, at pixel ratio 3 with other jobs running: median frame without / with, three runs each: square 14.0 / 12.5 ms (noise), West Beach with its parasol faded 8.8 / 10.0 (every run slower: about 1.2 ms, 14 %), North Beach 7.8 / 9.0 (noisy). MEASURE ON AN IPHONE before it goes live.
+**Checks.** `tests/view-hole.cjs`, `tests/view-hole-parasols.cjs` (the table against the built island, with and without `?shore=1`), `tests/view-hole-survey.cjs` (6,288 standing views: player more than half hidden 3.55 % before, 0.11 % after; not while moving).
+
+## Strings of lights over the streets (Dec 31 2026, `?shore=1`, not deployed)
+
+Every second street string carries glass bulbs (`lib/town/comicStreetBunting.ts`), in the shared paint batch: the strings went from 4,070 to 13,292 triangles for the whole island, no new draw by day. At Night all bulbs' light is one instanced additive draw of 604 triangles (`lib/town/shoreAll/stringLights.ts`), with no real lights and no per-frame JavaScript; 36 pool quads joined the existing glow draw. At Sunset nothing is lit (the Dec 9 ruling in `lib/graphics/sunsetLights.ts`). Phone temperature was not measured. Test: `tests/string-lights.cjs`.
+
+**From afar (`FAR_GLSL` in stringLights.ts).** Every bulb had kept at least one lit pixel, so beyond 50 m a string was one warm bar. Past 30 m the halo goes out (gone by 150 m), the strength falls with the distance, and every second, fourth and eighth bulb drops out when the row's pitch gets under 5, 2.5 and 1.25 px. Near by nothing changed; same one draw, same triangles. `tests/string-lights.cjs` adds up the light a metre of string gives at 10 to 300 m and fails if it does not fall.
+
+## The jobs HUD is its own chunk (Dec 31 2026, not deployed)
+
+`components/Town.tsx` loads `IslandJobs` by a dynamic import like the other HUD parts, so it is no longer in the JS before the first frame (`tests/bundle-budget.cjs`, which was 2 KB over). **Gain.** About 8 KB gzip, estimated by bundling the file alone; the next production build gives the real number. **Tradeoff.** The jobs pill appears a moment after the rest of the HUD on a first visit.
+
+## The east beach's palms and low plants (`?shore=1`, Jan 1 2027, branch `east-green`, not deployed, no phone test)
+
+**What.** 15 curved coconut palms in groups of 2 and 3 and alone, 60 low plants along the lawn's edge and three groups of stones between z -130 and 10 (`lib/town/shoreAll/eastGreen.ts`), laid by `northGreen.ts` in one mesh of their own, `island-chunk-east-green`, in the island's own paint: near, plain and far forms by distance as on the north shore.
+**Cost, counted in Node (`tests/east-green.cjs`).** One draw while the strip is in the picture, none when it is not, and one more in the shadow pass when that is redrawn. At most about 7,100 triangles beside them, 2,600 from 100 m on; 21,600 corners in memory. Not measured: heat, frame time, a real iPhone.

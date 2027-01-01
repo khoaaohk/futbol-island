@@ -3,7 +3,7 @@
 // mesh (no extra draw): lib/town/fieldRuntime.ts calls `dress` once it has placed the ball, and the game itself never sees the bigger size. ballReset puts the plain ball back after I leave.
 // The mark: `markRoom` says how big it may be, so it lies inside the goal mouth, never on a post, the bar or the line. In the lazy match chunk.
 import * as T from 'three';
-import {liveWorldX,liveWorldZ,type LiveVenue} from '../town/venues';
+import {liveWorldX,liveWorldZ,type LiveVenue,venueFloor} from '../town/venues';
 import {shotMouthX} from '../town/shotPlacement';
 import {SHOT_AIM,aimAcross} from '../town/match/humanInputs';
 import {EASY} from '../town/match/easyMatch';
@@ -44,7 +44,7 @@ export function createJoinBall(){
 /** Where my shot goes: the same share of the goal as the strike (aimAcross) and the same height, drawn where shotPlacement draws the ball crossing. `at` = that point,
  *  `mouth` = the four corners of the goal it has to stay inside (x y z each, in order). */
 export function markSpot(fv:LiveVenue,gold:boolean,side:-1|1,at:Float32Array,mouth:Float32Array){
-  const gy=gold?10:390,y0=fv.elevation??0,x=135+shotMouthX(135+side*EASY.shot.x*SHOT_AIM.goalHalf*aimAcross(EASY.shot.power),fv.goalWidth)/fv.width*250;
+  const gy=gold?10:390,y0=venueFloor(fv),x=135+shotMouthX(135+side*EASY.shot.x*SHOT_AIM.goalHalf*aimAcross(EASY.shot.power),fv.goalWidth)/fv.width*250;
   at[0]=liveWorldX(fv,x,gy);at[1]=y0+.295+(fv.goalHeight-.545)*SHOT_AIM.mid;at[2]=liveWorldZ(fv,x,gy);
   for(let i=0;i<4;i++){const px=135+(i===0||i===3?-1:1)*fv.goalWidth/2/fv.width*250;mouth[i*3]=liveWorldX(fv,px,gy);mouth[i*3+1]=y0+(i<2?0:fv.goalHeight);mouth[i*3+2]=liveWorldZ(fv,px,gy);}
 }

@@ -1,0 +1,2 @@
+/** How far a leaning palm's trunk stands out at share k of its height, for a metre of height: it leaves the ground at a slant and turns up to the light (Khoa, Dec 31 2026). `tilt` = degrees off the plumb line, about, from foot to crown. */
+export function tiltOut(tilt:number,k:number){const a=Math.min(1.5*tilt,50)/57.2958,b=.45*tilt/57.2958,q=Math.max(0,Math.min(1,k));return a-b<1e-4?q*Math.tan(a):Math.log(Math.cos(a-(a-b)*q)/Math.cos(a))/(a-b);}

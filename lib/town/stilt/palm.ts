@@ -1,0 +1,17 @@
+/** The island's coconut palm in the house's own list (kit.ts): a trunk that leans and comes up again, a crown in three ages, every frond a curved rib with slim leaflets that share their feet on it. The numbers are those of the raised
+ *  shore's palms (shoreWest/tropic.ts `coco`, `frond`; Khoa, Dec 31 2026: "they need to look more like these"). */
+import {LEAVES,PLAIN,WOOD,add,mix,rgb,unit,type C3,type Kit,type Move,type V3} from './kit';
+const YOUNG=[rgb('#c3dc5c'),rgb('#8fc23f')],FULL=[rgb('#8fc04a'),rgb('#4b9a3c')],OLD=[rgb('#6d9f4c'),rgb('#2f7448')],DRY=[rgb('#b99a5c'),rgb('#97703f')],BARK=[rgb('#8d7355'),rgb('#b09672')];
+export type PalmAt={foot:V3;/** the way it leans (u, v) */to:readonly [number,number];length:number;/** degrees above level at the foot and at the top */up:readonly [number,number];seed:number;thick?:number;fronds?:number;long?:number;leaflets?:number;nuts?:number};
+export function palm(K:Kit,o:PalmAt){const h=(k:number)=>{const v=Math.sin(o.seed*12.99+k*78.233)*43758.5453;return v-Math.floor(v);},d=unit([o.to[0],0,o.to[1]]),n=9,P:V3[]=[o.foot],T=o.thick??.17,R=[T*1.5],C:C3[]=[BARK[0]];
+ for(let i=1;i<=n;i++){const u=(i-.5)/n,e=(o.up[0]+(o.up[1]-o.up[0])*u**.8)*Math.PI/180,l=o.length/n;P.push(add(add(P[i-1],d,Math.cos(e)*l),[0,1,0],Math.sin(e)*l));R.push(T*(1-.42*i/n)*(i%2?1.05:.95));C.push(mix(BARK[i%2],[1,.9,.75],.1*i/n));}
+ const top=P[n],sway=(p:V3,k=1):Move=>[Math.min(.3,.03+.10*k*Math.hypot(p[0]-top[0],p[2]-top[2])/2.4),o.seed+Math.atan2(p[2]-top[2],p[0]-top[0]),LEAVES,0];K.pole(P,R,C,{n:6,t:WOOD});
+ const N=o.fronds??13,L=o.long??2.5,F=o.leaflets??8;for(let f=0;f<N;f++){const age=(f+.3)/N,dry=f>=N-1,az=f*2.39996+h(f)*.5,up=1.15-1.15*age+.15*h(f+9),bend=1.15+.95*age+.3*h(f+17),len=L*(.82+.3*Math.sin(Math.PI*Math.min(1,age+.25)))*(.9+.2*h(f+30)),pick=(t:0|1):C3=>dry?DRY[t]:age<.35?mix(YOUNG[t],FULL[t],age/.35):mix(FULL[t],OLD[t],(age-.35)/.65);
+  const J=F+2,rib:V3[]=[add(top,[Math.cos(az)*.03,-.03,Math.sin(az)*.03])],E=[up];for(let i=1;i<=J;i++){const e=up-bend*((i-.5)/J)**1.2,p=rib[i-1],az2=az+.16*(h(f+40)-.5)*i/J;rib.push([p[0]+Math.cos(e)*Math.cos(az2)*len/J,p[1]+Math.sin(e)*len/J,p[2]+Math.cos(e)*Math.sin(az2)*len/J]);E.push(e);}
+  const c=Math.cos(az),s=Math.sin(az),ids=rib.map((p,i)=>{const e=E[i],nn=unit([-c*Math.sin(e),Math.cos(e)+.15,-s*Math.sin(e)]);return K.v(p,nn,sun(pick(0),nn,.9+.18*h(f*7+i)),[0,0,PLAIN,0],sway(p));});
+  for(let i=1;i<J;i++)for(const side of [-1,1]){const u=i/J,p=rib[i],e=E[i],r=h(f*31+i*2+side),old=Math.min(1,age*1.5),A=side*(dry?.34:.62-.14*age)*(.85+.3*r)*(1-.5*u*u),B=.8-.4*old+.55*u*u,G=(.05+1.1*old)*(.75+.5*u)*(.65+.7*r),a=-s*A+c*Math.cos(e)*B,b=Math.sin(e)*B-G,g=c*A+s*Math.cos(e)*B,l=len*(.30+.10*Math.min(1,age*2.4))*(.76+.36*r)*Math.sin(Math.PI*Math.min(1,.2+.72*u))**.75/Math.hypot(a,b,g),q:V3=[p[0]+a*l,p[1]+b*l,p[2]+g*l],nn=unit([-s*side*.7+c*.35,.55,c*side*.7+s*.35]);
+   const t=K.v(q,nn,sun(pick(1),nn,(.86+.3*r)*(1-.14*(1-u))),[0,0,PLAIN,0],sway(q,1.3));K.tri(ids[i-1],ids[i+1],t);}
+ }
+ for(let i=0;i<(o.nuts??5);i++){const a=i*2.3+o.seed;K.egg(add(top,[Math.cos(a)*.20,-.16-.06*(i%2),Math.sin(a)*.20]),[.12,.14,.12],i%3?rgb('#a9b13c'):rgb('#8f6038'),{n:5,k:3,m:sway(top)});}}
+/** Warm and green towards the sun, cool and blue away from it. */
+function sun(c:C3,n:V3,k:number):C3{const s=Math.max(0,.5+.5*(n[0]*-.669+n[1]*.585+n[2]*.46)),e=s*s*(3-2*s);return [c[0]*k*(.70+.42*e),c[1]*k*(.84+.24*e),c[2]*k*(1.22-.30*e)];}

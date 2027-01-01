@@ -21,6 +21,8 @@ export const BENCH_SEAT_Y=BENCH.seatTop;
 const ALL_SHAPES:readonly BeanShape[]=Object.values(BEAN_SHAPES);
 /** Where the seat fit leaves the body (rig-root metres before scale): pelvis height/depth, torso pitch, thigh slope (rad, down). */
 export type BenchSeatFit={pelvisY:number;pelvisZ:number;pitch:number;thighDown:number};
+/** Leaning back on the sand: shoulder pitch and spread, elbow (rad). */
+const SAND_ARM=[1.05,.45,-.15] as const;
 const BOTTOM_GAP=.004,BACK_GAP=.012,THIGH_R=.09,SEAT_PITCH=-.06;
 /** Shell samples (torso-local, pitched by `f`, pelvis at the origin): the lowest point under the seat and every point's (y, z). */
 function shell(shape:BeanShape,f:number){
@@ -62,7 +64,8 @@ export function restHand(o:TrickPose,side:-1|1,z:number,y:number,arm:{sx:number;
  *  backrest, on the back, legs out along the pad, hands behind the head, chin a little down toward the sea. `top` is the pad's
  *  height (the root stands on the sand under it). Rig-root metres before `scale`. */
 export const LOUNGE={pitch:-1.0,lift:.19,ankle:.07,legZ:.84,headPitch:.32,arm:{sx:-2.8,sz:.22,el:-1.6}} as const;
-export function npcSeatPose(kind:NpcPoseKind,scale=1,shape?:BeanShape,top=.21):TrickPose{
+export function npcSeatPose(kind:NpcPoseKind,scale=1,shape?:BeanShape,mat?:number):TrickPose{
+ const top=mat??.21;
  const o=createTrickPose(),ctx=createTrickCtx();
  if(kind==='lie'){
   stancePose('lie',ctx,o);
@@ -83,6 +86,9 @@ export function npcSeatPose(kind:NpcPoseKind,scale=1,shape?:BeanShape,top=.21):T
  }else{
   // On a towel or the sand: the freestyle sit, knees up a little, leaning back on both hands.
   for(const l of o.legs){l.z=.62;l.y=.09;}
+  // Dec 31 2026: the bottom rests on the sand, or on the towel (`mat` m over the root); the stance alone left about a hand's width of air under it. The arms go out behind, or the rig's ground guard lifts the body off its hands.
+  o.pelvisY=((mat??0)+BOTTOM_GAP)/scale-Math.min(...(shape?[shape]:ALL_SHAPES).map(s=>shell(s,o.pelvisPitch+o.torsoPitch).low));
+  for(const l of o.legs)l.y+=(mat??0)/scale;for(const a of o.arms){a.sx=SAND_ARM[0];a.sz=SAND_ARM[1];a.el=SAND_ARM[2];}
  }
  return o;
 }

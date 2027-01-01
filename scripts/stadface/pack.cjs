@@ -1,0 +1,4 @@
+// writes <out>/face-<which>.json: { mesh name: {near, from, n, pos, nor, col, uv (base64 of Float32)} } for page.js and sketch.cjs
+const {make}=require('./load.cjs'),fs=require('fs');const [,,out,...W]=process.argv;(async()=>{for(const d of W.length?W:['today','ball']){const r=await make(d),o={};for(const m of r.meshes){if(m.name==='stadium2-inner')continue;const g=m.geometry.index?m.geometry.toNonIndexed():m.geometry,b=k=>Buffer.from(new Float32Array(g.attributes[k].array).buffer).toString('base64');
+ o[m.name]={near:m.userData.s2Near??g.attributes.position.count,n:g.attributes.position.count,start:m.userData.s2From??0,mid:m.userData.s2Mid??0,soft:m.userData.s2Soft??0,pos:b('position'),nor:b('normal'),col:b('color'),uv:b('uv')};}
+ fs.writeFileSync(out+'/face-'+d+'.json',JSON.stringify(o));}})().catch(e=>{console.error(e);process.exit(1);});

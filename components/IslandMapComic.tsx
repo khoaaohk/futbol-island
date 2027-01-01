@@ -21,6 +21,8 @@ import {WALL_TONES,ACCENTS,ROOF_TONES} from '@/lib/town/comicFacades';
 import {BEACH_WORDS} from '@/lib/town/comicBeachDress';
 import {PARK_WORDS} from '@/lib/town/comicParkDress';
 import {HARBOUR_WORDS} from '@/lib/town/comicHarbourDress';
+import {cove} from '@/lib/town/shoreHills/gate';
+import {STILT_MAP} from '@/lib/town/stilt/door';
 import {COMIC_LANDMARKS,CLASSIC_MAP_NAMES,type MapNames} from '@/lib/town/mapLayout';
 import {PAPER,RING,RING_NAME,SHORE_RINGS,softRing,WAVES} from '@/lib/town/mapSheet';
 
@@ -51,6 +53,7 @@ export function comicMapNames(buildings:readonly Footprint[]):MapNames{
 }
 
 // ---- landmark icons: our own drawings in a 20-unit box round (0,0), one soft line weight
+const nandoBox=([x0,x1,z0,z1]:readonly number[])=>`M${x0} ${z0}H${x1}V${z1}H${x0}z`;
 export type MapIconName='lighthouse'|'museum'|'arcade'|'konbini'|'cafe'|'ferry'|'train'|'farm'|'peak'|'stadium'|'shirt'|'whistle'|'palm';
 const S={stroke:C.pen,strokeWidth:1.1,strokeLinejoin:'round' as const,strokeLinecap:'round' as const};
 function iconParts(name:MapIconName){switch(name){
@@ -100,6 +103,7 @@ export const ComicMapSea=memo(function ComicMapSea({localMap,k=1}:{localMap:bool
    <circle cx={PR.cx} cy={PR.cz} r={PR.plazaEdge} fill="#e7dcc6" stroke={C.edge} strokeWidth="1.3"/>
    <circle aria-label="Jetty shooting challenge ring" cx={PIER_TARGET_SPOTS[0].x} cy={PIER_TARGET_SPOTS[0].z} r={localMap?2.6:3.5} fill="none" stroke="#ef7d3c" strokeWidth={localMap?1.2:1.8}/>
    <g data-lighthouse="true"><MapIcon name="lighthouse" label="East Jetty lighthouse" x={COMIC_LANDMARKS[0].x} z={COMIC_LANDMARKS[0].z} s={localMap?1:1.25}/></g></g>
+  {cove()?.WEST?<g aria-label="Nando’s home" data-nando="home"><path d={STILT_MAP.walks.map(nandoBox).join('')} fill={C.wood} stroke={C.edge} strokeWidth="1" strokeLinejoin="round"/><path d={STILT_MAP.decks.map(nandoBox).join('')} fill={C.woodD} stroke={C.edge} strokeWidth="1"/><path d={nandoBox(STILT_MAP.roof)} fill={C.coral} stroke={C.edge} strokeWidth="1.3" strokeLinejoin="round"/><path d={`M${(STILT_MAP.roof[0]+STILT_MAP.roof[1])/2} ${STILT_MAP.roof[2]}V${STILT_MAP.roof[3]}`} stroke={C.edge} strokeWidth=".8"/></g>:null}
   <g aria-label="Beach volleyball court"><rect x="60" y="190" width="24" height="16" fill={C.sandDeep}/><rect x="64" y="194" width="16" height="8" fill="none" stroke={C.line} strokeWidth=".8"/><path d="M72 193.4v9.2" stroke={C.edge} strokeWidth=".9"/></g>
   <g aria-label="Coral Cay causeway" data-coral-cay="causeway"><polyline points={CAUSEWAY} fill="none" stroke={C.edge} strokeWidth="14.6" strokeLinejoin="round"/><polyline points={CAUSEWAY} fill="none" stroke={C.paving} strokeWidth="12" strokeLinejoin="round"/><polyline points={CAUSEWAY} fill="none" stroke={C.road} strokeWidth="7.6" strokeLinejoin="round"/></g>
   <g aria-label="Coral Cay roundabout" data-coral-cay="roundabout"><circle cx={ROUNDABOUT.x} cy={ROUNDABOUT.z} r={ROUNDABOUT.roadOuter} fill={C.paving}/><circle cx={ROUNDABOUT.x} cy={ROUNDABOUT.z} r={(ROUNDABOUT.roadOuter+ROUNDABOUT.roadInner)/2} fill="none" stroke={C.road} strokeWidth={ROUNDABOUT.roadOuter-ROUNDABOUT.roadInner-3}/><circle cx={ROUNDABOUT.x} cy={ROUNDABOUT.z} r={ROUNDABOUT.island} fill={C.grass2} stroke={C.edge} strokeWidth="1"/></g>

@@ -24,7 +24,7 @@ let land = null;
 function s2Land() {
   if (land) return land; const L = f => 'lib/town/' + f, SF = load(L('stadium2/shuttleFirst.ts'));
   land = load(L('stadium2Land.ts'), { './groundPlaces.s2.data': load(L('groundPlaces.s2.data.ts')), './segDistanceTree': load(L('segDistanceTree.ts')), './stadium2/shuttleFirst': SF, './stadium2/railStops': load(L('stadium2/railStops.ts'), { './shuttleFirst': SF }),
-    './stadium2/roadLinkTraffic': load(L('stadium2/roadLinkTraffic.ts'), { './roadLinkLanes.data': load(L('stadium2/roadLinkLanes.data.ts')) }), './stadium2/huntBalls': load(L('stadium2/huntBalls.ts'), { '../../stadium/dripfc': load('lib/stadium/dripfc.ts') }) });
+    './stadium2/roadLinkTraffic': load(L('stadium2/roadLinkTraffic.ts'), { './roadLinkLanes.data': load(L('stadium2/roadLinkLanes.data.ts')) }), './stadium2/huntBalls': load(L('stadium2/huntBalls.ts'), { '../shoreAll/gate':{stadiumUp:()=>0,shore:()=>null}/* the old, flat heights */, '../../stadium/dripfc': load('lib/stadium/dripfc.ts') }) });
   return land;
 }
 /**

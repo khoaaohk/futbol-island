@@ -8,7 +8,7 @@
 // only touches opacity while a fade is in progress. All hidden outside a world.
 import * as T from 'three';
 import { comicFx, fxMaterial, fxQuad } from './comicFx';
-import { LIVE_VENUES, type LiveFormat } from '../town/venues';
+import { LIVE_VENUES, type LiveFormat,venueFloor} from '../town/venues';
 
 const BEAM_H = 20, BEAM_R = 1.3, RING_R = 4.2;
 const COLOUR = 0xffe08a; // a lighter island gold
@@ -63,11 +63,11 @@ export function createActivityGlows(scene: T.Scene): ActivityGlows {
     beam.renderOrder = ring.renderOrder = 3; beam.frustumCulled = ring.frustumCulled = true;
     ring.position.y = 0.16;
     group.add(beam, ring);
-    group.position.set(v.x, v.elevation ?? 0, v.z);
+    group.position.set(v.x, venueFloor(v), v.z);
     group.userData.activityGlow = f;
     group.visible = false;
     scene.add(group);
-    g = { group, beam: beamMat, ring: ringMat, level: 0, target: 0, centre: new T.Vector3(v.x, (v.elevation ?? 0) + 0.5, v.z) };
+    g = { group, beam: beamMat, ring: ringMat, level: 0, target: 0, centre: new T.Vector3(v.x, venueFloor(v) + 0.5, v.z) };
     lit.set(f, g);
     return g;
   };

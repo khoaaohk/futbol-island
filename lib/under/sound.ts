@@ -5,12 +5,12 @@
  */
 import {getSoundVolume,isSoundEnabled} from '../games/sound';
 export function createUnderSound(){
- let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0,touched=false,wetted=false;
+ let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,noise:AudioNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0,touched=false,wetted=false;
  const volume=()=>isSoundEnabled()?getSoundVolume():0;
  const build=()=>{const c=ctx=new AudioContext();out=c.createGain();out.gain.value=0;const soft=c.createDynamicsCompressor();out.connect(soft).connect(c.destination);
   // brown noise, four seconds, its ends eased into each other
   const n=c.sampleRate*4,b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);let v=0;for(let i=0;i<n;i++){v=(v+(Math.random()*2-1)*.02)/1.02;d[i]=v*3.2;}for(let i=0,e=c.sampleRate>>1;i<e;i++){const k=i/e;d[i]=d[i]*Math.sqrt(k)+d[n-e+i]*Math.sqrt(1-k);}
-  const s=c.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=3.5;low=c.createBiquadFilter();low.type='lowpass';low.frequency.value=320;low.Q.value=.4;hush=c.createGain();hush.gain.value=.5;s.connect(low).connect(hush).connect(out);s.start();
+  const s=c.createBufferSource();s.buffer=b;s.loop=true;s.loopEnd=3.5;low=c.createBiquadFilter();low.type='lowpass';low.frequency.value=320;low.Q.value=.4;hush=c.createGain();hush.gain.value=.5;s.connect(low).connect(hush).connect(out);s.start();noise=s;
   // the slow breathing of the sea
   const l=c.createOscillator(),lg=c.createGain();l.frequency.value=.09;lg.gain.value=.16;l.connect(lg).connect(hush.gain);l.start();
   hum=c.createGain();hum.gain.value=0;for(const [f,g] of [[392,.5],[587.3,.28],[393.5,.4]] as const){const o=c.createOscillator(),q=c.createGain();o.type='sine';o.frequency.value=f;q.gain.value=g;o.connect(q).connect(hum);o.start();}hum.connect(out);};
@@ -27,6 +27,8 @@ export function createUnderSound(){
   wake(){if(gone||volume()===0)return;touched=true;try{if(!ctx)build();if(ctx!.state!=='running')void ctx!.resume();}catch{ctx=null;}},
   bubbles(n=6){if(!on())return;const t=ctx!.currentTime;for(let i=0;i<n;i++)blip(t+i*.075+Math.random()*.05,260+Math.random()*420,.05);},
   splash(){if(!on())return;const t=ctx!.currentTime;low.frequency.cancelScheduledValues(t);low.frequency.setValueAtTime(3200,t);low.frequency.exponentialRampToValueAtTime(360,t+1.3);this.bubbles(14);},
+  /** The sailfish breaks through the top (leapFx.ts): the sea's own noise, bright and short; `k` = how hard (louder, longer), `flat` = on its belly: lower, with a thump. */
+  spray(k:number,flat=0,in_=false){if(!on()||!noise)return;const c=ctx!,t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain(),len=.45+.75*k;f.type='bandpass';f.Q.value=.5;f.frequency.setValueAtTime(3400-1500*flat,t);f.frequency.exponentialRampToValueAtTime(620-200*flat,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25+1.15*k,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+len);noise.connect(f).connect(g).connect(out);window.setTimeout(()=>{try{noise?.disconnect(f);}catch{/* the sound card is shut */}g.disconnect();},(len+.1)*1000);if(in_){this.bump(.25+.5*k*(.5+.5*flat));this.bubbles(5+Math.round(11*k));}},
   /** How much of the glass is under water (0..1), told while you go through: the sea is heard as far as it is seen, bright at the line and dull below it, and the bubbles are those one sees. */
   wet(k:number){if(!on())return;const t=ctx!.currentTime;if(k>.02&&!wetted){wetted=true;this.bubbles(14);}else if(k<=0)wetted=false;low.frequency.setTargetAtTime(3200*Math.pow(.1125,k),t,.03);out.gain.setTargetAtTime(volume()*.9*k,t,.04);},
   /** Something comes out of the backpack (or goes back in): the pack pops, a row of soft panel clicks upward (or down), a round knock as it shuts. */

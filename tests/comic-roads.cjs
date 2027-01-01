@@ -18,9 +18,11 @@ const base=path.resolve(__dirname,'..');
  assert.ok(r.marks.some(m=>m.kind==='drain'&&m.x>500)&&r.marks.some(m=>m.kind==='manhole'&&m.x>500),'Coral Cay street: drains and a manhole');
  // 1. marks on streets
  const RB=C.ROUNDABOUT,cay=(x,z)=>x>400,onCayRoad=(x,z)=>{const d=Math.hypot(x-RB.x,z-RB.z);if(d>RB.roadInner-.1&&d<RB.roadOuter+.1)return true;return C.CAUSEWAY_PATH.some(p=>Math.hypot(p.x-x,p.z-z)<4.3);};
- const flat=['dash','edge','zebra','stop','drain','manhole','patch','arrow','tyre','tuft','giveway'];
+ const flat=['dash','edge','zebra','stop','drain','manhole','patch','arrow','tyre','giveway'];
  const off=[];for(const m of r.marks)if(flat.includes(m.kind)){if(cay(m.x,m.z)?!onCayRoad(m.x,m.z):D.groundAt(m.x,m.z)?.sort!=='asphalt')off.push(`${m.kind} (${m.x.toFixed(1)}, ${m.z.toFixed(1)}): ${cay(m.x,m.z)?'off the Cay road':D.groundAt(m.x,m.z)?.sort}`);}
  assert.deepEqual(off.slice(0,8),[],'every mark lies on the carriageway');
+ // Dec 30 2026 (owner): the tufts stand on the grass beside the pavement, not on the kerb (tests/plants-on-grass.cjs has the whole island)
+ for(const m of r.marks)if(m.kind==='tuft')assert.equal(D.groundAt(m.x,m.z)?.sort,'lawn','a tuft on the grass at '+m.x.toFixed(1)+', '+m.z.toFixed(1));
  // 2. zebras at real crossing points; stop lines on an approaching lane behind a zebra
  const input=D.depthStreets();void input;
  const zebras=r.marks.filter(m=>m.kind==='zebra'),junctions=[...new Map(r.marks.filter(m=>m.kind==='stop').map(m=>[0,0])).keys()];void junctions;

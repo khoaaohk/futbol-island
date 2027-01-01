@@ -15,6 +15,7 @@
  * and the minor ones drop out): see mapLabelScale. The "You" dot moves, so it is not part of this pass (the name layer is drawn
  * above it, as before).
  */
+import {cove} from './shoreHills/gate';
 import {STADIUM_NAME_CAPS} from '../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 import {VENUES,ARCADE_DOOR,COACHES_DOOR} from './venues';
 import {MUSEUM_DOOR} from '../museum/museumDoors';
@@ -150,6 +151,8 @@ function specs(names:MapNames,comic:boolean):Spec[]{
  if(names.cove)list.push({id:'cove',text:names.cove,style:'sand',tier:2,fs:10,at:{x:CAFE_MAP.x+4,z:CAFE_MAP.z+30},alts:[[0,8],[-20,4],[14,0],[-30,10],[20,10],[0,-52]]});
  for(const s of names.streets??[])list.push({id:'street-'+s.name.toLowerCase().replace(/[^a-z]+/g,'-'),text:s.name.toUpperCase(),style:'street',tier:2,fs:9,at:{x:s.x,z:s.z},alts:[[0,-9],[0,9],[0,-18],[0,18],[16,0],[-16,0],[16,-9],[-16,9]]});
  if(S2M)S2M.s2MapSpecs(S2M,list,STATION_PINS,STADIUM_PLAZA,PLAZA_ROAD!);/* stadium-fix13 (lag_stadium2): the switch-on label changes (stadium2Land.ts) */
+ // ?shore=1 (Dec 31 2026): the west cliffs; the names of the small map (seaMarks.ts WEST_PLACES; written here: that file is fetched only at sea)
+ if(cove()?.WEST)for(const [id,text,x,z] of [['north-head','NORTH HEAD',-428,-229],['south-head','SOUTH HEAD',-424,100],['crossbar','CROSSBAR ARCH',-462,-66],['hidden-beach','HIDDEN BEACH',-437,-195],['nutmeg','NUTMEG CHANNEL',-460,122],/* the house on stilts, off North Beach */['nando','NANDO’S HOME',-211,-306]] as const)list.push({id:'west-'+id,text,style:'ink',tier:2,fs:10,at:{x,z},alts:[[0,-9],[0,9],[-24,0],[-40,0],[-40,9],[-40,-9],[-54,0],[16,0],[0,-18],[0,18],[-54,14],[-54,-14],[-66,0],[-66,-18],[-80,0],[-80,-18],[-80,18],[-96,0]]});
  // the other side of the sheet: quiet names, the last to get a place
  for(const m of UNDER)list.push({id:'u:'+m.id,text:m.name,style:'quiet',tier:2,fs:11,at:m});
  return list;

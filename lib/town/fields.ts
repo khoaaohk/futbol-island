@@ -6,13 +6,14 @@ import {createFieldLighting} from './fieldLighting';
 import {ISLAND_SHORE,SHORE_SAND,shoreSandWidth,INTERIOR_GRASS,INTERIOR_GRASS_COLOR} from './shoreline';
 import {applyGroundTint} from '../graphics/groundTint';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {VENUES,FIELD_SURFACE_Y,type Venue} from './venues';
+import {VENUES,FIELD_SURFACE_Y,type Venue,venueFloor} from './venues';
+import {holdLate,regionLift,insidePolygon,ringDistance} from './elevation';import {shore} from './shoreAll/gate';
 import {GOAL_DEPTH,goalPostRadius} from './goalCollisions';
 import type {PropSpec} from '../graphics/propReactions';
-import {westLawnPatch,mergeLawnPatch} from './westTerrain';
+import {westLawnPatch,mergeLawnPatch,lawnTilt} from './westTerrain';
 import {depthLawn,depthLowTier,depthStats} from './townDepth';
 import {surfOn,mainLawnEdges} from './surfaceEdges';import {COURT} from './groundPaint';
-import {comicOn} from '../graphics/comicLook';import {comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';
+import {comicOn} from '../graphics/comicLook';import {pitchTurf} from '../graphics/comicGround';import {comicTrim2,comicTiles,TILE_CELL} from '../graphics/comicHeatTrim';
 import {stripePlan,stripedSlabGeometry,lineStripGeometry,type StripePlan} from '../graphics/pitchStripes';import {softLineGeometry,softLines} from '../graphics/softLines';
 import {buildLessonSurround,lessonShadowMaterial} from './lessonSurround';
 /** Mowing pattern per ground: about 5 m bands goal to goal, sized so the penalty-area edge sits as close to a band edge as it can
@@ -69,11 +70,12 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  const cream=new T.MeshStandardMaterial({color:new T.Color(1.1,1.25,1.8)/* white under the golden sun, not peach */,roughness:.94});owned.push(cream);/* the pitch lines: the futsal court's own program */const softOnes=comicOn();if(softOnes)softLines(cream);/* smooth from every distance, a program of their own */
  const frameMaterial=new T.MeshStandardMaterial({color:'#fff6df',roughness:.48});
  const netMaterial=new T.LineBasicMaterial({color:'#c6d4cc',transparent:true,opacity:.68});owned.push(frameMaterial,netMaterial);
- for(const v of VENUES){const root=new T.Group();root.name='venue-'+v.id;root.position.set(v.x,v.elevation??0,v.z);scene.add(root);roots.set(v.id,root);
+ for(const v of VENUES){const root=new T.Group();root.name='venue-'+v.id;root.position.set(v.x,venueFloor(v),v.z);scene.add(root);roots.set(v.id,root);
  // Grass grounds carry mowing stripes in vertex colours (pitchStripes.ts): same one draw, and the vertex-colour program the
  // batched island paint already compiled. The rooftop futsal court is hard court: no stripes, unchanged material.
  const plan=pitchStripePlan(v);
- const material=new T.MeshStandardMaterial({color:v.id==='futsal'?COURT:v.surface,roughness:.94,vertexColors:Boolean(plan)});const geom=plan?stripedSlabGeometry(v.width+6,.14,v.length+6,plan,v.width,v.length,comicOn()?{goalWidth:v.goalWidth}:undefined):new T.BoxGeometry(v.width+6,.14,v.length+6);owned.push(material,geom);surfaces.set(v.id,material);const surface=new T.Mesh(geom,material);surface.name='pitch-surface';surface.position.y=FIELD_SURFACE_Y-.07;surface.receiveShadow=true;root.add(surface);
+ // Dec 30 2026: the grass itself (blades, soft patches, a broken edge round the worn goal mouths) is the `pitch` ground kind (groundTint.ts): same slab, same draw, the lawn's tile. `?pitch=0` = without.
+ const turf=Boolean(plan)&&pitchTurf(),material=new T.MeshStandardMaterial({color:v.id==='futsal'?COURT:v.surface,roughness:.94,vertexColors:Boolean(plan)});if(turf)applyGroundTint(material,'pitch');const geom=plan?stripedSlabGeometry(v.width+6,.14,v.length+6,plan,v.width,v.length,comicOn()?{goalWidth:v.goalWidth}:undefined,turf):new T.BoxGeometry(v.width+6,.14,v.length+6);owned.push(material,geom);surfaces.set(v.id,material);const surface=new T.Mesh(geom,material);surface.name='pitch-surface';surface.position.y=FIELD_SURFACE_Y-.07;surface.receiveShadow=true;root.add(surface);
  const pts:number[]=[];const seg=(a:number,b:number,c:number,d:number)=>pts.push(a,b,c,d);const w=v.width/2,l=v.length/2;
  const rect=(x:number,z:number,width:number,length:number)=>{seg(x-width/2,z-length/2,x+width/2,z-length/2);seg(x+width/2,z-length/2,x+width/2,z+length/2);seg(x+width/2,z+length/2,x-width/2,z+length/2);seg(x-width/2,z+length/2,x-width/2,z-length/2);};
  const arc=(x:number,z:number,r:number,start=0,end=Math.PI*2)=>{for(let i=0;i<48;i++){const a=start+(end-start)*i/48,b=start+(end-start)*(i+1)/48;seg(x+Math.cos(a)*r,z+Math.sin(a)*r,x+Math.cos(b)*r,z+Math.sin(b)*r);}};
@@ -96,6 +98,7 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
 
  const lineGeo=(softOnes?softLineGeometry:lineStripGeometry)(pts,FIELD_SURFACE_Y+.016,v.id==='futsal'?.14:LINE_WIDTH),lines=new T.Mesh(lineGeo,cream);if(softOnes)lines.renderOrder=-1;/* before the shadows and rings that lie on them */lines.name='pitch-lines';lines.receiveShadow=true;owned.push(lineGeo);root.add(lines);
  }
+ const raise=shore();if(raise)holdLate(true);/* ?shore=1 (shoreAll/raise.ts): the ground sheets are made on the old ground, then raised as one */
  const outline=new T.Shape();ISLAND_SHORE.forEach((p,i)=>i?outline.lineTo(p.x,-p.z):outline.moveTo(p.x,-p.z));outline.closePath();
  const landMat=applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}/* the sand colour: the land base is the inner beach band (user Oct 17 2026) */),'land'),landGeo=new T.ExtrudeGeometry(outline,{depth:.64,bevelEnabled:false,steps:1});owned.push(landMat,landGeo);const land=new T.Mesh(landGeo,landMat);land.name='curved-island-foundation';land.rotation.x=-Math.PI/2;land.position.y=-.82;land.receiveShadow=true;scene.add(land);
 
@@ -108,7 +111,10 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  let softRim:number[]=[],softMid:number[]=[],softIn:number[]=[];
  const depth=depthLawn(null,depthLowTier(),surfOn()),ring=(pts:{x:number;z:number}[],into:T.Path)=>{pts.forEach((p,i)=>i?into.lineTo(p.x,-p.z):into.moveTo(p.x,-p.z));into.closePath();return into;};
  if(depth)for(const h of depth.holes)lawnShape.holes.push(ring(h,new T.Path()));
+ const hill=raise?.hillLawn((x,z)=>(insidePolygon(INTERIOR_GRASS,x,z)?1:-1)*ringDistance(INTERIOR_GRASS,x,z),raise.townLift);if(hill)for(const h of hill.holes)lawnShape.holes.push(ring(h,new T.Path()));/* ?shore=1: the north hills' lawn (shoreAll/northLawn.ts) */
  let lawnGeo:T.BufferGeometry=new T.ShapeGeometry(depth&&depth.blocks.length?[lawnShape,...depth.blocks.map(b=>ring(b,new T.Shape()) as T.Shape)]:lawnShape);lawnGeo.rotateX(-Math.PI/2);
+ if(hill&&hill.patch.triangles){const p=hill.patch,n=p.position.length/3,up=new Array(n*3).fill(0);for(let i=1;i<up.length;i+=3)up[i]=1;const merged=mergeLawnPatch(lawnGeo,{position:p.position,normal:up,uv:new Array(n*2).fill(0),index:p.index,triangles:p.triangles} as Parameters<typeof mergeLawnPatch>[1]);lawnGeo.dispose();lawnGeo=merged;}
+ if(raise&&(globalThis as {__fiStadium2Land?:unknown}).__fiStadium2Land){/* ?shore=1: the lawn comes up to Stadium Road's pavements (shoreAll/verge.ts) */const p=raise.roadVerge(regionLift/* held: the ground without the raise */),n=p.position.length/3,up=new Array<number>(n*3);for(let i=0;i<n;i++){/* lit by the same slope as the hill's lawn beside it, or the strip ends in a hard edge of light (raiseGround adds the new ground's) */const [gx,gz]=lawnTilt(p.position[i*3],p.position[i*3+2]),l=Math.hypot(gx,1,gz);up[i*3]=-gx/l;up[i*3+1]=1/l;up[i*3+2]=-gz/l;}const merged=mergeLawnPatch(lawnGeo,{...p,normal:up,uv:new Array(n*2).fill(0)} as Parameters<typeof mergeLawnPatch>[1]);lawnGeo.dispose();lawnGeo=merged;}
  if(depth&&depth.patch.triangles){const p=depth.patch,g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p.position,3));g.setIndex(p.index);g.computeVertexNormals();
   const merged=mergeLawnPatch(lawnGeo,{position:p.position,normal:Array.from(g.getAttribute('normal').array),uv:new Array(p.position.length/3*2).fill(0),index:p.index,triangles:p.triangles} as Parameters<typeof mergeLawnPatch>[1]);g.dispose();lawnGeo.dispose();lawnGeo=merged;
   if(depthStats.value)depthStats.value.verge=p.triangles;
@@ -136,9 +142,10 @@ export function buildFormatFields(scene:T.Scene,lawnCell:2|4=2){
  ISLAND_SHORE.forEach((p,i)=>{const prev=ISLAND_SHORE[(i+n-1)%n],next=ISLAND_SHORE[(i+1)%n],dx=next.x-prev.x,dz=next.z-prev.z,length=Math.hypot(dx,dz),ox=dz/length,oz=-dx/length;const width=shoreSandWidth(p);
  for(const [o,y] of [[SKIRT,-.5],[0,-.125],[-.5,-.105]]){sandPositions.push(p.x+ox*o,y,p.z+oz*o);sandShore.push(-o);}
  {const q=SHORE_SAND[i].inner;sandPositions.push(q.x,-.105,q.z);sandShore.push(Math.min(width,Math.hypot(q.x-p.x,q.z-p.z)));}// the untangled inner edge (shoreline.ts): no fold, no coplanar layers// aShore: metres inland of the outline, for the wet band (groundTint.ts 'beach')
- const a=i*SAND_ROWS,b=((i+1)%n)*SAND_ROWS;for(let r=0;r<SAND_ROWS-1;r++)sandIndices.push(a+r,b+r,a+r+1,b+r,b+r+1,a+r+1);
+ const a=i*SAND_ROWS,b=((i+1)%n)*SAND_ROWS;for(let r=0;r<SAND_ROWS-1;r++)if(raise)/* ?shore=1: wound the right way round. Its normals pointed DOWN: the light did not mind (both sides are drawn), but the shadow map's normal offset asked for every shadow under the sand, so it began a step beside the foot of its thing */sandIndices.push(a+r,a+r+1,b+r,b+r,a+r+1,b+r+1);else sandIndices.push(a+r,b+r,a+r+1,b+r,b+r+1,a+r+1);
  });
  const sandGeo=new T.BufferGeometry();sandGeo.setAttribute('position',new T.Float32BufferAttribute(sandPositions,3));sandGeo.setAttribute('aShore',new T.Float32BufferAttribute(sandShore,1));sandGeo.setIndex(sandIndices);sandGeo.computeVertexNormals();const sandMat=applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:2,polygonOffsetUnits:8/* Dec 29 2026: a hair further back, or its rim shows through the water as a thin sand-coloured line when the camera is low */}),'beach');owned.push(sandGeo,sandMat);const sand=new T.Mesh(withSandDrifts(sandGeo),sandMat);sand.name='continuous-sandy-shore';sand.receiveShadow=true;scene.add(sand);
+ if(raise){holdLate(false);raise.raiseGround(T,[lawn,sand],land,raise.townLift,(x,z)=>regionLift(x,z)-raise.townLift(x,z),raise.BOX,(x,z)=>!insidePolygon(INTERIOR_GRASS,x,z)||ringDistance(INTERIOR_GRASS,x,z)<2.5,raise.underLawn((x,z)=>insidePolygon(INTERIOR_GRASS,x,z)?ringDistance(INTERIOR_GRASS,x,z):0),raise.fineLawn,(x,z)=>ringDistance(INTERIOR_GRASS,x,z));}
  const floodlights=createFieldLighting(scene,roots,surfaces,frameMaterial,cream);
  // Lesson surround (lessonSurround.ts): each lesson pitch's own rounded lawn tile, drawn only in its lesson (lessonIsolation.ts shows
  // it per render); it shares the lawn's and the foundation's materials, so no new program.

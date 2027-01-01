@@ -14,7 +14,7 @@ const cjs=(file,requireMap={},extra={})=>{const mod={exports:{}};vm.runInNewCont
  const insideObstacle=(x,z,o,padding=0)=>{if(o.w<=0||o.d<=0)return false;const dx=Math.abs(x-o.x),dz=Math.abs(z-o.z),r=o.cornerRadius??0;if(!r)return dx<o.w/2+padding&&dz<o.d/2+padding;
   const qx=Math.max(0,dx-(o.w/2-r)),qz=Math.max(0,dz-(o.d/2-r));return Math.hypot(qx,qz)<Math.max(0,r+padding);};
  const sim={blocked:(x,z,obs,radius=.32)=>Math.abs(x)>400||Math.abs(z)>400||obs.some(o=>insideObstacle(x,z,o,radius))};
- const deps=g=>({'./simulation':sim,'./obstacleGrid':g,'./shoreline':{onIsland:(x,z)=>Math.hypot(x,z)<380},'./venues':{fieldSurfaceHeight:(x,z)=>Math.hypot(x-40,z-40)<12?.3:0,VENUES:[{x:-60,z:20,width:30,length:20}]},'./travelModes':{TRAVEL_MODES:{}}});
+ const deps=g=>({'./simulation':sim,'./obstacleGrid':g,'./shoreline':{onIsland:(x,z)=>Math.hypot(x,z)<380},'./elevation':{lateLift:()=>0},'./venues':{fieldSurfaceHeight:(x,z)=>Math.hypot(x-40,z-40)<12?.3:0,VENUES:[{x:-60,z:20,width:30,length:20}]},'./travelModes':{TRAVEL_MODES:{}}});
  const fast=cjs('lib/town/rideRamps.ts',deps(grid));
  const full=cjs('lib/town/rideRamps.ts',deps({createObstacleGrid:items=>({query:()=>items})}));
  let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
@@ -35,7 +35,7 @@ console.log('island preload: ride ramps ok');
 {
  const world=fs.readFileSync('lib/town/world.ts','utf8');
  assert.match(world,/export function buildTown\(scene: T\.Scene\) \{return runSteps\(buildTownSteps\(scene\)\);\}/,'buildTown = all slices at once');
- assert.match(world,/export function\* buildTownSteps\(scene:T\.Scene\):Generator<unknown,BuiltTown,unknown>\{\n  const ctx=\{image:false\};const inner=buildTownStepsInner\(scene,ctx\);/);assert.match(world,/function\* buildTownStepsInner\(scene: T\.Scene,ctx:\{image:boolean\}=\{image:false\}\) \{/);/* flipfix: the image-mode context */
+ assert.match(world,/export function\* buildTownSteps\(scene:T\.Scene\):Generator<unknown,BuiltTown,unknown>\{\n  const ctx=\{image:false,raised:!shore\(\)\};const inner=buildTownStepsInner\(scene,ctx\);/);assert.match(world,/function\* buildTownStepsInner\(scene: T\.Scene,ctx:\{image:boolean[^}]*\}=\{image:false[^}]*\}\) \{/);/* flipfix: the image-mode context */
  assert.ok((world.match(/\n\s*yield;/g)||[]).length>=8,'about a dozen slice points');
  assert.match(world,/town\.traverse\(o=>\{\(o\.userData\.guest===true\?guests:all\)\.push\(o\);\}\);for\(const o of guests\)all\.push\(o\);/,'batching: every object once, in the order of the town, the guests (roofs, lawns) after all others');assert.match(world,/const timed=image&&imgSliceOn\(\);[^\n]*\n   for\(let i=0;i<all\.length;i\+\+\)\{(?:if\(paceDue\(\)\)yield;)?batchObject\(all\[i\]\);if\(timed\?[^:]*:i%500===499\)\{yield;/,'batching: same order, sliced (500 objects off the pre-built image mode)');
  assert.match(world,/const byParent=new Map<T\.Object3D,Set<T\.Object3D>>\(\)/,'originals leave their parents in one pass each');

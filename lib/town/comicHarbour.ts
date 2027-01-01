@@ -157,11 +157,11 @@ export function harbourHut(seed:number):HarbourProp{const b=kb(),g=kb(),W=2.8,D=
 export function ferryBooth(seed:number):HarbourProp{const b=kb(),g=kb(),W=1.9,D=1.5,Hh=2.3,c=pick([H.navy,'#3f8f8a'],seed,1);
  b.box(W,Hh,D,(_x,y)=>y>Hh*.5-.05&&y<Hh*.5+.2?H.white:y<-.7?H.navyD:c,0,Hh/2,0);
  b.box(1.15,.75,.04,H.white,0,1.35,D/2+.01);g.box(1.0,.62,.02,H.lit,0,1.35,D/2+.025);b.box(1.3,.06,.36,H.brass,0,.96,D/2+.15).beam([-.5,.93,D/2],[-.5,.8,D/2+.3],.03,.03,H.iron).beam([.5,.93,D/2],[.5,.8,D/2+.3],.03,.03,H.iron);
- b.kit(awning(W+.1,.6,.32,6,H.white,H.red),0,2.0,D/2);b.box(W+.25,.14,D+.25,H.navyD,0,Hh+.07,0).box(W-.2,.2,D-.2,H.white,0,Hh+.24,0);
+ b.kit(awning(W+.1,.6,.32,6,H.white,H.red),0,2.0,D/2);b.box(W+.25,.14,D+.25,H.navyD,0,Hh+.07,0).box(W-.2,.36,D-.2,H.white,0,Hh+.32,0);
  b.beam([.6,Hh+.3,-.3],[.6,Hh+1.5,-.3],.035,.035,H.iron);twoSided(b,.42,.28,(x)=>x<0?H.red:H.white,.82,Hh+1.33,-.3,0,2,1);
  b.box(.06,1.8,1.0,H.navyD,W/2+.04,1.1,0);b.kit(football(.09,H.navyD),-.6,1.0,D/2+.18);
  return {body:b.done(),glow:g.done(),solid:[[0,0,W,D]],spots:[{x:0,y:1.35,z:D/2+.4,r:2.6,halo:.35}],
-  signs:[{r:'tickets',w:1.8,h:.3,x:0,y:2.48,z:D/2-.09},{r:'times',w:.92,h:.92,x:W/2+.075,y:1.2,z:0,yaw:PI/2}],noLand:[[0,0,W+.6,.5,Hh,Hh+1.6]]};}
+  signs:[{r:'tickets',w:1.68,h:.28,x:0,y:2.62,z:D/2-.09},{r:'times',w:.92,h:.92,x:W/2+.075,y:1.2,z:0,yaw:PI/2}],noLand:[[0,0,W+.6,.5,Hh,Hh+1.6]]};}
 /** The Matchday Ferry departures board: a navy board under a little roof on two posts, two hooded lamps, lettering front and a
  *  painted back. Front = +z. */
 export function matchdayBoard(seed:number,w=2.8):HarbourProp{const b=kb(),g=kb(),y0=1.15,h=1.4;
@@ -202,7 +202,7 @@ export function anchor(seed:number):HarbourProp{const b=kb(),c=pick([H.iron,H.ta
 /** A ship's bell on a post with a bracket and a pull rope, its plaque below (atlas `bell`). Front = +z. */
 export function bellPost(seed:number):HarbourProp{const b=kb(),c=pick([H.navy,H.red],seed,1);
  b.box(.16,2.4,.16,c,0,1.2,0).box(.3,.1,.3,H.brass,0,2.45,0).beam([0,2.25,0],[0,2.25,.55],.06,.06,H.iron).beam([0,2.0,0],[0,2.25,.3],.04,.04,H.iron);
- b.cyl(.1,.18,.26,H.brass,0,2.0,.55,10).cyl(.19,.19,.04,H.brass,0,1.86,.55,10).add(new T.IcosahedronGeometry(.04,0),H.iron,0,1.82,.55).beam([0,1.82,.55],[0,1.2,.6],.025,.025,H.rope,4);
+ b.cyl(.1,.18,.26,H.brass,0,2.0,.55,10).cyl(.19,.19,.04,H.brass,0,1.86,.55,10).add(new T.IcosahedronGeometry(.04,0),H.iron,0,1.82,.55).beam([0,1.82,.55],[0,1.54,.57],.025,.025,H.rope,4)/* ends over the plaque */;
  b.box(.24,.12,.24,H.navyD,0,.06,0);return {body:b.done(),solid:[[0,0,.25,.25]],signs:[{r:'bell',w:.5,h:.4,x:0,y:1.3,z:.085}]};}
 /** "No diving" sign on a short post (atlas `diving`). Front = +z. */
 export function noDiving(_seed:number):HarbourProp{const b=kb();b.box(.1,1.6,.1,H.white,0,.8,0).box(1.02,.52,.05,H.red,0,1.5,0);

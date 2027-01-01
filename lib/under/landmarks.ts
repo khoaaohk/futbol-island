@@ -3,6 +3,7 @@
  * built when you come near (one model, one draw; nets are a second one) and taken away behind you. Local metres.
  */
 import * as T from 'three';
+import {bluff} from './coveMarks';
 import {dice,FOOT,Shape,rgb,whole,type V3} from './shapes';
 import {bone,none,ROCK,ROCK2,rough,settle,standing,stone,type Built,type Floor,type Steps} from './stones';
 import {boxSolid,frame,goalShape,shipSteps,shipSolid} from './wrecks';
@@ -137,12 +138,12 @@ function* shelf(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=
  for(const [v,y,r,w] of [[-1.7,3.5,1.35,5.6],[.3,3.75,1.10,5.0],[1.9,3.95,.78,3.9]] as const){bone(b,M,floor,[-1,-.5,0,.5,1].map(t=>[t*w*s,(y-.5*t*t+.22*Math.sin(t*4+v+m.x))*s,(v+.35*Math.sin(t*3+m.z))*s] as V3),[.62,.95,1.06,.9,.58].map(k=>k*r*s),12,v>0?ROCK2:ROCK,.36);yield;}
  for(const e of [-1,1]){bone(b,M,floor,[[e*5.5*s,-1.4,-.5*s],[e*5.3*s,1.4*s,-.3*s],[e*4.6*s,3.3*s,-.4*s]],[1.35*s,.95*s,1.1*s],10,ROCK,.4);yield;}return b;}
 /** A crown of tall stones that lean together, one gap to slip in by, open at the top: the sun stands in it like a pillar. */
-function* crown(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z),M=frame(x,y,z,m.yaw,0,0),d=dice(Math.round(m.x*3+m.z));
- for(let i=1;i<9;i++){const a=i/9*6.2832+(d()-.5)*.16,h=(i%3===1?5.2+d()*1.6:7.4+d()*1.4)*s,w=(1.15+d()*.35)*s,e=i%3===1?.62:.42,q=(k:number,up:number):V3=>[Math.sin(a)*k*s,up,Math.cos(a)*k*s];
+function* crown(m:Nook,floor:Floor):Steps{const b=none(),s=m.s,x=m.x-ORIGIN.x,z=m.z-ORIGIN.z,y=floor(x,z),M=frame(x,y,z,m.yaw,0,0),d=dice(Math.round(m.x*3+m.z)),/* in shallow water the crown is lower: its tips stay under the surface (nook9 stood 1.9 m out of it) */low=Math.min(1,(-y-1)/(9.4*s));
+ for(let i=1;i<9;i++){const a=i/9*6.2832+(d()-.5)*.16,h=(i%3===1?5.2+d()*1.6:7.4+d()*1.4)*s*low,w=(1.15+d()*.35)*s,e=i%3===1?.62:.42,q=(k:number,up:number):V3=>[Math.sin(a)*k*s,up,Math.cos(a)*k*s];
   bone(b,M,floor,[q(6.0,-1.6),q(5.7,h*.22),q(4.9,h*.52),q(3.7,h*.80),q(6*e,h)],[w*1.35,w*1.1,w*.95,w*.72,w*.36],12,i%2?ROCK:ROCK2,.42);yield;}
  b.beams.push([x,y,z,1.9*s,13]);return b;}
 const HIDDEN={window:pane,shelf,crown};
-const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns,drill,row:drill,roots,boulders,vent,float,stars,pen,line,bommie,buoy};
+const KIND={stack,ribs,anchor,cup,arch,gate,cave,ground,ship,columns,drill,row:drill,roots,boulders,vent,float,stars,pen,line,bommie,buoy,/* ?cove=1 */bluff};
 /** Sand drifts against everything that stands on the floor: how high over it each corner is (FOOT; field.ts paints the torn edge). */
 export function* drift(s:Shape,floor:Floor):Generator<void,void>{for(let i=0;i<s.n;i++){if(!s.m[i*4+3])s.m[i*4+3]=Math.max(0,Math.min(1,1-(s.pos[i*3+1]-floor(s.pos[i*3],s.pos[i*3+2]))/FOOT));if(i%1200===1199)yield;}}
 export const LANDMARKS:readonly Landmark[]=[...MARKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:m.r,steps:(f:Floor)=>KIND[m.kind](m,f),build:(f:Floor)=>whole(KIND[m.kind](m,f))})),...NOOKS.map(m=>({id:m.id,x:m.x-ORIGIN.x,z:m.z-ORIGIN.z,r:9,steps:(f:Floor)=>HIDDEN[m.kind](m,f),build:(f:Floor)=>whole(HIDDEN[m.kind](m,f))})),...REEFS.map(r=>({id:'reef-'+r.id,x:r.x,z:r.z,r:22,steps:(f:Floor)=>reef(r,f),build:(f:Floor)=>whole(reef(r,f))})),/* the Island Line's trestles, every one that stands in the sea */...RAILS,...BANKS,/* and what floats up there */...AFLOAT];

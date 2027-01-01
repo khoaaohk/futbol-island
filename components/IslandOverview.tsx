@@ -6,7 +6,7 @@ import {SHOP_DOOR} from '@/lib/shop/shopDoors';
 const MUSEUM_MAP_POINT={x:MUSEUM_DOOR.x,z:MUSEUM_DOOR.front} as const;
 /** The Kit Shop's door (Oct 12 2026); its label hangs above it, over the shop's own roof (the 9v9 pitch is below). */
 const SHOP_MAP_POINT={x:SHOP_DOOR.x,z:SHOP_DOOR.front} as const;
-import {ISLAND_SHORE,SHORE_SAND,INTERIOR_GRASS,INTERIOR_GRASS_COLOR,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,onIsland} from '@/lib/town/shoreline';
+import {ISLAND_SHORE,SHORE_SAND,INTERIOR_GRASS,INTERIOR_GRASS_COLOR,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,onIsland} from '@/lib/town/shoreline';import {cove} from '@/lib/town/shoreHills/gate';
 import {surfArea} from '@/lib/surf/islandSwitch';
 import {FLIGHT_BOUNDS,HOME_BOUNDS,FLIGHT_WATER_MARGIN} from '@/lib/town/simulation';
 import {onLand} from '@/lib/town/landmass';
@@ -28,6 +28,7 @@ import CastleMapMarks from './CastleMapMarks';
 import {TrainLineMarks,TrainMapDots} from './TrainMapMarks';
 import type {TrainStation} from '@/lib/town/trainTrack';
 import {MapLive} from './mapLive';
+import type {PositionStore} from '@/lib/town/positionStore';
 import FriendMapDots from './FriendMapDots';
 import PlayerMapDots from './PlayerMapDots';
 import type {FriendDot} from '@/lib/town/friendMarks';
@@ -84,7 +85,14 @@ export type MapDestination=Format|'surf'|'square'|'store'|'coaches'|'cay'|'museu
 export const VIEW_CONE=false;
 /** RADAR-1: a wedge from the apex (0 0) pointing up (-z, north) `len` long, `deg` wide, closed by a soft arc. */
 export function conePathD(len:number,deg:number){const a=deg*Math.PI/360,x=+(len*Math.sin(a)).toFixed(2),y=+(-len*Math.cos(a)).toFixed(2);return `M0 0L${-x} ${y}A${len} ${len} 0 0 1 ${x} ${y}Z`;}
-function IslandOverview({roads,buildings,position,markerPosition,active=true,frames,friends,onFriendTip,labelScale=1,win}:{/** what the window shows of the full map, once it has come to rest */win?:MapWindow|null;roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};active?:boolean;frames?:(listener:(x:number,z:number,yaw?:number,hfov?:number)=>void)=>()=>void;
+/** The small map's marks at sea (Dec 31 2026): their own small file, fetched the first time one is out there or on the west cliffs. With ?shore=1 only: without it the map is as it was;
+ *  to give them to everybody, this line and the test's of the same name are all there is to change. */
+export const seaMarksOn=()=>!!cove()?.WEST;
+type SeaMarks=typeof import('./SmallMapSea').default;let seaFile:SeaMarks|null=null;
+function SmallSea(props:{store:PositionStore;active:boolean;radius:number}){const [Marks,set]=useState<SeaMarks|null>(()=>seaFile);
+ useEffect(()=>{if(Marks)return;let on=true;import('./SmallMapSea').then(m=>{seaFile=m.default;if(on)set(()=>m.default);},()=>{/* no net: the map as before; asked again next time */});return()=>{on=false;};},[Marks]);
+ return Marks&&<Marks {...props}/>;}
+function IslandOverview({roads,buildings,position,markerPosition,active=true,frames,friends,onFriendTip,labelScale=1,win,sea}:{/** the small map out at sea or on the west cliffs: where one is */sea?:PositionStore;/** what the window shows of the full map, once it has come to rest */win?:MapWindow|null;roads:MapFootprint[];buildings:MapFootprint[];position?:{x:number;z:number};markerPosition?:{x:number;z:number};active?:boolean;frames?:(listener:(x:number,z:number,yaw?:number,hfov?:number)=>void)=>()=>void;
  /** Full map: draw the party's friend dots (true only while the travel map is open). The minimap draws them while `active`. */
  friends?:boolean;onFriendTip?:(dot:FriendDot,text:string,el:Element|null)=>void;
  /** Travel map: the label size step for this frame (lib/town/mapLayout.ts mapLabelScale). */
@@ -110,7 +118,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
    if(spread!==lastSpread){lastSpread=spread;cp.setAttribute('d',conePathD(coneLen,spread));if(lastRot!==lastRot)cn.style.visibility='visible';}
    if(rot!==lastRot){lastRot=rot;cn.style.transform=`rotate(${rot}deg)`;}};
   if(latest.current)write(latest.current.x,latest.current.z);return frames(write);},[frames,b.minX,b.minZ,w,h,coneLen]);
- const shorePoints=ISLAND_SHORE.map(p=>svgPoint(p)).join(' ');
+ const shorePoints=(cove()?.wholeCoast()??ISLAND_SHORE).map(p=>svgPoint(p)).join(' ');
  const view=position?`${-radius} ${-radius} ${radius*2} ${radius*2}`:`${b.minX-8} ${b.minZ-8} ${w+16} ${h+16}`;
  const localMap=!!position;
  // Map restyle (Nov 28 2026): the travel map's labels and marks come from ONE layout pass (lib/town/mapLayout.ts: one label per place,
@@ -130,6 +138,9 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   <polygon aria-label="Interior grass" points={INTERIOR_GRASS.map(p=>svgPoint(p)).join(' ')} fill={INTERIOR_GRASS_COLOR}/>
   <g aria-label="Ferry dock"><path d="M210 190H238L235 204L226.5 215H210Z" fill="#b98f62" stroke="#91704d" strokeWidth=".7"/><rect x="202" y="190.5" width="8" height="5" fill="#b98f62"/><rect aria-label="Ferry boarding ramp" x="234" y="204" width="10" height="3.2" fill="#b98f62" stroke="#fff0cf" strokeWidth=".3"/><rect x="242" y="190.5" width="8" height="17" rx="2" fill="#477c6a"/><rect x="243" y="194" width="6" height="10" fill="#fff0cf"/></g>
   {SHORE_SAND.map((p,i)=>{const next=SHORE_SAND[(i+1)%SHORE_SAND.length];return <polygon key={'sand'+i} points={[p.outer,next.outer,next.inner,p.inner].map(p=>svgPoint(p)).join(' ')} fill="#f1d6a1"/>;})}
+  {cove()?.WEST?.islands().map((l,i)=><polygon key={'west-isle'+i} points={l.map(p=>svgPoint(p)).join(' ')} fill="#e1d3ae"/>)}
+  {cove()?.WEST?.green().map((l,i)=><polygon key={'west-green'+i} points={l.map(p=>svgPoint(p)).join(' ')} fill={INTERIOR_GRASS_COLOR}/>)/* ?shore=1 */}
+  {cove()&&<polygon points={cove()!.mapGrass().map(p=>svgPoint(p)).join(' ')} fill={INTERIOR_GRASS_COLOR}/>/* ?cove=1 */}
   {NORTH_BEACH_PATHS.map((r,i)=><rect key={'beach-path'+i} x={r.x-r.w/2} y={r.z-r.d/2} width={r.w} height={r.d} fill="#eddfbb"/>)}
   {NORTH_BEACH_UMBRELLAS.map((p,i)=><circle key={'umbrella'+i} cx={p.x} cy={p.z} r={localMap?2.5:2} fill={i%2?'#477c6a':'#bd7657'}/>)}
   <g aria-label="North Beach">{localMap&&<text x="80" y="-214" textAnchor="middle" fontSize={localMap?9:11} fill="#76583a" fontWeight="700">NORTH BEACH</text>}</g>
@@ -265,6 +276,7 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
   </div>
   {VIEW_CONE&&frames&&<svg ref={cone} className="minimap-cone" data-view-cone="" viewBox={view} aria-hidden="true" style={{visibility:'hidden'}}><defs><linearGradient id="minimap-cone-fade" x1="0" y1="0" x2="0" y2={-coneLen} gradientUnits="userSpaceOnUse"><stop offset="0" stopColor={INK} stopOpacity=".34"/><stop offset="1" stopColor={INK} stopOpacity=".12"/></linearGradient></defs>
    <path ref={conePath} d={conePathD(coneLen,60)} fill="url(#minimap-cone-fade)" stroke={comic?COMIC_MAP.cream:'#fff0cf'} strokeOpacity=".85" strokeWidth="1.1" strokeLinejoin="round"/></svg>}
+  {sea&&<SmallSea store={sea} active={active} radius={radius}/>}
   <svg className="minimap-player" viewBox={view} aria-hidden="true"><g aria-label="Your position"><circle cx={0} cy={0} r="4.5" fill="#314f43"/><circle cx={0} cy={0} r="3" fill="#fff0cf" stroke="#fff0cf" strokeWidth="1"/></g></svg>
  </div>;
  if(!mounted)return null;
@@ -272,4 +284,4 @@ function IslandOverview({roads,buildings,position,markerPosition,active=true,fra
  return <MapLive.Provider value={live}>{map}</MapLive.Provider>;
 }
 
-export default memo(IslandOverview,(a,b)=>a.roads===b.roads&&a.buildings===b.buildings&&a.markerPosition===b.markerPosition&&a.active===b.active&&a.frames===b.frames&&a.friends===b.friends&&a.onFriendTip===b.onFriendTip&&a.labelScale===b.labelScale&&a.win===b.win&&(b.active===false||a.position===b.position));
+export default memo(IslandOverview,(a,b)=>a.roads===b.roads&&a.buildings===b.buildings&&a.markerPosition===b.markerPosition&&a.active===b.active&&a.frames===b.frames&&a.friends===b.friends&&a.onFriendTip===b.onFriendTip&&a.labelScale===b.labelScale&&a.win===b.win&&a.sea===b.sea&&(b.active===false||a.position===b.position));

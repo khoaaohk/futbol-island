@@ -18,6 +18,7 @@ import {INTERIOR_GRASS} from './shoreline';
 import {buildOutline,knotsOf,rowPoint,DRAWN,type Rect,type Pt,type Outline} from './townDepth';
 import {CAY_LAWN} from './coralCay';
 import {regionLift} from './elevation';
+import {shore} from './shoreAll/gate';
 
 export const SURF_DEFAULT=true;// shipped ON (owner approval, Nov 26 2026); `?surf=0` switches it off
 const query=(()=>{try{return typeof window!=='undefined'&&window.location&&typeof window.location.search==='string'?window.location.search:null;}catch{return null;}})();
@@ -75,8 +76,8 @@ const facesUp=(p:number[],b:number)=>{const A=b*3;return (p[A+5]-p[A+2])*(p[A+6]
 
 /** The soft rim round a lawn polygon (outward of it; `under` = what lies beyond: 0 sand, 1 paving). Returns the triangles added. */
 export function lawnFringe(poly:readonly Pt[],out:EdgePatch,low=false,under=0,lifted:(x:number,z:number)=>boolean=()=>false,outerY:number=EDGE.rise){
- const n=poly.length,step=low?EDGE.lowStep:EDGE.step,pts:Pt[]=[],at:number[]=[];let area=0,s=0;
- for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%n];area+=a.x*b.z-b.x*a.z;const len=Math.hypot(b.x-a.x,b.z-a.z),k=Math.max(1,Math.ceil(len/step));for(let j=0;j<k;j++){pts.push({x:a.x+(b.x-a.x)*j/k,z:a.z+(b.z-a.z)*j/k});at.push(s+len*j/k);}s+=len;}
+ const n=poly.length,run=(poly as {run?:number[]}).run/* the raised town's north hills: metres along the outline as it was, so the rim elsewhere keeps its shape (shoreAll greenNorth) */,step=low?EDGE.lowStep:EDGE.step,pts:Pt[]=[],at:number[]=[];let area=0,s=0;
+ for(let i=0;i<n;i++){const a=poly[i],b=poly[(i+1)%n];area+=a.x*b.z-b.x*a.z;const len=Math.hypot(b.x-a.x,b.z-a.z),k=Math.max(1,Math.ceil(len/step));for(let j=0;j<k;j++){pts.push({x:a.x+(b.x-a.x)*j/k,z:a.z+(b.z-a.z)*j/k});at.push(run?run[i]+(run[i+1]-run[i])*j/k:s+len*j/k);}s+=len;}
  const m=pts.length,sign=area>0?1:-1;let nx=new Float64Array(m),nz=new Float64Array(m);
  for(let i=0;i<m;i++){const a=pts[(i+m-1)%m],b=pts[(i+1)%m],tx=b.x-a.x,tz=b.z-a.z,l=Math.hypot(tx,tz)||1;nx[i]=sign*tz/l;nz[i]=-sign*tx/l;}
  // smoothed normals: the rim sweeps round every polygon corner instead of repeating it
@@ -154,7 +155,7 @@ export function pathWear(out:EdgePatch,low=false,zone:Zone=MAIN_ZONE){const s=in
  *  -223,-188, -179..-138,-189, -315,-22..-55, -291,-174 ...): hard straight lawn edges on the beach. */
 export const FRINGE_LIFT=.05;
 export function mainLawnEdges(low=false){if(!enabled)return null;const out:EdgePatch={position:[],index:[],edge:[]};
- const fringe=lawnFringe(INTERIOR_GRASS,out,low,0,(x,z)=>regionLift(x,z)>FRINGE_LIFT),lips=pathLips(out,low),wear=pathWear(out,low);
+ const fringe=lawnFringe(INTERIOR_GRASS,out,low,0,(x,z)=>regionLift(x,z)>(x<-380&&shore()?.45:FRINGE_LIFT)/* ?shore=1: at the west cliffs' foot it goes on until the slope covers it (Dec 31 2026: a ruled edge at -401,-161) */),lips=pathLips(out,low),wear=pathWear(out,low);
  // Review (Nov 28 2026): the raised west side (?elev=1) gets the same lips and wear, laid on its ground (as on Coral Cay); not on the simpler edge.
  const wide=(input?.paths??[]).filter(r=>Math.min(r.w,r.d)>WEAR.max),square=(x:number,z:number)=>wide.some(r=>Math.abs(x-r.x)<r.w/2+1.6&&Math.abs(z-r.z)<r.d/2+1.6);// a raised square (the stadium plaza) keeps a crisp edge: its border course (groundTint PLAZA_CREST), no grass lip under its garden walls
  const west:Zone={poly:INTERIOR_GRASS,ground:regionLift,only:(x,z)=>regionLift(x,z)>=.004&&!square(x,z)},at=out.position.length,westLips=low?0:pathLips(out,low,west),westWear=low?0:pathWear(out,low,west);

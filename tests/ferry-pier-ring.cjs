@@ -18,7 +18,7 @@ const town=read('components/Town.tsx'),world=read('lib/town/world.ts'),ferry=rea
  // tap; only who has graduated all four paths taps the boat (the one way to the Matchday final).
  assert(!/matchday-ferry-locked|ferry-lock-particles|ferryLockBounds|setFerryLockHovered/.test(world+town),'no lock over the ferry');
  assert(/world\.ts|southeast-ferry/.test(world)&&/ferry\.add\(/.test(world),'the boat stays');
- assert(/pointsAtFerry=\(\)=>ferryOpenTo&&characterRay\.ray\.intersectBox\(world\.ferryBounds,ferryHit\)!==null/.test(town),'no tap before all four paths are graduated');
+ assert(/pointsAtFerry=\(\)=>ferryOpenTo&&boxReach\('ferry',characterRay\.ray,world\.ferryBounds\)<Infinity/.test(town),'no tap before all four paths are graduated');
  assert(/const readFerry=\(\)=>\{ferryOpenTo=ferryUnlocked\(readGraduations\(\)\);\};/.test(town)&&/addEventListener\(GRADUATIONS_CHANGED,readFerry\)/.test(town),'the last graduation opens the boat at once');
  assert(/if\(pointsAtFerry\(\)\)\{tapHaptic\(\);sound\.ui\('click'\);setFerryOpen\(true\);return;\}/.test(town),'a tap on the open ferry opens the preview');
  assert(/<FerryPreview open=\{ferryOpen\} onOpenChange=\{setFerryOpen\}\/>/.test(town),'the preview is mounted with its open state');

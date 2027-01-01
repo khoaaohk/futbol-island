@@ -21,6 +21,10 @@ import {Vector3} from 'three';
 import {dice,whole} from './shapes';
 import {wreckFrames} from './wrecks';
 import {BEACH_KINDS,BEACH_REEF} from './beachReef';
+import {COVE_REEF} from './coveReef';
+import {WEST_REEF,WEST_TURF} from './westReef';
+import {cove} from '../town/shoreHills/gate';
+import {BAY,BAY_GARDENS,BAY_SAND,bayAt,ownSteps as coveSteps} from './coveBay';
 import {BIG_PLACES,caveAt,caveHill,MARKS,nookAt,onPitch,PLANNED,PITCH,pitchPoint} from './seaPlaces';
 import {BOW,GLOW,GOAL,LOST,ORIGIN,REEF_FINDS,START,STERN,VENTS} from './stretch';
 
@@ -101,7 +105,7 @@ export function placeThings(i:number,j:number,pitch=false):Thing[]{
  }
 
  // 1b. The beaches: the corals a swimmer sees through the water from above, at the same places, in the same colours. In the shallows they grow wide instead of tall.
- const beach:P2[]=[];for(let q=0;q<BEACH_REEF.length;q+=7){const x=BEACH_REEF[q+1]/10,z=BEACH_REEF[q+2]/10;if(x<x0-6||x>x0+PIECE+6||z<z0-6||z>z0+PIECE+6)continue;beach.push({x,z,r:0});if(!inside(x,z))continue;const id=BEACH_KINDS[BEACH_REEF[q]],s=BEACH_REEF[q+3]/20,d=seaDepthAt(x,z),tall=id==='heap'?1.3:1.15;if(d<1.05)continue;put(id,x,z,s,BEACH_REEF[q+5],BEACH_REEF[q+6],{yaw:BEACH_REEF[q+4]/10,st:Math.max(.42,Math.min(1,(d-.56)/(tall*s))),sink:.1,lean:.6});}
+ const beach:P2[]=[],/* in the cove its own (?cove=1) */BEACH_REEF=REEF_SEEN;for(let q=0;q<BEACH_REEF.length;q+=7){const x=BEACH_REEF[q+1]/10,z=BEACH_REEF[q+2]/10;if(x<x0-6||x>x0+PIECE+6||z<z0-6||z>z0+PIECE+6)continue;beach.push({x,z,r:0});if(!inside(x,z))continue;const id=BEACH_KINDS[BEACH_REEF[q]],s=BEACH_REEF[q+3]/20,d=seaDepthAt(x,z),tall=id==='heap'?1.3:1.15;if(d<1.05)continue;put(id,x,z,s,BEACH_REEF[q+5],BEACH_REEF[q+6],{yaw:BEACH_REEF[q+4]/10,st:Math.max(.42,Math.min(1,(d-.56)/(tall*s))),sink:.1,lean:.6});}
  const nearBeach=(x:number,z:number)=>beach.some(b=>Math.abs(b.x-x)<4&&Math.abs(b.z-z)<4);
 
  // 1c. The patch reefs off the shores (reefShape.ts: at random places): in the middle of each a garden (gardens.ts); one line of the file.
@@ -186,11 +190,28 @@ export function placeThings(i:number,j:number,pitch=false):Thing[]{
  // 7. The eight habitats (habitatPlants.ts), with dice of their own.
  plantHabitats({x0,z0,inside,put,free,apart,depth:seaDepthAt,steep(x,z){floorNormalAt(x,z,nor);return 1-nor[1];},dice});
  // 9. A garden by hand, beside the meadow at 120, 380: colour behind the green. Last of all, and what stood there makes room: the rest of the piece stays as it is.
- for(const [x,z,seed,look] of BY_HAND){const n=out.length;islet(x,z,seed,look);if(out.length>n){const own=out.pop()!;for(let k=out.length-1;k>=0;k--)if(out[k].kind!==GARDEN&&Math.hypot(out[k].x+x0-x,out[k].z+z0-z)<REACH)out.splice(k,1);out.push(own);}}
+ for(const [x,z,seed,look] of [...BY_HAND,...BAY_GARDENS]){const n=out.length;islet(x,z,seed,look);if(out.length>n){const own=out.pop()!;for(let k=out.length-1;k>=0;k--)if(out[k].kind!==GARDEN&&Math.hypot(out[k].x+x0-x,out[k].z+z0-z)<REACH)out.splice(k,1);out.push(own);}}
+ // 10. ?cove=1: the pale sand of the bay between its corals, where the surface shows nothing but sand: every eight metres or so a shell with a star or two, a tuft of short sea grass, now and then a stone the waves have
+ // rounded, all too small to be seen from above (few shells: one has 339 triangles); with dice of their own, so nothing else moves. Close to the beach only shells and stars.
+ const family=(cx:number,cz:number,what:number,n:number,R:()=>number,shells=1)=>{for(let q=0;q<n;q++){const a=q*2.4+R()*1.2,f=what===1?.28*Math.sqrt(q)+.1*R():(.35+.42*q)*(.7+.6*R()),x=cx+Math.cos(a)*f,z=cz+Math.sin(a)*f,big=R(),hue=R(),turn=R()*6.283,d=seaDepthAt(x,z);
+   if(!inside(x,z)||onLand(x,z)||d<.5||!free(x,z,.1)||plots.length&&inPlot(x,z,REACH)||beach.some(b=>Math.hypot(b.x-x,b.z-z)<1.1))continue;floorNormalAt(x,z,nor);
+   const id:KindId=what===1?'grass':what===2&&!q&&shells>0&&(cx<-54||shells>1)?'rock':q||what===2||!shells?'star':'shell',s=id==='grass'?.55+.35*big:id==='rock'?.20+.18*big:id==='star'?.9+.5*big:.9+.7*big,[p,e]=id==='grass'?[hue<.6?H.lime:H.kelp,H.kelp]:id==='rock'?[H.bone,H.peach]:id==='star'?[hue<.5?H.orange:H.rose,H.peach]:hue<.5?[H.bone,H.rose]:[H.peach,H.cream];
+   out.push({kind:kindOf(id),a:p,b:e,x:x-x0,z:z-z0,y:-d-(id==='rock'?.10:.02)*s,yaw:turn,tx:nor[2]*.8,tz:-nor[0]*.8,s,st:1});}};
+ if(BAY)for(let J=Math.floor(z0/SPREAD);J<=Math.floor((z0+PIECE)/SPREAD);J++)for(let I=Math.floor(x0/SPREAD);I<=Math.floor((x0+PIECE)/SPREAD);I++){const R=dice(((I+90)*92821+(J+90)*68917)>>>0),cx=(I+.15+.7*R())*SPREAD,cz=(J+.15+.7*R())*SPREAD,sort=R(),d0=seaDepthAt(cx,cz);if(sort>.88||bayAt(cx,cz)<.4||d0<.55||d0>6.6||/* where corals stand close there is enough to see */beach.filter(b=>Math.hypot(b.x-cx,b.z-cz)<8).length>4)continue;
+  if(sort>.44&&beach.some(b=>Math.hypot(b.x-cx,b.z-cz)<13))continue;const shoal=d0<1.7,what=shoal||sort<.46?0:sort<.82?1:2,n=what===0?2+Math.floor(R()*1.6)+(shoal?1:0):what===1?3+Math.floor(R()*2):2;family(cx,cz,what,n,R,/* the east side has the most corals: stars only, a shell costs five of them */cx>-30?0:1);}
+ if(BAY)BAY_SAND.forEach(([x,z,what],k)=>{if(inside(x,z))family(x,z,what,what===1?4:3,dice(k*7331+11),2);});
  // Paul's old pitch: small pale corals have grown along its lines (as on the Old Ground), sand between them. Seen from the air it had lines, and down here there was not one (owner, Dec 29 2026)
  if(pitch){const R=dice(1961),k=OLD_K,dot=(u:number,v:number)=>{if(R()>.08)put('buds',GROTTO.x+u*k+(R()-.5)*.08,GROTTO.z+v*k+(R()-.5)*.08,.40+R()*.16,H.cream,H.cream,{yaw:R()*6.283});},row=(u0:number,v0:number,u1:number,v1:number)=>{const n=Math.max(1,Math.round(Math.hypot(u1-u0,v1-v0)*k/.36));for(let q=0;q<=n;q++)dot(u0+(u1-u0)*q/n,v0+(v1-v0)*q/n);};
   for(const [a,b] of OLD.lines)row(a.x,a.z,b.x,b.z);for(let q=0,n=Math.round(OLD.circle*k*6.283/.36);q<n;q++){const a=q/n*6.283;dot(OLD.cx+Math.cos(a)*OLD.circle,OLD.cz+Math.sin(a)*OLD.circle);}}
  return out;}
+
+/** So far apart lie the small things on the sand of the south cove (m). */
+const SPREAD=7.6;
+/** What stands at the beaches: in the cove (?cove=1) the corals of its own surface. */
+const IN_COVE=(x:number,z:number)=>cove()!.inLimit(x,z),WEST=!!cove()?.WEST;
+const REEF_SEEN:readonly number[]=BAY?[...BEACH_REEF.filter((_,k)=>{const x=BEACH_REEF[k-k%7+1]/10;return !IN_COVE(x,BEACH_REEF[k-k%7+2]/10)&&!(WEST&&x<-345);}),...COVE_REEF,...(WEST?WEST_REEF:[])]:BEACH_REEF;
+/** ?shore=1: the patches the surface paints on the sand of the west coast lie on the floor below too: how much of a place is living rock (0..1); with `room`, whether a patch of any sort lies within so many metres. The rim wanders as the painted one's does (reefTropical.ts splat). */
+export function westTurf(x:number,z:number,room=-1){let m=0;if(WEST&&x<-330)for(let q=0;q<WEST_TURF.length;q+=6){const dx=x-WEST_TURF[q]/10,dz=z-WEST_TURF[q+1]/10;if(dx*dx+dz*dz>196)continue;const a=WEST_TURF[q+2]/10+Math.max(0,room),b=WEST_TURF[q+3]/10+Math.max(0,room),c=Math.cos(WEST_TURF[q+4]/100),n=Math.sin(WEST_TURF[q+4]/100),u=(dx*c+dz*n)/a,v=(-dx*n+dz*c)/b,g=Math.atan2(v,u),r=Math.hypot(u,v)*(1+.20*Math.sin(g*3+q)+.13*Math.sin(g*5+q*1.7));if(room>=0?r<1.25:!WEST_TURF[q+5])m=Math.max(m,room>=0?1:1-sm(.45,1.2,r));}return m;}
 
 export type Baked={bytes:ArrayBuffer;things:number};
 /** `n` = steps along a side (64 near a reef, 32 on the open floor). */
@@ -208,11 +229,11 @@ const ownSteps=once((i,j)=>{if((i===3||i===4)&&j===2)return 50;/* steep: its cor
  const [b,m]=bends(i,j);let n=b>.38||m>.86?44:b>.22||m>.62?40:b>.09||m>.44?34:28;while(n<44&&climbs(i,j,n)>2.2)n=STEPS[STEPS.indexOf(n)+1];return DIVE_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<74)||i>=2&&i<=4&&j>=1&&j<=3?Math.max(40,n):n;});
 /** ... and never more than one step coarser than a neighbour: where 28 met 44 the floor folded along the side. */
 const STEPS=[28,34,40,44];
-export function stepsOf(i:number,j:number){let n=ownSteps(i,j);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(hasPiece(i+a,j+b))n=Math.max(n,STEPS[Math.max(0,STEPS.findIndex(s=>s>=Math.min(44,ownSteps(i+a,j+b)))-1)]);return n;}
+export function stepsOf(i:number,j:number){const C=coveSteps(i,j);if(C)return C;/* ?cove=1: the grid of the shipped piece, which its neighbours are stitched to */let n=ownSteps(i,j);for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]])if(hasPiece(i+a,j+b))n=Math.max(n,STEPS[Math.max(0,STEPS.findIndex(s=>s>=Math.min(44,ownSteps(i+a,j+b)))-1)]);return n;}
 /** The bare floor of a piece: its depth and how much of it is reef. */
 type Floor={P:Piece;share:Float32Array};
 const steps=once((i,j)=>hasPiece(i,j)?stepsOf(i,j):0);
-const floorOf=once((i,j):Floor=>{const n=steps(i,j),x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),share=firmReef(x0,z0,st,n);for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
+const floorOf=once((i,j):Floor=>{const n=steps(i,j),x0=PIECE_X0+i*PIECE,z0=PIECE_Z0+j*PIECE,st=PIECE/n,h=new Uint16Array((n+3)*(n+3)),g=new Uint8Array((n+1)*(n+1)*3),share=firmReef(x0,z0,st,n);if(WEST&&x0<-330)for(let k=0;k<share.length;k++)share[k]=Math.max(share[k],.62*westTurf(x0+k%(n+1)*st,z0+Math.floor(k/(n+1))*st));for(let b=-1;b<=n+1;b++)for(let a=-1;a<=n+1;a++)h[(b+1)*(n+3)+a+1]=Math.round(Math.min(63,seaDepthAt(x0+a*st,z0+b*st))*1024);
  for(let k=0;k<share.length;k++)g[k*3+1]=Math.round(share[k]*15)/15*255;const P:Piece={i,j,n,x0,z0,step:st,h,ground:g,things:new DataView(new ArrayBuffer(0)),count:0,bytes:0,near:[0,0,0,0],slid:null};return{P,share};});
 /** West, east, north, south. */
 const SIDES=[[-1,0],[1,0],[0,-1],[0,1]] as const;

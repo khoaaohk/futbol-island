@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {spotHash} from './broadleafTrees';
+import {shore} from './shoreAll/gate';
 
 // Grounding (owner, Nov 26 2026, shot 140: "the base of buildings and trees ... looks like it's just floating"). Things stand IN the
 // world instead of on it:
@@ -73,6 +74,9 @@ function loop(f:Foot):Edge[]{
  return out;
 }
 
+/** A bed's outline: each corner once per side it belongs to (the ring turns round it). */
+export const bedRing=(b:{x:number;z:number;hw:number;hd:number}):Edge[]=>([[-1,-1,-1,0,0,-1],[1,-1,0,-1,1,0],[1,1,1,0,0,1],[-1,1,0,1,-1,0]] as const).flatMap(([sx,sz,ax,az,bx,bz])=>{const p:[number,number]=[b.x+sx*b.hw,b.z+sz*b.hd];return [{p,o:[ax,az] as [number,number],side:15},{p,o:[bx,bz] as [number,number],side:15}];});
+
 export type DecalData={positions:number[];colors:number[];indices:number[];triangles:number;feet:number;skipped:number};
 /** Soft contact-shade rings for every foot (positions in world space; colours = the screen multiplier, 1 = untouched). */
 export function contactDecal(feet:readonly Foot[],g:GroundQuery):DecalData{
@@ -90,7 +94,7 @@ export function contactDecal(feet:readonly Foot[],g:GroundQuery):DecalData{
   let any=false;
   for(let i=0;i<n;i++){const j=(i+1)%n,a=L[i],b=L[j];if(!(a.side&b.side&mask)&&!f.round)continue;
    if(g.covered&&g.covered(f.kind,(a.p[0]+b.p[0])/2+a.o[0]*.2,(a.p[1]+b.p[1])/2+a.o[1]*.2)){skipped++;continue;}
-   for(const r of [0,1]){const i0=base0+r*n+i,j0=base0+r*n+j,i1=i0+n,j1=j0+n;indices.push(i0,i1,j0,j0,i1,j1);triangles+=2;}any=true;}
+   for(const r of [0,1]){const i0=base0+r*n+i,j0=base0+r*n+j,i1=i0+n,j1=j0+n;if(r===0&&a.p===b.p){indices.push(i0,i1,j1);triangles++;continue;}/* a turned corner: one point, one triangle */indices.push(i0,i1,j0,j0,i1,j1);triangles+=2;}any=true;}
   if(f.fill||f.round){const c=positions.length/3,cx=f.x,cz=f.z,d=1-spec.k;positions.push(cx,hy(cx,cz)+DECAL_LIFT,cz);
    if(spec.soil)colors.push((1-d)*SOIL_TINT[0],(1-d)*SOIL_TINT[1],(1-d)*SOIL_TINT[2]);else colors.push(1-d,1-d*1.03,1-d*1.1);
    for(let i=0;i<n;i++){indices.push(c,base0+(i+1)%n,base0+i);triangles++;}any=true;}
@@ -261,6 +265,8 @@ export type GroundingInput={
  masts?:readonly {x:number;z:number;r:number}[];
  /** beach umbrella poles (untagged): a contact shade and a sand mound where the pole goes in */
  umbrellas?:readonly {x:number;z:number}[];
+ /** beach beds (beachLoungers.ts bedFeet): a soft shade where the frame meets the sand */
+ beds?:readonly {x:number;z:number;hw:number;hd:number}[];
  sun:readonly [number,number];
  /** lowest heat tier: contact shade only */
  low:boolean;
@@ -303,7 +309,7 @@ export function buildGrounding(I:GroundingInput):{decal:T.Mesh|null;stats:Ground
     else if(kind==='lawn')soilRing(P,x,z,gy,.5+.12*spotHash(x,z,46),GROUND_COLOURS.soil);
     if(!I.low&&kind!=='other'){const h=spotHash(x,z,48),ga=spotHash(z,x,49)*6.28;
      const spot=(a:number,d:number):[number,number]|null=>{const px=x+Math.cos(a)*d,pz=z+Math.sin(a)*d;return I.keepClear(px,pz)?null:[px,pz];};
-     if(h<.3)for(let i=0;i<1+(h<.1?1:0);i++){const q=spot(ga+i*.9,.5+.45*spotHash(x+i,z,50));if(q)coconut(P,q[0],q[1],I.ground(q[0],q[1])+driftLift(q[0],q[1]),GROUND_COLOURS.coconut);}
+     if(h<.3&&!shore()/* ?shore=1: no loose coconuts, they read as brown blocks (Dec 31 2026) */)for(let i=0;i<1+(h<.1?1:0);i++){const q=spot(ga+i*.9,.5+.45*spotHash(x+i,z,50));if(q)coconut(P,q[0],q[1],I.ground(q[0],q[1])+driftLift(q[0],q[1]),GROUND_COLOURS.coconut);}
      if(h>.82){const a=ga+2.4,q=spot(a,.35);if(q&&spot(a,1.5))frond(P,q[0],q[1],I.ground(q[0],q[1]),a,GROUND_COLOURS.frond);}}}}
   else if(g.kind==='post'){const long=Math.max(hw,hd)>2.2*Math.min(hw,hd);push(long?{kind:'post',x,z,hw:Math.max(hw,.06),hd:Math.max(hd,.06),fill:true,base}:{kind:'post',x,z,hw:Math.max(.07,Math.min(hw,hd)),hd:Math.max(.07,Math.min(hw,hd)),round:true,base});
    // Grounding 2: a single post (not a two-legged sign or a rail run) gets a sand mound on the beach or a concrete collar elsewhere
@@ -331,6 +337,8 @@ export function buildGrounding(I:GroundingInput):{decal:T.Mesh|null;stats:Ground
   if(I.surface(m.x,m.z)==='sand'&&!I.keepClear(m.x,m.z)){sandMound(m.x,m.z,gy,m.r*1.3,.62,.07,8);P.counts.mound=(P.counts.mound??0)+1;}}
  for(const u of I.umbrellas??[]){const gy=I.ground(u.x,u.z);push({kind:'post',x:u.x,z:u.z,hw:.07,hd:.07,round:true});
   if(I.surface(u.x,u.z)==='sand'&&!I.keepClear(u.x,u.z)){sandMound(u.x,u.z,gy,.06,.36,.05,7);P.counts.mound=(P.counts.mound??0)+1;}}
+ // Dec 31 2026: the beds' frames (untagged): a ring of eight points, 28 triangles a bed, in this same mesh (no draw).
+ for(const b of I.beds??[])push({kind:'prop',x:b.x,z:b.z,hw:b.hw,hd:b.hd,path:bedRing(b)});
  // 1c. Leftovers A uprights (registered by their builders): shade on every one; a footing collar or a sand mound where it fits.
  for(const u of uprights.list){const gy=u.at?u.at(u.x,u.z):I.ground(u.x,u.z);push(u.run?{kind:'upright',x:u.x,z:u.z,hw:u.run.hw,hd:u.run.hd,fill:true,sink:u.sink,at:u.at,what:u.what}:{kind:'upright',x:u.x,z:u.z,hw:u.r,hd:u.r,round:true,sink:u.sink,at:u.at,what:u.what});
   if(I.low||u.run||u.detail==='none'||I.keepClear(u.x,u.z))continue;const kind=u.at?'other':I.surface(u.x,u.z);

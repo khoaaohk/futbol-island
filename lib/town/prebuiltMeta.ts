@@ -2,6 +2,7 @@ import * as T from 'three';
 import {bindFarFade} from '../graphics/farFade';
 import {DRESS_SHADOW_NEAR} from '../graphics/comicHeatTrim';
 import {lampNear2} from './lampPost';
+import {palmsCast} from './shoreHills/palmCast';
 import {TEX_SIG_AS} from './texSigAs';
 /**
  * Prebuilt island, per-chunk metadata + stable material keys (Nov 30 2026, lane "bake-data"; PREBUILT-ISLAND-PLAN.md §1a, §3, §4).
@@ -150,7 +151,7 @@ export function serializeChunkMeta(mesh:T.Mesh,ctx:MetaCtx):ChunkMetaV1{
  const g=mesh.geometry,mat=mesh.material as T.Material,p=chunkNameParts(mesh),mk=stableMaterialKey(mat,ctx);
  if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();const s=g.boundingSphere!,b=g.boundingBox!;
  const pieces=mesh.userData.pieces as {starts:number[];kinds:string[]};
- const out:ChunkMetaV1={key:chunkKey(p.cell,mk,p.cast,p.cd),i:mesh.userData.mergeIndex as number,mat:mk,fp:materialFingerprint(mat),cast:mesh.castShadow,recv:mesh.receiveShadow,cd:p.cd,
+ const out:ChunkMetaV1={key:chunkKey(p.cell,mk,p.cast,p.cd),i:mesh.userData.mergeIndex as number,mat:mk,fp:materialFingerprint(mat),cast:mesh.castShadow&&p.cast/* not palmCast.ts's: the page's switch says that one */,recv:mesh.receiveShadow,cd:p.cd,
   pieces:{starts:[...pieces.starts],kinds:[...pieces.kinds]},sphere:[s.center.x,s.center.y,s.center.z,s.radius],box:[b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z],
   draw:[g.drawRange.start,g.drawRange.count===Infinity?-1:g.drawRange.count],region:chunkRegion(mesh),
   flags:{mAuto:mesh.matrixAutoUpdate,mwAuto:mesh.matrixWorldAutoUpdate,vis:mesh.visible,fc:mesh.frustumCulled,ro:mesh.renderOrder}};
@@ -170,7 +171,7 @@ export function applyChunkMeta(mesh:T.Mesh,meta:ChunkMetaV1):{neon:boolean;regio
  g.boundingBox=new T.Box3(new T.Vector3(meta.box[0],meta.box[1],meta.box[2]),new T.Vector3(meta.box[3],meta.box[4],meta.box[5]));
  if(meta.shadowCount!==undefined)bindShadowCount(mesh,meta.shadowCount);
  if(meta.lampLod)bindLampLod(mesh,new Float32Array(meta.lampLod.spots),meta.lampLod.farIdx,meta.lampLod.nearIdx);
- mesh.castShadow=meta.cast;
+ mesh.castShadow=meta.cast||palmsCast(meta.pieces.kinds,meta.shadowCount);
  if(meta.fade)bindFarFade(mesh);
  if(meta.cut)bindShadowCut(mesh);
  mesh.receiveShadow=meta.recv;mesh.matrixAutoUpdate=meta.flags.mAuto;mesh.matrixWorldAutoUpdate=meta.flags.mwAuto;mesh.visible=meta.flags.vis;mesh.frustumCulled=meta.flags.fc;mesh.renderOrder=meta.flags.ro;

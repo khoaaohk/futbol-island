@@ -156,7 +156,7 @@ export function createBackpack(){
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.78,metalness:.04});
   const flameMaterial=new T.MeshBasicMaterial({color:'#6fb8ff',toneMapped:false});
   const mesh=new T.Mesh(new T.BufferGeometry(),material);mesh.name='backpack-mesh';mesh.castShadow=true;mesh.receiveShadow=true;mesh.morphTargetInfluences=[0];mesh.userData.rigGear=true;root.add(mesh);
-  let roles:Uint8Array=new Uint8Array(0);
+  let roles:Uint8Array=new Uint8Array(0),quiet=0;/* 1 = a swimmer's: pocket and ball patch in the pack's colour */
   const sockets:Record<'sideLeft'|'sideRight'|'nozzleLeft'|'nozzleRight',T.Object3D>={sideLeft:new T.Object3D(),sideRight:new T.Object3D(),nozzleLeft:new T.Object3D(),nozzleRight:new T.Object3D()};
   for(const k of Object.keys(sockets) as (keyof typeof sockets)[]){sockets[k].name=BACKPACK_SOCKETS[k];root.add(sockets[k]);}
   sockets.sideLeft.position.set(...BACKPACK_SIDE_OFFSET.left);sockets.sideRight.position.set(...BACKPACK_SIDE_OFFSET.right);
@@ -171,7 +171,8 @@ export function createBackpack(){
     // A very light body (white shorts) reads as a blank blob: lean it to the shirt-trim side a touch.
     if(palette[BACKPACK_ROLE.body].getHSL({h:0,s:0,l:0}).l>.82)palette[BACKPACK_ROLE.body].lerp(palette[BACKPACK_ROLE.trim],.18);
     const c=mesh.geometry.attributes.color as T.BufferAttribute|undefined;if(!c)return;
-    for(let i=0;i<roles.length;i++){const col=palette[roles[i]];c.setXYZ(i,col.r,col.g,col.b);}c.needsUpdate=true;
+    const P=mesh.geometry.attributes.position,B=palette[BACKPACK_ROLE.body];
+    for(let i=0;i<roles.length;i++){const o=roles[i],col=palette[o],k=quiet&&(o===BACKPACK_ROLE.white||o===BACKPACK_ROLE.black||o===BACKPACK_ROLE.trim&&P.getY(i)<.06)?quiet:0;c.setXYZ(i,col.r+(B.r-col.r)*k,col.g+(B.g-col.g)*k,col.b+(B.b-col.b)*k);}c.needsUpdate=true;
   };
   const shape:BeanShape={...DEFAULT_BEAN_SHAPE},built:BeanShape={...DEFAULT_BEAN_SHAPE,H:-1};const centre=new T.Vector3();
   const rebuild=()=>{
@@ -196,18 +197,21 @@ export function createBackpack(){
     setKit(value:BackpackKit){kit.shorts=value.shorts;kit.shirt=value.shirt;paint();},
     /**
      * Once a frame (no allocation). `mode`/`variant` pick the target (classic jet in flight = 1, else 0); `powered` is
-     * false in the parachute / fall phases (the pack folds); `swim` (0..1) tucks the pack flatter; reduced = instant.
+     * false in the parachute / fall phases (the pack folds); `swim` (0..1) tucks the pack flatter and quiets its patch; reduced = instant.
      */
     update(dt:number,mode:TravelMode,variant:Variant,powered:boolean,thrust:number,speed:number,swim:number,reduced:boolean){
       if(!rig||!torso)return;
       const hasBean=readShape(rig,shape);
       if(hasBean&&(shape.H!==built.H||shape.W!==built.W||shape.D!==built.D||shape.taper!==built.taper||shape.belly!==built.belly||shape.leanX!==built.leanX||shape.leanZ!==built.leanZ))rebuild();
       const flying=mode==='jetpack';
+      /* Jan 1 2027 (owner: the pack stays on a swimmer, it turns into the vehicles): it lies flatter, and its pocket and ball patch fade into the pack's own colour; on a back in the water they looked at the camera like a
+       * face in a diving mask, and the swimmer seemed to swim backwards. Eight steps, so the colours are written on a change only */
+      const swum=Math.max(0,Math.min(1,flying?0:swim)),q=reduced?+(swum>.5):Math.round(swum*8)/8;if(q!==quiet){quiet=q;paint();}
       shown=hasBean&&!(flying&&HIDES_PACK.includes(variant));root.visible=shown;
       const target=flying&&variant==='classic'&&powered?1:0;
       if(reduced)progress=target;else{const step=Math.max(0,Math.min(dt,.1))/MORPH_SECONDS;progress=target>progress?Math.min(target,progress+step):Math.max(target,progress-step);}
       morph=ease(progress);mesh.morphTargetInfluences![0]=morph;
-      root.scale.set(1,1,1-.3*Math.max(0,Math.min(1,swim)));
+      root.scale.set(1,1,1-.3*swum);
       clock+=Math.max(0,Math.min(dt,.1));
       const burn=shown&&target===1&&morph>.92;
       for(let i=0;i<flames.length;i++){const f=flames[i];f.visible=burn;if(!burn)continue;

@@ -68,7 +68,7 @@ t('flag OFF: nothing is hooked up (Town, rooms, the tap itself); party friends g
  for(const f of ['components/KonbiniRoom.tsx','components/MuseumRoom.tsx','components/shop/ShopRoom.tsx','components/ArcadeRoom.tsx'])assert(!/import [^;]*from '[^']*(PlayerCard|usePlayerTap)'/.test(read(f)),f+': no static import of the card');
 });
 t('the card: Wave through the existing emote path, Hide / Report through the client API; no Report for party friends',()=>{
- assert(/tapPlayer\(event\.clientX,event\.clientY,renderer\.domElement,party,\(\)=>emoteBus\.fire\(EMOTE\.Wave\)\)/.test(town),'island Wave = the emote button\'s path (plays on you, sends with its rate limit)');
+ assert(/tapPlayer\(event\.clientX,event\.clientY,renderer\.domElement,party,\(\)=>emoteBus\.fire\(EMOTE\.Wave\),false,undefined,undefined,\(s,cam\)=>bodyReach\('player',s,/.test(town),'island Wave = the emote button\'s path (plays on you, sends with its rate limit)');
  assert(/party\.emote\(Emote\.Wave\)/.test(room),'room Wave = the room handle\'s emote');
  assert(/else hideMember\(m\.id\);\s*playerCard\.close\(\);/.test(card),'stranger Hide = publicWorld.hideMember (counted through the presence event)');
  assert(/if \(onHideFriend\) onHideFriend\(next\);[^\n]*else setHiddenFriends\(next\);/.test(card)&&/onHideFriend=\{onHiddenFriends\}/.test(town),'friend Hide = the party Hide path');

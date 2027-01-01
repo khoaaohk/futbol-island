@@ -15,6 +15,9 @@ import {boxSolid,frame} from './wrecks';
 import {SURF_DECK} from './seaRegions';
 import {ORIGIN} from './stretch';
 import {DIVE_SPOTS} from '../town/water/diveSpots';
+import {shoreOn} from '../town/shoreHills/shoreGate';
+import {STILT_SPOT,stiltBelow} from './stiltBelow';
+import {PIER_CHALLENGE_KEY,PIER_TARGET_RADIUS,PIER_TARGET_SPOTS} from '../town/eastPier';
 const ROPE=rgb('#b9a585'),WEEDY=rgb('#7f8f63'),IRON=rgb('#5b6472'),STONE=rgb('#8d8a9c');
 /** Rounds of a hull from the rail down to the keel: [height over the water line, share of the half beam]. */
 type Lines=readonly (readonly [number,number,V3])[];
@@ -44,9 +47,17 @@ function* deck(floor:Floor):Steps{const b=none(),o=b.shape,x=SURF_DECK.x-ORIGIN.
   for(const s of [-1,1]){const e=(w>1?w:d)/2-.08,p=(k:number,y:number):V3=>[x+X+out[0]*k+(out[0]?0:s*e),y,z+Z+out[1]*k+(out[0]?s*e:0)];o.tube([p(.3,Y-.40),p(3.4,Y-2.36)],[.09,.09],4,{c:CREAM,ao:[.85,.85]},{own:true});}}yield;
  for(const [sx,sz] of [[-1,-1],[1,-1],[-1,1],[1,1]]){const a:V3=[x+sx*(W/2-.6),.1,z+sz*(D/2-.6)],X=x+sx*(W/2+5.5),Z=z+sz*(D/2+5);rope(o,a,[X,floor(X,Z)+.25,Z],1.1,floor,.055,IRON);const g=floor(X,Z),n=o.n;o.box([X,g+.25,Z],[1.3,.95,1.3],{c:STONE,ao:[.6,1]},.4*sx);for(let i=n;i<o.n;i++)o.m[i*4+3]=Math.max(.004,1-Math.max(0,o.pos[i*3+1]-floor(o.pos[i*3],o.pos[i*3+2]))/FOOT);b.round.push(X,g+.25,Z,.8,0);}
  b.solids.push(boxSolid(frame(x,0,z,0,0,0),[[0,.35,0,W/2-.25,.92,D/2-.25]],{reach:[W/2+2,D/2+2]}));return b;}
+/** The two red floats that carry a hidden ball (lib/graphics/coinHunt.ts; the places are the coin quest's, tests/above-below.cjs holds them together): the belly of the float, a rope, its stone. */
+export const BUOYS=[{id:'coin-cay',x:473.2,z:-146.44},{id:'coin-summit',x:476,z:60}] as const;
+function* coinBuoy(X:number,Z:number,floor:Floor):Steps{const b=none(),o=b.shape,x=X-ORIGIN.x,z=Z-ORIGIN.z,RED=rgb('#d9534a');o.lathe([x,0,z],[[0,-.42],[.34,-.37],[.62,-.20],[.76,.02],[.72,.22]],16,{c:RED,ao:[.86,1],pat:-.2,ps:1});yield;rope(o,[x,-.38,z],[x+.9,floor(x+.9,z+.5)+.25,z+.5],.3,floor);b.round.push(x,-.1,z,.7,0);return b;}
+/** The East Jetty's target (lib/town/eastPierChallenge.ts): the striped ring from below, the pale sheet in it, a line to the ground. It lies where the last hit sent it. */
+function* pierTarget(floor:Floor):Steps{let k=0;try{const v=JSON.parse(localStorage.getItem(PIER_CHALLENGE_KEY)??'null')?.spot;if(Number.isInteger(v))k=Math.abs(v)%PIER_TARGET_SPOTS.length;}catch{/* private mode */}
+ const b=none(),o=b.shape,t=PIER_TARGET_SPOTS[k],x=t.x-ORIGIN.x,z=t.z-ORIGIN.z,R=PIER_TARGET_RADIUS,q=(a:number,r:number,y:number):V3=>[x+Math.cos(a)*r,y,z+Math.sin(a)*r];
+ for(let i=0;i<8;i++)o.tube([0,1,2,3].map(n=>q((i+n/3)*Math.PI/4,R,.0)),[.19,.19,.19,.19],7,{c:rgb(i%2?'#fff3df':'#ef7d3c'),ao:[.92,1],pat:-.2,ps:1},{own:true});yield;
+ o.lathe([x,.03,z],[[0,-.05],[R-.1,-.05],[R-.1,.05]],20,{c:rgb('#bfe6de'),ao:[.9,1]});o.blob([x,.02,z],[.34,.26,.34],{c:rgb('#e0513f')},{seg:10,rings:6});rope(o,[x,-.2,z],[x+1.2,floor(x+1.2,z+.4)+.25,z+.4],.4,floor);b.round.push(x,-.05,z,.5,0);return b;}
 const at=(id:string,x:number,z:number,r:number,make:(f:Floor)=>Steps)=>({id:'afloat-'+id,x:x-ORIGIN.x,z:z-ORIGIN.z,r,steps:make,build:(f:Floor)=>whole(make(f))});
-export const AFLOAT=[...DEEP_SEA_BOATS.map(q=>at(q.look.key,q.mooring.x,q.mooring.z,9,f=>boat(q,f))),at('point',SURF_DECK.x,SURF_DECK.z,18,deck),at('rowboat',CAFE_BOAT.x,CAFE_BOAT.z,2.4,rowboat),at('ferry',FERRY.x,FERRY.z,11,ferry)];
+export const AFLOAT=[...DEEP_SEA_BOATS.map(q=>at(q.look.key,q.mooring.x,q.mooring.z,9,f=>boat(q,f))),at('point',SURF_DECK.x,SURF_DECK.z,18,deck),at('rowboat',CAFE_BOAT.x,CAFE_BOAT.z,2.4,rowboat),at('ferry',FERRY.x,FERRY.z,11,ferry),...BUOYS.map(q=>at(q.id,q.x,q.z,3,f=>coinBuoy(q.x,q.z,f))),at('pier-target',PIER_TARGET_SPOTS[0].x,PIER_TARGET_SPOTS[0].z,16,pierTarget),...(shoreOn()?[at('stilt',STILT_SPOT.x,STILT_SPOT.z,STILT_SPOT.r,f=>stiltBelow(f,hull))]:[])];
 /** Round what floats next to you the swell lies down: its line of water is the ceiling's own then, as on the island (the crests stand up to two metres over it: a boat hung in the water under them). `out` = x, z, how far round it, how much
  *  (surface.ts); it comes in between 34 and 20 metres, long before you see it close by. */
-export function createCalm(out:T.Vector4){const l=[...AFLOAT.map(a=>[a.x,a.z,a.id==='afloat-point'?13:Math.max(4,a.r)]),...DIVE_SPOTS.map(s=>[s.x-ORIGIN.x,s.z-ORIGIN.z,4])];
+export function createCalm(out:T.Vector4){const l=[...AFLOAT.map(a=>[a.x,a.z,a.id==='afloat-point'?13:a.id==='afloat-pier-target'?13:Math.max(4,a.r)]),...DIVE_SPOTS.map(s=>[s.x-ORIGIN.x,s.z-ORIGIN.z,4])];
  return(x:number,z:number)=>{let m=1e9,k=0;for(let i=0;i<l.length;i++){const d=Math.hypot(l[i][0]-x,l[i][1]-z)-l[i][2];if(d<m){m=d;k=i;}}const u=Math.max(0,Math.min(1,(34-m)/14));out.set(l[k][0],l[k][1],l[k][2],u*u*(3-2*u));return out.w;};}

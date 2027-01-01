@@ -6,7 +6,7 @@ import {DEFAULT_CUSTOMIZATION} from '../town/customization';
 import {sideGameDress,npcDress} from '../town/beanLooks';
 import type {NpcDefinition} from '../town/npcDialogues';
 import type {BallReactions} from './ballReactions';
-import {drawnFloor} from '../town/drawnFloor';import {fieldSurfaceHeight} from '../town/venues';
+import {drawnFloor} from '../town/drawnFloor';import {bodyNear,bodyReach} from '../town/reach';import {fieldSurfaceHeight} from '../town/venues';
 
 /** CONTACT-1: the sand as it is drawn, against the court's own 0. */
 const sandAt=(x:number,z:number)=>{const g=fieldSurfaceHeight(x,z);return drawnFloor(x,z,g)-g;};
@@ -58,7 +58,7 @@ export function createVolleyballGame(scene:T.Scene,reactions:BallReactions){
   ball.position.copy(from).lerp(to,t);ball.position.y+=Math.sin(Math.PI*t)*(cross?3.15:1.45)+sandAt(ball.position.x,ball.position.z);if(!stats.paused)ball.rotation.z+=step*3;
   root.userData.paused=stats.paused;root.userData.rallyLeg=leg;
  }
- const pick=(ray:T.Raycaster)=>{if(!root.visible)return null;const hit=ray.intersectObjects(pickRoots,true).find(h=>h.distance<90&&h.object.userData.volleyballNpcId&&!reactions.get('npc:'+h.object.userData.volleyballNpcId));return hit?entries.find(e=>e.id===hit.object.userData.volleyballNpcId)?.definition??null:null;};
+ const pick=(ray:T.Raycaster)=>{if(!root.visible||!entries.some(e=>bodyNear('npc',e.position)))return null;const hit=ray.intersectObjects(pickRoots,true).find(h=>h.distance<90&&h.object.userData.volleyballNpcId&&!reactions.get('npc:'+h.object.userData.volleyballNpcId)&&entries.some(e=>e.id===h.object.userData.volleyballNpcId&&bodyReach('npc',e.position,ray.ray.origin,'npc:'+e.id,h.point)));return hit?entries.find(e=>e.id===hit.object.userData.volleyballNpcId)?.definition??null:null;};
  const nearest=(p:{x:number;y:number;z:number},max=6)=>{if(!root.visible)return null;return entries.filter(e=>!reactions.get('npc:'+e.id)).map(e=>({e,d:Math.hypot(e.position.x-p.x,e.position.z-p.z,p.y)})).filter(e=>e.d<max).sort((a,b)=>a.d-b.d)[0]?.e.definition??null;};
  // Initialize the players before the first visible frame, even if a modal is open.
  entries.forEach((e,i)=>{e.rig.update(e.position.x,e.position.z,0,0,true,{facing:i<2?Math.PI/2:-Math.PI/2});e.rig.root.position.y=sandAt(e.position.x,e.position.z);});

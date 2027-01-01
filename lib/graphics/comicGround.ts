@@ -30,10 +30,14 @@ export function comicTileAniso(){try{const m=/[?&]ganiso=(\d+)/.exec(window.loca
  *  the play camera looks down at ~32 degrees, so plain trilinear filtering picks a mip about one level too soft for joints and strokes. */
 export const comicTileBias=()=>comicTileAniso()>1?0:-.5;
 /** Which painted tile a ground kind reads under the comic look (the sand kinds keep the shared detail tile: its ripples). */
-export const COMIC_TILE_OF:Partial<Record<string,ComicTileKind>>={grass:'grass',trail:'grass',asphalt:'road',path:'paving'};
+export const COMIC_TILE_OF:Partial<Record<string,ComicTileKind>>={grass:'grass',trail:'grass',pitch:'grass',asphalt:'road',path:'paving'};
 /** Multipliers on the surface's own colour (linear). Grass: sunlit field, cool shade field, strokes, mid patches, flowers; `lip` =
  *  the thin darker line on the grass side of an edge, `sharp` = how much crisper the comic edge is than the shipped soft band. */
 export const COMIC_GRASS={hi:[.2,.17,.02],lo:[.2,.15,.06],stroke:[.22,.25,.13],patch:.42,flower:[2.6,1.9,1.5],cut:8,noise:1.4,lip:.2,sharp:3} as const;
+/** The grass pitches (`pitch` kind, Dec 30 2026, owner: "the fields need some type of light texture. it feels flat"): short mown grass, finer and calmer than the lawn.
+ *  tone: soft light and dark fields a few metres wide; stroke: the blades (the lawn's own tile at half its size, without its flat patches); wear: the trodden goal mouths in two
+ *  tones (aWear, a corner's own number), their edge broken by the tile's tufts. Multipliers on the pitch's own green (linear). */
+export const COMIC_PITCH={field:1.7,tone:[.14,.115,.045],stroke:[.25,.26,.18],wear:[1.3,.12,-.2],wearNoise:1.6,wearCut:[.1,.45],wearSharp:6} as const;
 /** Road and paving: one scalar sum, weights for (R tone, G lines, B patches / stains). `roadField`: the road's broad light / dark
  *  fields (one warped sine, a third of the mottle's cost, cut into flat patches with drawn edges; they do not mip away, so the road is not one grey from the low camera). */
 export const COMIC_FLAT={road:[.24,.4,.22],paving:[.12,.4,.16],roadField:.075} as const;
@@ -44,11 +48,21 @@ export const COMIC_TRAIL={worn:.06,stroke:.05,sharp:6,from:.3,noise:.7} as const
 const PAINT=(()=>{try{return !/[?&]gpaint=0(&|$)/.test(window.location.search);}catch{return true;}})();
 export const comicTileOf=(kind:string)=>PAINT?COMIC_TILE_OF[kind]:undefined;
 const f=(v:number)=>{const s=v.toFixed(4).replace(/0+$/,'');return s.endsWith('.')?s+'0':s;},v3=(a:readonly number[])=>`vec3(${a.map(f).join(',')})`;
+/** `?pitch=0`: the pitches as they were (two plain greens, square steps in the goal mouths), for before / after from one build. */
+const TURF_ON=(()=>{try{return !/[?&]pitch=0(&|$)/.test(window.location.search);}catch{return true;}})();
+export const pitchTurf=()=>TURF_ON&&comicOn();
 /** UV of the painted tile for a kind (replaces the shared tile's rotated, mottle-warped UV: fewer operations). */
 export function comicTileUv(kind:string){const t=comicTileOf(kind);if(!t)return null;const s=(1/COMIC_TILE.metres[t]).toFixed(5);return `vGT.xz*${s}`;}
 /** Grass tone (needs `n`, `gt`): defines `vec3 cg`, the lawn's painted multiplier. Shared by the lawn and the trail's verge (same tile, same UV: the verge continues the lawn exactly). */
 export function comicGrassToneGlsl(){const G=COMIC_GRASS;return `float ca=gt.a*${f(G.noise)},hi=clamp(n*${f(G.cut)}+ca-2.,0.,1.),lo=clamp(ca-n*${f(G.cut)}-1.9,0.,1.),gs=gt.r-.5;
 vec3 cg=1.+${v3(G.hi)}*hi-${v3(G.lo)}*lo+${v3(G.stroke)}*gs+${v3(G.flower)}*(max(gt.b-.5,0.)*hi);`;}
+/** The soft fields of the turf at a place (world x, z), for ground that carries them in its corners (pitchStripes.ts mownPatch); `gain`: a little more, as there are no blades to help. */
+export const turfTone=(x:number,z:number,mottle:(x:number,z:number)=>number,gain=1.5):[number,number,number]=>{const n=mottle(x*COMIC_PITCH.field,z*COMIC_PITCH.field)*gain,[r,g,b]=COMIC_PITCH.tone;return [1+r*n,1+g*n,1+b*n];};
+/** The mown turf (vTurf: where it reads the tile, then world x/z): after the vertex colours, which carry the mowing stripes. Tiers 3-4: no tile, the soft fields and a plain soft wear only. `read`: the ground programs' one tile read (groundTint.ts tileRead). */
+export function comicPitchGlsl(read:(uv:string)=>string){const P=COMIC_PITCH;return `{vec4 gt=vec4(.5);${read('vTurf.xy,'+f(comicTileBias()))}}
+float n=groundMottle(vTurf.zw*${f(P.field)}),gs=gt.r-${f(COMIC_GRASS.patch)}*gt.g-${f(.5-COMIC_GRASS.patch/2)};
+if(vWear>0.){vec2 wt=clamp((vWear*(gt.a*${f(P.wearNoise)}+${f(1-P.wearNoise/2)})-vec2(${P.wearCut.map(f).join(',')}))*${f(P.wearSharp)},0.,1.);diffuseColor.rgb*=1.+${v3(P.wear)}*(wt.x*.45+wt.y*.55);}
+diffuseColor.rgb*=1.+${v3(P.tone)}*n+${v3(P.stroke)}*gs;}`;}
 /** Road / paving: the whole comic treatment is this one line. */
 export function comicFlatGlsl(kind:'road'|'paving',amp:number){const [a,b,c]=COMIC_FLAT[kind];return `diffuseColor.rgb*=(1.+${kind==='road'?`${f(COMIC_FLAT.roadField)}*clamp(sin(vGT.x*.19+vGT.z*.07+sin(vGT.z*.13)*2.2)*6.,-1.,1.)`:`${f(amp)}*n`})*(1.+dot(gt.rgb-.5,${v3([a,b,c])}));`;}
 

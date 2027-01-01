@@ -8,7 +8,7 @@ import * as T from 'three';
  * texture is a two-cell atlas (football design | plain cover) and a per-instance attribute picks the cell, so it costs no
  * extra draw call and nothing runs once it has settled.
  */
-export type ManholeSite={x:number;z:number};
+export type ManholeSite={x:number;/** the street there: 0 but on the raised town */y?:number;z:number};
 const COVER_RADIUS=1,RIM_OUTER=1.22,COVER_Y=.034,OPEN_TIME=.6,OPEN_DISTANCE=2.35,SETTLE_TIME=.45;
 const TEXTURE_SIZE=128;
 
@@ -85,7 +85,7 @@ function rimGeometry(){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setAttribute('color',new T.Float32BufferAttribute(colors,3));return g;
 }
 
-export function createManholeCovers(sites:ManholeSite[]){
+export function createManholeCovers(places:readonly ManholeSite[]){const sites=places.map(p=>({x:p.x,y:p.y??0,z:p.z}));
  const root=new T.Group();root.name='manhole-covers';root.matrixAutoUpdate=false;
  const {map,bump}=bakeCoverTextures(),glintTexture=bakeGlintTexture();
  // Polygon offset keeps the flush discs stable above asphalt at parachute viewing distances.
@@ -110,27 +110,27 @@ export function createManholeCovers(sites:ManholeSite[]){
  const stats={writes:0},settling=new Map<number,number>();
  function writeCover(i:number,t:number){
   const s=sites[i],e=t>=1?1:1-(1-t)**3,lift=t>=1?0:Math.sin(Math.PI*Math.min(1,t))*.42,tilt=t>=1?0:Math.sin(Math.PI*Math.min(1,t))*.55,a=slide[i];
-  dummy.position.set(s.x+Math.cos(a)*e*OPEN_DISTANCE,COVER_Y+lift,s.z+Math.sin(a)*e*OPEN_DISTANCE);
+  dummy.position.set(s.x+Math.cos(a)*e*OPEN_DISTANCE,s.y+COVER_Y+lift,s.z+Math.sin(a)*e*OPEN_DISTANCE);
   dummy.rotation.set(0,-a,tilt);dummy.rotateY(e*.6);dummy.updateMatrix();covers.setMatrixAt(i,dummy.matrix);covers.instanceMatrix.needsUpdate=true;open[i]=t;stats.writes++;
  }
  // Closing: from the open spot back into the rim, eased out, with a small hop; ends flat, like writeCover(i,0).
  function writeSettle(i:number,t:number){
   const s=sites[i],e=1-(1-t)**3,a=slide[i],back=1-e,hop=t>=1?0:Math.sin(Math.PI*t)*.25;
-  dummy.position.set(s.x+Math.cos(a)*back*OPEN_DISTANCE,COVER_Y+hop,s.z+Math.sin(a)*back*OPEN_DISTANCE);
+  dummy.position.set(s.x+Math.cos(a)*back*OPEN_DISTANCE,s.y+COVER_Y+hop,s.z+Math.sin(a)*back*OPEN_DISTANCE);
   dummy.rotation.set(0,-a,0);dummy.rotateY(back*.6);dummy.updateMatrix();covers.setMatrixAt(i,dummy.matrix);covers.instanceMatrix.needsUpdate=true;stats.writes++;
  }
  const writeClosed=(i:number)=>writeSettle(i,1);
  // Collected: the cover eases back from its open spot into the rim (reverse of the opening) and shows the plain design.
  const plain=new Uint8Array(sites.length);
  function setPlain(i:number,on:boolean){if(!!plain[i]===on)return;plain[i]=on?1:0;plainAttr.setX(i,on?1:0);plainAttr.needsUpdate=true;stats.writes++;}
- sites.forEach((s,i)=>{dummy.position.set(s.x,0,s.z);dummy.rotation.set(0,slide[i],0);dummy.updateMatrix();rims.setMatrixAt(i,dummy.matrix);glints.setMatrixAt(i,zero);writeCover(i,0);});
+ sites.forEach((s,i)=>{dummy.position.set(s.x,s.y/* 0 but on the raised town (?shore=1): they lay under the asphalt there */,s.z);dummy.rotation.set(0,slide[i],0);dummy.updateMatrix();rims.setMatrixAt(i,dummy.matrix);glints.setMatrixAt(i,zero);writeCover(i,0);});
  rims.computeBoundingSphere();covers.computeBoundingSphere();stats.writes=0;
  // Glint instances start at zero scale, so a computed sphere would cull them; the mesh is hidden whenever none glint.
  glints.frustumCulled=false;
  let shown=0;
  function setGlint(i:number,on:boolean){
   if(!!glinting[i]===on)return;glinting[i]=on?1:0;shown+=on?1:-1;
-  if(on){const s=sites[i];dummy.position.set(s.x,.09,s.z);dummy.rotation.set(0,slide[i],0);dummy.updateMatrix();glints.setMatrixAt(i,dummy.matrix);}else glints.setMatrixAt(i,zero);
+  if(on){const s=sites[i];dummy.position.set(s.x,s.y+.09,s.z);dummy.rotation.set(0,slide[i],0);dummy.updateMatrix();glints.setMatrixAt(i,dummy.matrix);}else glints.setMatrixAt(i,zero);
   glints.instanceMatrix.needsUpdate=true;glints.visible=shown>0;stats.writes++;
  }
  return{root,stats,

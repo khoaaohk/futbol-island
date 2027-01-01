@@ -47,19 +47,20 @@ async function one(profile, kind) {
     const ok = [];
     if (res.welcome) ok.push(['welcome end to end', res.welcome.done]);
     if (kind === 'new') {
-      ok.push(['walk mode', res.start.mode === 'walk'], ['at the square spawn (public arrival ring 1.5-4 m)', Math.hypot(res.ready.x - SPAWN.x, res.ready.z - SPAWN.z) < 4.5 && res.ready.mode === 'walk'], ['on the ground', res.start.y < 1.5], ['ball at the feet', !!res.start.ball && Math.hypot(res.start.ball.x - res.start.x, res.start.ball.z - res.start.z) < 1.6 && res.start.ball.y < 1.2]);
+      const up = +(await ev(p, () => globalThis.__fiShore && globalThis.__fiShore.LEVEL || 0)) || 0;/* Jan 1 2027: the whole town stands higher on the new island (lib/town/shoreAll); every height below is over its ground */ res.up = up;
+      ok.push(['walk mode', res.start.mode === 'walk'], ['at the square spawn (public arrival ring 1.5-4 m)', Math.hypot(res.ready.x - SPAWN.x, res.ready.z - SPAWN.z) < 4.5 && res.ready.mode === 'walk'], ['on the ground', res.start.y - up < 1.5 && res.start.y - up > -.5], ['ball at the feet', !!res.start.ball && Math.hypot(res.start.ball.x - res.start.x, res.start.ball.z - res.start.z) < 1.6 && res.start.ball.y - up < 1.2]);
       // close the welcome if it is over the island, then walk with real keys
       await p.mouse.click(5, 300).catch(() => {}); await p.keyboard.down('ArrowUp'); await p.waitForTimeout(2200); await p.keyboard.up('ArrowUp'); await p.waitForTimeout(400);
       res.walked = await state(p); const d = Math.hypot(res.walked.x - res.start.x, res.walked.z - res.start.z); res.walkedM = +d.toFixed(1);
-      ok.push(['walks (keys)', d > 2 && res.walked.mode === 'walk' && res.walked.y < 1.5]);
+      ok.push(['walks (keys)', d > 2 && res.walked.mode === 'walk' && res.walked.y - up < 1.5]);
       await ev(p, () => window.__fi2.selectRide('jetpack')); await p.waitForTimeout(2500); res.jet = await state(p);
-      ok.push(['jetpack free at once', res.jet.mode === 'jetpack' && res.jet.y > 3]);
+      ok.push(['jetpack free at once', res.jet.mode === 'jetpack' && res.jet.y - up > 3]);
     } else ok.push(['jetpack arrival kept', res.start.mode === 'jetpack' && res.start.y > 10]);
     res.errors = w.errs.filter(e => !ENV_ERR.test(e)); ok.push(['0 page errors', !res.errors.length], ['nothing lost in view near the player', !!res.near && !res.near.__err && res.near.frames > 0 && !res.near.lost], ['no empty chunk slot in view', !res.empty || res.empty.__err || !res.empty.view]);
     res.checks = ok.map(([n, v]) => (v ? 'ok ' : 'FAIL ') + n); res.pass = ok.every(x => x[1]);
   } catch (e) { res.pass = false; res.err = String(e.message || e).slice(0, 200); }
   await b.close().catch(() => {});
-  console.log(`  ${profile} ${kind} ${res.pass ? 'PASS' : 'FAIL'} ${JSON.stringify({ ready: res.ready, start: res.start, walkedM: res.walkedM, jet: res.jet && res.jet.y, frame0: res.frame0, frames: res.frames, near: res.near && { inview: res.near.inview, lost: res.near.lost }, empty: res.empty && res.empty.view, blocks: res.blocks, obst: res.obstaclesNear, checks: res.checks, err: res.err, errors: res.errors && res.errors.slice(0, 3) })}`);
+  console.log(`  ${profile} ${kind} ${res.pass ? 'PASS' : 'FAIL'} ${JSON.stringify({ ready: res.ready, start: res.start, up: res.up, walkedM: res.walkedM, jet: res.jet && res.jet.y, frame0: res.frame0, frames: res.frames, near: res.near && { inview: res.near.inview, lost: res.near.lost }, empty: res.empty && res.empty.view, blocks: res.blocks, obst: res.obstaclesNear, checks: res.checks, err: res.err, errors: res.errors && res.errors.slice(0, 3) })}`);
   return res;
 }
 L.run('ground-start', async () => {

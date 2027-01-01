@@ -11,7 +11,7 @@ import {PIER_TARGET_SPOTS,PIER_TARGET_RADIUS,PIER_CHALLENGE_REWARD_ID,scorePierS
 import {creditOnce} from '../arcade/arcadeWallet';
 import {createLearnCoins,LEARN_COINS_EARNED} from './learnCoins';
 
-export const PIER_CHALLENGE_KEY='fi2-east-pier-challenge-v1';
+export {PIER_CHALLENGE_KEY} from './eastPier';import {PIER_CHALLENGE_KEY} from './eastPier';
 const SEA_Y=-.43;
 function readState():PierChallengeState{
  const blank={spot:0,hits:0,streak:0,best:0};

@@ -14,6 +14,7 @@
  *  - No timers, no rAF, no listeners but one keydown (E takes when the prompt shows). Far from every beach, update() is a few
  *    box tests. `?beach=0` turns it all off (A/B heat runs).
  */
+import {ANIMALS} from '../town/animals/gate';
 import * as T from 'three';
 import {createPickupGlints,GLINT_LIFT} from './pickupGlint';
 import {BEACH_ZONES,BEACHCOMB,beachFindById,zoneCandidates,spotOk,zoneSpots,localBeachDay,readBeach,writeBeach,recordFind,takenToday,promptLabel,findNote,beachStore,beachActions,
@@ -108,7 +109,7 @@ type Isle={job?:{list:BeachCandidate[];at:number;ok:BeachCandidate[]};island:Bea
 type Anim={spot:BeachSpot;mesh:T.Mesh;t:number;dur:number;mode:'basket'|'sea'|'look';from:T.Vector3};
 
 /** The beach finds' shared material (lag_warmmiss builds a stand-in with it). */
-export function beachFindsMaterial(){return new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true,flatShading:true,emissive:'#3a2a14',emissiveIntensity:.22});}
+export function beachFindsMaterial(){const m=new T.MeshLambertMaterial({color:'#ffffff',vertexColors:true,flatShading:true,emissive:'#3a2a14',emissiveIntensity:.22});ANIMALS.m?.findsMaterial(m);return m;}
 export function createBeachFinds(scene:T.Scene,ports:Ports){
  const now=ports.now??(()=>Date.now()),cue=(k:string)=>ports.cue?.(k);
  const root=new T.Group();root.name='beach-finds';scene.add(root);
@@ -139,14 +140,15 @@ export function createBeachFinds(scene:T.Scene,ports:Ports){
  function draw(isle:Isle){
   if(isle.mesh){isle.mesh.removeFromParent();isle.mesh.geometry.dispose();isle.mesh=null;}
   isle.day=day;isle.spots=isle.zones.flatMap(z=>zoneSpots(day,z,isle.valid[z.id]??[]));isle.ranges.clear();
+  const life=ANIMALS.m,alive:(number|string)[]=[];/* ?animals=1: crabs, hermit crabs, starfish and urchins move */
   const taken=new Set(takenToday(save,now())),pos:number[]=[],nor:number[]=[],col:number[]=[],m=new T.Matrix4();let at=0;
   for(const s of isle.spots){const f=beachFindById(s.find)!;
    // Taken today: gone, except a look-only urchin, which stays where it lives.
    if(taken.has(s.key)&&f.care!=='look')continue;
-   const parts=findParts(f.shape),n=appendParts(parts,spotMatrix(s,m),pos,nor,col);parts.forEach(p=>p.g.dispose());isle.ranges.set(s.key,[at,n]);at+=n;}
+   const parts=findParts(f.shape),n=appendParts(parts,spotMatrix(s,m),pos,nor,col);if(life)alive.push(s.x,s.z,f.shape,m.elements[0],m.elements[2],n,s.y);parts.forEach(p=>p.g.dispose());isle.ranges.set(s.key,[at,n]);at+=n;}
   stats.islands=isles.filter(i=>i.day).length;stats.spots=isles.reduce((n,i)=>n+i.spots.length,0);
   if(!at)return;
-  const g=geometryOf(pos,nor,col);(g.getAttribute('position') as T.BufferAttribute).setUsage(T.DynamicDrawUsage);
+  const g=geometryOf(pos,nor,col);(g.getAttribute('position') as T.BufferAttribute).setUsage(T.DynamicDrawUsage);life?.findsLife(g,alive);
   const mesh=new T.Mesh(g,mat);mesh.name=`beach-finds-${isle.island}`;mesh.castShadow=false;mesh.receiveShadow=false;mesh.matrixAutoUpdate=false;mesh.updateMatrix();root.add(mesh);isle.mesh=mesh;
  }
  /** A taken find leaves the merged mesh: its vertices collapse onto one point (no rebuild). */

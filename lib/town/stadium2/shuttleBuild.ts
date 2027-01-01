@@ -13,8 +13,8 @@
 // 50 m cell column x -150..-100 (`-3:<cz>`), so the road rides in the west tiles' packs (t-2_*), never in a town tile (t-1_*).
 import * as T from 'three';
 import {SHUTTLE,shuttleSAtZ,SHUTTLE_STOPS,SHUTTLE_XING,SHUTTLE_PLAZA_S,SHUTTLE_PLATFORM,SHUTTLE_NAME,SHUTTLE_ROAD,SHUTTLE_LINKS,SHUTTLE_EAST_STOP,shuttleAt,S2_SHUTTLE_ON} from './shuttleLine';
-import {RL,RL_S} from './roadLink';
-import {buildRoadLink,RL_NS} from './roadLinkBuild';
+import {RL,RL_S} from './roadLink';import {shore} from '../shoreAll/gate';
+import {buildRoadLink,RL_NS,footRamp} from './roadLinkBuild';
 import {groundLift,unlifted} from '../elevation';
 import {lampPost,LAMP_LENS} from '../lampPost';
 import {glowSpot} from '../comicProps';
@@ -176,7 +176,7 @@ function build(t:ShuttleTools):ShuttleStats{
    if(!plaza){/* round5-traffic "Paths and pavements": the town's 2 m on BOTH sides (RL.roadPave), the west one new (the lamps stand on it) */
     for(const [va,vb] of [[R.half,PV],[-PV,-R.half]] as const){soup(RL_PAVE,z).quad(off(s0,va,y0),off(s1,va,y1),off(s1,vb,y1),off(s0,vb,y0),under);
     {const c=[off(s0,va,0),off(s0,vb,0),off(s1,va,0),off(s1,vb,0)],xs=c.map(q=>q[0]),zs=c.map(q=>q[2]);t.surfaceAreas.push({kind:PAVING,x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}}
-    for(const v of [-PV,PV]){const a=off(s0,v,y0),b=off(s1,v,y1),c=off(s1,v,-.16),d=off(s0,v,-.16);soup('#a8a091',z).quad(a,b,c,d,inside);}}
+    for(const v of [-PV,PV]){const a=off(s0,v,y0),b=off(s1,v,y1),k=Math.sign(v),c=off(s1,v+k*footRamp(b[0],b[2]),-.16),d=off(s0,v+k*footRamp(a[0],a[2]),-.16);soup(shore()?RL_PAVE:'#a8a091',z).quad(a,b,c,d,inside);}}
    for(let c=Math.ceil((s0-1)/6)*6;c-1<s1;c+=6){if(c<RL_S.n+6||c>RL_S.s-6||(c+1>SHUTTLE_XING.s0&&c-1<SHUTTLE_XING.s1))continue;const da=Math.max(s0,c-1),db=Math.min(s1,c+1);if(db-da<.05)continue;
     paintRow(-RL.dash.w/2,RL.dash.w/2,(da-s0)/(s1-s0||1),(db-s0)/(s1-s0||1));}}
   else if(!inXing(sm))for(let d=Math.ceil(s0/DASH)*DASH;d<s1;d+=DASH){const da=d,db=Math.min(s1,d+DASH/2);if(db-da<.2)continue;const ya=top(lift(da)),yb=top(lift(db));

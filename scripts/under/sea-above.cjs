@@ -1,0 +1,40 @@
+// The sea from above, out of the very pieces a diver swims over: node scripts/bake-under.cjs above [dir]  ->  public/under/[dir/]above.bin (lib/graphics/seaMatch.ts reads it, ?seamatch=1).
+// One dot is 8 m, 290 x 190 of them. Three pictures one after the other, each dot as the step from the one before it (it packs to a third):
+//  1 tone   where in the sea's own scale of colours the place lies: the metres offshore whose colour belongs to this depth (/ 1.5). Scale: TONE.
+//  2 reef   how much of the ground is grown over with corals or is a big rock near the surface
+//  3 green  sea grass, turf and kelp
+// `dir` = pieces that replace the common ones (public/under/west ...): the picture follows them, nothing is written down by hand. Same input, same bytes.
+const fs=require('node:fs'),path=require('node:path');
+/** [metres of water, metres offshore]: the same share of the sea keeps each colour as when the colour came from the distance to the shore (audit of Dec 30 2026, 65,647 points). Never paler than 40 out at sea: the palest water belongs to the beaches. */
+const TONE=[[0,40],[4,42],[5,50],[6,62],[8,90],[10,115],[12,140],[14,168],[16,198],[20,246],[24,280],[28,312],[34,355],[38,380]],STEP=1.5,CELL=8;
+const toneOf=d=>{for(let i=1;i<TONE.length;i++)if(d<TONE[i][0]){const [a,b]=TONE[i-1],[c,e]=TONE[i];return b+(e-b)*(d-a)/(c-a);}return TONE[TONE.length-1][1];};
+/** Three to four metres of water off a beach. */
+const BANK_TONE=17;
+/** Far out the middle deep goes over into the open sea's dark, so the horizon keeps its band of blue and violet; near the shores the same depth stays softer. */
+const farOut=(t,d)=>t<=180?t:Math.min(380,t+75*sm(200,340,d)*sm(180,240,t));
+const sm=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);};
+const CORAL=new Set(['heap','bouquet','stag','table','tubes','fan','brain','lettuce','anemone','buds']),GREEN={grass:1.6,turf:1.6,kelp:9};
+/** What a full lawn on the ground counts, among the tufts that stand on it. */
+const LAWN=.9,/** How far (dots) the tone needs from one value to another: slow where the colour turns to navy (seaSurfText.ts k.z, 225 to 320), quick before and after. The Drop-off's dark ended on a crisp line in the air (Dec 31 2026). */WAY=[[150,0],[205,2.3],[305,10],[380,12]],bend=(l,a,b)=>v=>{for(let i=1;i<l.length;i++)if(v<=l[i][a]||i===l.length-1){const p=l[i-1],q=l[i];return p[b]+(q[b]-p[b])*(v-p[a])/(q[a]-p[a]);}},wayOf=bend(WAY,0,1),toneAt=bend(WAY,1,0);
+/** What the picture has to say for a green of strength v, `d` metres offshore: seaMatch.ts takes it times 3.9 and times its own share there. */
+const greenAt=(v,d,S)=>Math.min(1,1.3*v/(3.9*Math.max(.04,Math.min(1,(d-S[0])/(S[1]-S[0])))));
+/** `dir`: '' the live pieces, or a rule (i, j) => folder, the very one the diver's page asks (lib/under/coveBay.ts pieceDir). */
+function seaAbove(load,base,dir=''){const of=typeof dir==='function'?dir:()=>dir;
+ const Ti=load('lib/under/tile.ts'),R=load('lib/under/seaRegions.ts'),K=load('lib/under/kinds.ts'),G=load('lib/under/gardens.ts'),Y=load('lib/under/looks.ts'),SHORE=load('lib/graphics/seaMatch.ts').SHORE,L=load('lib/town/landmass.ts'),P=R.PIECE,g=R.GRID,n=P/CELL,w=(g.i1-g.i0+1)*n,h=(g.j1-g.j0+1)*n,X0=R.PIECE_X0+g.i0*P,Z0=R.PIECE_Z0+g.j0*P;
+ const tone=new Float32Array(w*h).fill(380),wet=new Uint8Array(w*h).fill(1),reef=new Float32Array(w*h),green=new Float32Array(w*h);
+ for(let j=g.j0;j<=g.j1;j++)for(let i=g.i0;i<=g.i1;i++){const own=path.join(base,'public/under',of(i,j),i+'_'+j+'.bin'),f=of(i,j)&&fs.existsSync(own)?own:path.join(base,'public/under',i+'_'+j+'.bin'),a=(i-g.i0)*n,b=(j-g.j0)*n;if(!fs.existsSync(f)){for(let v=0;v<n;v++)for(let u=0;u<n;u++){const x=X0+(a+u+.5)*CELL,z=Z0+(b+v+.5)*CELL;if(L.onLand(x,z))wet[(b+v)*w+a+u]=0;}continue;}
+  const q=fs.readFileSync(f),p=Ti.decodePiece(i,j,q.buffer.slice(q.byteOffset,q.byteOffset+q.length));
+  for(let v=0;v<n;v++)for(let u=0;u<n;u++){let s=0,c=0;const k=(b+v)*w+a+u;for(const e of [1,3,5,7])for(const o of [1,3,5,7]){const d=Ti.depthIn(p,p.x0+u*CELL+e,p.z0+v*CELL+o);if(d>.4){s+=d;c++;}/* the lawn that is painted on the ground itself (looks.ts dye) */green[k]+=p.dye[(Math.round((v*CELL+o)/p.step)*(p.n+1)+Math.round((u*CELL+e)/p.step))*Y.DYE+3]/255*LAWN/16;}if(c<4)wet[k]=0;else{tone[k]=s/c>R.SURF_DEPTH-.06&&s/c<R.SURF_DEPTH+.06?/* the level floor of the surf coast runs on to the end of the sea; the approved water by the deck (Dec 25) keeps its own scale there: by the distance to the shore */Math.max(40,L.distanceToShelfLand(p.x0+u*CELL+4,p.z0+v*CELL+4)):farOut(toneOf(s/c),L.distanceToShelfLand(p.x0+u*CELL+4,p.z0+v*CELL+4));}}
+  const t=p.things;for(let k=0;k<p.count;k++){const o=k*Ti.THING,kind=t.getUint8(o);if(kind===G.GARDEN)continue;const id=K.KINDS[kind].id,r=K.KINDS[kind].r*t.getUint8(o+12)*Ti.SCALE_STEP,m=(b+Math.min(n-1,Math.floor(t.getUint16(o+6,true)/65535*n)))*w+a+Math.min(n-1,Math.floor(t.getUint16(o+4,true)/65535*n));if(CORAL.has(id))reef[m]+=Math.PI*r*r/(CELL*CELL);else if(id in GREEN)green[m]+=GREEN[id]/(CELL*CELL);}}
+ /* soft: a mean over the wet dots round each one, `r` dots wide, `t` times; dry dots take their neighbours' value and give none */
+ const soft=(a,r,t)=>{let c=a;const on=Float32Array.from(wet);let W=on;for(let q=0;q<t;q++)for(const [dx,dz] of [[1,0],[0,1]]){const o=new Float32Array(w*h),O=new Float32Array(w*h);for(let z=0;z<h;z++)for(let x=0;x<w;x++){let s=0,m=0,l=0;for(let e=-r;e<=r;e++){const X=x+e*dx,Z=z+e*dz;if(X<0||Z<0||X>=w||Z>=h)continue;const k=Z*w+X;s+=c[k]*W[k];m+=W[k];l++;}o[z*w+x]=m>0?s/m:c[z*w+x];O[z*w+x]=m/l;}c=o;W=O;}return c;};
+ const /* 27 m soft: the floor's knolls, dots and thin ridges lay on the sea like a camouflage net */T=(a=>soft(tone,3,3).map((v,k)=>Math.min(v,a[k])))(soft(tone,2,3))/* a small mount keeps its light top: there 20 m */,R_=((a)=>{/* dark comes on slowly beside light: every dot at most so much darker (WAY) than the lighter ones round it (there and back, straight and slanting) */const o=a.slice(),q=Math.SQRT2;for(const s of [1,-1])for(let z_=0;z_<h;z_++)for(let x_=0;x_<w;x_++){const x=s>0?x_:w-1-x_,z=s>0?z_:h-1-z_,k=z*w+x;for(const [dx,dz,m] of [[-s,0,1],[0,-s,1],[-s,-s,q],[s,-s,q]]){const X=x+dx,Z=z+dz;if(X>=0&&X<w&&Z>=0&&Z<h&&wet[Z*w+X])o[k]=Math.min(o[k],toneAt(wayOf(Math.max(o[Z*w+X],150))+m));}}return o;})(T),M=soft(Float32Array.from(reef,v=>Math.min(1,v*2.2)),1,2),V=soft(Float32Array.from(green,v=>Math.min(1,v)),1,2),out=Buffer.alloc(12+w*h*3);
+ /* ?shore=1: the bank under the house on stilts (lib/under/homeBank.ts) is a small beach of its own, and its colour is a beach's where the water is as shallow: BANK_TONE metres offshore. Laid on after the smoothing, which would wash it out */
+ if(load('lib/town/shoreHills/gate.ts').cove()?.WEST){const H=load('lib/under/homeBank.ts');for(let k=0;k<w*h;k++){const x=X0+(k%w)*CELL,z=Z0+Math.floor(k/w)*CELL;let m=0,r=0;for(const a of [1,3,5,7])for(const b of [1,3,5,7]){m+=H.bankShare(x+a,z+b)/16;r+=H.bankReef(x+a,z+b)/16;}if(!m||!wet[k])continue;R_[k]+=(Math.min(R_[k],BANK_TONE)-R_[k])*m;M[k]+=(Math.min(1,r*1.5)-M[k])*m;}}
+ out.writeUInt16LE(w,0);out.writeUInt16LE(h,2);out.writeInt16LE(X0,4);out.writeInt16LE(Z0,6);out.writeUInt16LE(CELL,8);out.writeUInt16LE(STEP*100,10);
+ const rim=(x,z)=>sm(1,9,Math.min(x,z,w-1-x,h-1-z)),put=(l,at)=>{let was=0;for(let k=0;k<w*h;k++){const v=l(k,k%w,Math.floor(k/w));out[12+at*w*h+k]=(v-was)&255;was=v;}};
+ /* towards the picture's rim everything goes over into the open sea: past it the last dots repeat */
+ put((k,x,z)=>Math.round((380+(R_[k]-380)*rim(x,z))/STEP/2)*2,0);put((k,x,z)=>Math.round(M[k]*rim(x,z)*31)*8,1);put((k,x,z)=>Math.round((d=>greenAt(V[k],d,SHORE))(L.distanceToShelfLand(X0+(x+.5)*CELL,Z0+(z+.5)*CELL))*rim(x,z)*63)*4,2);return out;}
+/** The file as three planes again. */
+function readAbove(b){const w=b.readUInt16LE(0),h=b.readUInt16LE(2),n=w*h,at=i=>{const o=new Uint8Array(n);let v=0;for(let k=0;k<n;k++)o[k]=v=(v+b[12+i*n+k])&255;return o;};return{w,h,x0:b.readInt16LE(4),z0:b.readInt16LE(6),cell:b.readUInt16LE(8),step:b.readUInt16LE(10)/100,tone:at(0),reef:at(1),green:at(2)};}
+module.exports={seaAbove,readAbove,toneOf,TONE};

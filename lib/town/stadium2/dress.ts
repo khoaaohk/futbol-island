@@ -9,7 +9,7 @@ import {s2PlazaJoints__steps,PLAZA_JOINT,S2_COURT,S2_COURT_ON,FC_WALK,WALK_JOINT
 import {groundLift} from '../elevation';
 import {partTris,type Part,type LabelPart,type Group} from './parts';
 import {S2N,S2N_WARM,type S2Mark} from './night';import {S2C_DRESS} from './palette';
-import {s2Drain} from './standsParts';
+import {s2Drain} from './standsParts';import {FACE} from './faceGate';
 /** = mount.ts S2_GROUND_EPS (a box this close to the datum is built without its bottom; mount.ts imports this file). */
 const S2_GROUND_EPS=.07;
 /** night-N2 (NIGHT-SPEC N2): the glazing's own night mark (the panes between the lit ones: dim warm, never a black hole; entrances.ts lays
@@ -201,7 +201,7 @@ export function s2LawParts():Part[]{const P=s2Params(),B=LAW_BOARD,acc=new Map<s
 export function s2Dress():{parts:Part[];labels:LabelPart[]}{return s2Drain(s2Dress__steps());}
 /** w2b: the same build as a generator (yields per side and between its numbered blocks): identical output. */
 export function* s2Dress__steps():Generator<void,{parts:Part[];labels:LabelPart[]},unknown>{
- const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],C=DRESS_C,R=DRESS_RHYTHM,top=P.outer.top,floor=P.concourse.top;
+ const P=s2Params(),parts:Part[]=[],labels:LabelPart[]=[],C=DRESS_C,R=DRESS_RHYTHM,top=P.outer.top,floor=P.concourse.top,face1=!FACE.m;/* false with ?shore=1: the outside is face.ts's, so no piers, glass rows, sills and mullions here */
  const box=(group:Group,b:WBox,c:string,far=false)=>{if(b.w>1e-3&&b.d>1e-3&&b.y1-b.y0>1e-3)parts.push({kind:'box',group,far,box:b,c,id:'dress'});};
  // a piece on the face of side s: proud p (from the wall line out), along a0..a1, local heights h0..h1; split at the concourse line so
  // the part above it hides with the side's tall mesh
@@ -236,11 +236,11 @@ export function* s2Dress__steps():Generator<void,{parts:Part[];labels:LabelPart[
   for(const [a0,a1] of spans(-s.span,s.span,[...cuts,...storeCuts]))face(s,0,.22,a0,a1,0,.85,C.plinth);
   // 2. PIERS on a regular rhythm, full height; on the entrance face they stop at the concourse where the sign / partner frames hang
   const piers=s2PierLine(s.span);/* sign-centre */
-  for(const a of piers){if(inCut(a,cuts,1)||Math.abs(Math.abs(a)-s.span)<1e-6)continue;/* stadium-shape: none on the stand's ends (the corner's facade carries on) */const h0=inCut(a,storeCuts,.6)?P.store.sign.h1+.3:0,h1=east&&Math.abs(a)<signHalf+4.5?floor:top;
+  if(face1)for(const a of piers){if(inCut(a,cuts,1)||Math.abs(Math.abs(a)-s.span)<1e-6)continue;/* stadium-shape: none on the stand's ends (the corner's facade carries on) */const h0=inCut(a,storeCuts,.6)?P.store.sign.h1+.3:0,h1=east&&Math.abs(a)<signHalf+4.5?floor:top;
    face(s,0,R.pierProud,a-R.pierW/2,a+R.pierW/2,h0,h1,C.pier,false,h1>=top-1e-6/* week-W3: a full-height pier's top is buried in the coping (.5 proud, from top - .1) */);}
   // 3. GLAZING BANDS between the piers (the island's window colour): ground floor (not on the store recesses / passages), the upper
   //    concourse (not on the entrance face: the partner frames), and the light gap under the roof on every face
-  for(let k=0;k+1<piers.length;k++){const a0=piers[k]+R.pierW/2+.35,a1=piers[k+1]-R.pierW/2-.35,mid=(a0+a1)/2;
+  if(face1)for(let k=0;k+1<piers.length;k++){const a0=piers[k]+R.pierW/2+.35,a1=piers[k+1]-R.pierW/2-.35,mid=(a0+a1)/2;
    if(!inCut(mid,[...cuts,...storeCuts],R.bay/2))pane(s,.05,a0,a1,2.3,5.9,C.glaze);
    if(!east)pane(s,.05,a0,a1,11.6,13.8,C.glazeDark);
    pane(s,.05,a0,a1,18.4,21.4,C.glaze);// above the sign's frame (its top is 18.35 on the entrance face)
@@ -308,7 +308,7 @@ export function* s2Dress__steps():Generator<void,{parts:Part[];labels:LabelPart[
  //     HEAD line over it, as ONE run per straight side / band (round the cuts) and one per corner facet; a MULLION (front face only) in the
  //     middle of every straight-side pane; PIERS on the corners' gate facets (the joints either side of the gate, and above the portal's
  //     head). Vertex colour on the dress paint, quads not boxes (the faces you can see only): ~+1.1k triangles, 0 draws.
- yield;{const S=DRESS_SILL;
+ yield;if(face1){const S=DRESS_SILL;
   const quad=(g:Group,c:string,q:number[][],out:readonly number[],night?:S2Mark)=>{const e1=[q[1][0]-q[0][0],q[1][1]-q[0][1],q[1][2]-q[0][2]],e2=[q[2][0]-q[0][0],q[2][1]-q[0][1],q[2][2]-q[0][2]];
    const n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]],flip=n[0]*out[0]+n[1]*out[1]+n[2]*out[2]<0,order=flip?[0,2,1,0,3,2]:[0,1,2,0,2,3];
    parts.push((night?{kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress',night}:{kind:'mesh',group:g,far:false,c,pos:order.flatMap(i=>q[i]),id:'dress'}) as Part);};

@@ -43,6 +43,7 @@ import {goodById} from '../market/goods';
 import {fieldSurfaceHeight} from '../venues';
 import {drawnFloor} from '../drawnFloor';
 import {islandMarket} from './islandWallet';
+import {gardenOn} from '../garden/gate';import {gardenLift} from '../garden/lift';import {lateLift} from '../elevation';
 import {bakedTex} from '../texSource';
 /** Net hides once the pack has started opening into the jetpack (morph 0 = backpack, 1 = twin jet). */
 export const NET_HIDE_MORPH=.02;
@@ -102,6 +103,8 @@ export const FARM_STAND_SELL={x:611,z:-98.6,reach:2.8};
 export const emptyJobView=()=>EMPTY_VIEW;
 
 const floor=(x:number,z:number)=>drawnFloor(x,z,fieldSurfaceHeight(x,z));/* CONTACT-1: the ground as it is drawn */
+/** The practice wall's foot on the raised town (?shore=1; 0 without): its painted target, flash and hits go up with it. */
+const wallUp=()=>lateLift(REBOUND_WALL.x,REBOUND_WALL.z);
 const cue=(name:string,detail:string)=>{try{document.dispatchEvent(new CustomEvent(name,{detail}));}catch{}};
 /** Job action sounds (lib/audio/islandSound.ts 'fi2-job-cue': short tone/noise voices from the island kit, rate-limited). */
 const jobCue=(kind:string)=>cue('fi2-job-cue',kind);
@@ -174,8 +177,8 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
    else{parts.push({geometry:cyl,matrix:m4(d.x,dy+.45,d.z,0,.42,.9,.42),color:bin});parts.push({geometry:cyl,matrix:m4(d.x,dy+.92,d.z,0,.46,.06,.46),color:'#e9dfc0'});}}
  }
  // Painted target square on the practice wall and a standing box on the grass (static paint, no draw of its own).
- {const w=REBOUND_WALL,t=w.target,cx=t.x,zf=w.face+.012,mid=(t.bottom+t.top)/2,h=t.top-t.bottom,wd=t.halfWidth*2;
-  for(const yy of [t.bottom,t.top])parts.push({geometry:box,matrix:m4(cx,yy,zf,0,wd,.09,.02),color:'#ffd36c'});
+ {const w=REBOUND_WALL,t=w.target,up=wallUp(),cx=t.x,zf=w.face+.012,mid=up+(t.bottom+t.top)/2,h=t.top-t.bottom,wd=t.halfWidth*2;
+  for(const yy of [up+t.bottom,up+t.top])parts.push({geometry:box,matrix:m4(cx,yy,zf,0,wd,.09,.02),color:'#ffd36c'});
   for(const xx of [cx-t.halfWidth,cx+t.halfWidth])parts.push({geometry:box,matrix:m4(xx,mid,zf,0,.09,h,.02),color:'#ffd36c'});
   parts.push({geometry:box,matrix:m4(cx,mid,zf-.004,0,wd*.35,h*.35,.012),color:'#e76f51'});
   /* The old standing box is gone (Sep 30 2026): target shots are taken from a moving glowing circle (the job beacon's ring). */}
@@ -376,7 +379,7 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
    gear.lids=new T.InstancedMesh(g,std('#8a6a45'),def.targets.length);gear.lids.name='snack-crate-lids';gear.lids.frustumCulled=false;gear.lidTilt=def.targets.map(()=>-.35);group.add(gear.lids);paintLids(def);}
   if(def.kind!=='harvest'){gear.pulse=new T.Mesh(own(new T.RingGeometry(.42,.6,32)),own(new T.MeshBasicMaterial({color:'#ffffff',transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide})));gear.pulse.visible=false;gear.pulse.name='job-pulse';group.add(gear.pulse);}
   if(def.kind==='rebound'){const t=REBOUND_WALL.target;gear.flash=new T.Mesh(own(new T.PlaneGeometry(t.halfWidth*2,t.top-t.bottom)),own(new T.MeshBasicMaterial({color:'#ffe38a',transparent:true,opacity:0,depthWrite:false})));
-   gear.flash.position.set(t.x,(t.top+t.bottom)/2,REBOUND_WALL.face+.03);gear.flash.visible=false;gear.flash.name='rebound-target-flash';group.add(gear.flash);}
+   gear.flash.position.set(t.x,wallUp()+(t.top+t.bottom)/2,REBOUND_WALL.face+.03);gear.flash.visible=false;gear.flash.name='rebound-target-flash';group.add(gear.flash);}
   if(def.kind==='harvest')gear.harvest=createHarvestProps(def,group,own,floor,fx,jobCue);
   if(def.kind==='garden'){const b=new T.Group();b.rotation.order='YXZ';const wicker=std('#b88a4e');wicker.side=T.DoubleSide;
    const body=new T.Mesh(own(new T.CylinderGeometry(.17,.12,.16,10,1,true)),wicker),bottom=new T.Mesh(own(new T.CircleGeometry(.12,10)),wicker);bottom.rotation.x=-Math.PI/2;bottom.position.y=-.08;
@@ -505,7 +508,7 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
   if(reducedMotion){paintGarden();land();return;}
   fx.tween(isTreeSpot(s)?.4:.36,()=>{},()=>{paintGarden();(flyer.material as T.MeshStandardMaterial).color.set(col);flyer.visible=true;const b=gear.basket;
    const to=toBasket&&b&&b.visible?{x:b.position.x,y:b.position.y+.1,z:b.position.z}:{x:lastP.x,y:lastP.y+1.05,z:lastP.z};
-   fx.arc((x,y,z)=>flyer.position.set(x,y,z),{x:s.x,y:s.y,z:s.z},to,.15,.3,land);});}
+   fx.arc((x,y,z)=>flyer.position.set(x,y,z),{x:s.x,y:s.y+gardenLift(lateLift,s.x,s.z),z:s.z},to,.15,.3,land);});}
  /** Drop in crate: the basket tips forward and the produce tumbles into the garden crate. */
  function tipIntoCrate(def:JobDef){const d=def.deliver,b=gear.basket;jobCue('bag');tapHaptic();if(!d)return;const to={x:d.x,y:floor(d.x,d.z)+.65,z:d.z};
   const col=goodById(gear.basketGoods[gear.basketGoods.length-1]??'')?.color??'#e0413f';
@@ -566,8 +569,8 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
    }
    if(e.type==='return'&&def.kind==='carry'&&e.index!==undefined){boxBall(def,e.index);tapHaptic();}
    if(e.type==='deliver'){if(def.prop==='bug'||def.prop==='firefly'){if(!skipJarRelease)releaseJar(def);countBugShift(def.prop);}else unloadBag(def);}
-   if(e.type==='pass'){const w=lastWallTarget??{x:REBOUND_WALL.target.x,z:REBOUND_WALL.z};pulse(w.x,1,REBOUND_WALL.face+.05,'#ffffff',true,.8);jobCue('thunk');}
-   if(e.type==='shot'&&gear.flash){const f=gear.flash,mat=f.material as T.MeshBasicMaterial;f.visible=true;fx.tween(.55,k=>{mat.opacity=.85*(1-k);},()=>{f.visible=false;});pulse(REBOUND_WALL.target.x,(REBOUND_WALL.target.top+REBOUND_WALL.target.bottom)/2,REBOUND_WALL.face+.05,'#ffd36c',true,1.6);jobCue('ding');tapHaptic();}
+   if(e.type==='pass'){const w=lastWallTarget??{x:REBOUND_WALL.target.x,z:REBOUND_WALL.z};pulse(w.x,wallUp()+1,REBOUND_WALL.face+.05,'#ffffff',true,.8);jobCue('thunk');}
+   if(e.type==='shot'&&gear.flash){const f=gear.flash,mat=f.material as T.MeshBasicMaterial;f.visible=true;fx.tween(.55,k=>{mat.opacity=.85*(1-k);},()=>{f.visible=false;});pulse(REBOUND_WALL.target.x,wallUp()+(REBOUND_WALL.target.top+REBOUND_WALL.target.bottom)/2,REBOUND_WALL.face+.05,'#ffd36c',true,1.6);jobCue('ding');tapHaptic();}
    if(e.type==='call'){const spot=def.targets[0],flagUp=e.value===1,flag=task.flag;
     if(flag&&flagUp&&!reducedMotion){fx.tween(.3,k=>{flag.rotation.z=1.2*(1-ease.out(k));});}
     if(flagUp)jobCue('whistle');pulse(spot.x,floor(spot.x,spot.z)+.05,spot.z,run.right?'#6fd08c':'#e0613f',false,1.3);jobCue(run.right?'ding':'nope');tapHaptic();}
@@ -623,21 +626,24 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
  const fruit=new T.InstancedMesh(fruitGeometry,fruitMaterial,GARDEN_SPOTS.length);fruit.name='garden-produce';fruit.visible=false;fruit.frustumCulled=false;root.add(fruit);
  // One flying item for picks (shift and free): the garden's shared fruit geometry, hidden when idle (no draw).
  const flyer=new T.Mesh(fruitGeometry,keep(new T.MeshStandardMaterial({color:'#e0413f',roughness:.55})));flyer.name='garden-pick-flyer';flyer.visible=false;flyer.frustumCulled=false;root.add(flyer);
+ /* GARDEN (Dec 30 2026; ?garden=1): each good in its own shape instead of a ball; same spots, same rules. */let shapes:ReturnType<typeof import('../garden/produce').createProduce>|null=null,shapesGone=false;disposables.push({dispose:()=>{shapesGone=true;shapes?.dispose();}});
+ if(gardenOn())void import('../garden/produce').then(m=>{if(shapesGone)return;shapes=m.createProduce(GARDEN_SPOTS.map(s=>({...s,y:s.y+gardenLift(lateLift,s.x,s.z)/* the raised town */})));root.add(shapes.mesh);if(inGarden){paintGarden();shapes.mesh.visible=true;fruit.visible=false;}}).catch(()=>{});
  let gardenRefresh=0,inGarden=false,visitPicked=false,pickWait=0,lookedAt='';
  const gardenDef=jobById('garden-shift');
  /** A free pick (no shift) tells the character side too, so the same crouch / reach / head-shake poses play (jobMoves.ts). */
  const freeEvent=(e:JobEvent)=>{if(gardenDef&&!run)eventListeners.forEach(f=>f({...e,free:true},gardenDef));};
  function paintGarden(){if(!garden)garden=readGarden();const t=now(),c=new T.Color(),shift=run?.garden??null;
+  if(shapes){shapes.paint(GARDEN_SPOTS.map((s,i)=>(shift?shift.ripe[i]&&!shift.picked[i]:isRipe(s,garden!,t))?2:garden!.picked[s.id]?0:1));return;}
   // During a Garden shift the shift's own ripeness shows (spots made ripe so the shift can always be finished look ripe).
   GARDEN_SPOTS.forEach((s,i)=>{const picked=!!garden!.picked[s.id],ripe=shift?shift.ripe[i]&&!shift.picked[i]:isRipe(s,garden!,t),scale=ripe?1:picked?.4:.65;
-   fruit.setMatrixAt(i,m4(s.x,s.y,s.z,0,scale,scale,scale));c.set(ripe?goodById(s.good)?.color??'#e0413f':'#7fae4f');fruit.setColorAt(i,c);});
+   fruit.setMatrixAt(i,m4(s.x,s.y+gardenLift(lateLift,s.x,s.z),s.z,0,scale,scale,scale));c.set(ripe?goodById(s.good)?.color??'#e0413f':'#7fae4f');fruit.setColorAt(i,c);});
   fruit.instanceMatrix.needsUpdate=true;if(fruit.instanceColor)fruit.instanceColor.needsUpdate=true;}
  function updateGarden(p:{x:number;y:number;z:number}){
   const d=Math.hypot(p.x-GARDEN_CENTRE.x,p.z-GARDEN_CENTRE.z),inside=d<GARDEN_RANGE;
-  if(inside!==inGarden){inGarden=inside;fruit.visible=inside;visitPicked=false;if(inside){garden=readGarden();paintGarden();gardenRefresh=0;}else setView({garden:''});}
+  if(inside!==inGarden){inGarden=inside;fruit.visible=inside&&!shapes;if(shapes)shapes.mesh.visible=inside;visitPicked=false;if(inside){garden=readGarden();paintGarden();gardenRefresh=0;}else setView({garden:''});}
   if(!inside)return;
   gardenRefresh+=.1;if(gardenRefresh>=5){gardenRefresh=0;paintGarden();}
-  if(p.y>1.6){setView({garden:''});return;}
+  if(p.y-lateLift(p.x,p.z)/* ?shore=1: over the raised ground */>1.6){setView({garden:''});return;}
   // A Garden shift picks with its own Pick button and panel: no free picking (and no double pay) while it runs.
   if(run?.garden){setView({garden:''});return;}
   pickWait=Math.max(0,pickWait-.1);
@@ -767,7 +773,7 @@ export function createJobScene(scene:T.Scene,options:JobSceneOptions={}){
  function ballContact(x:number,y:number,z:number,mode:string){
   if(!run||run.def.kind!=='rebound'||mode!=='shot'||shotCounted)return;
   lastContact={x:Math.round(x*10)/10,y:Math.round(y*10)/10,z:Math.round(z*10)/10};
-  if(hitsReboundTarget(x,y,z,0)){shotCounted=true;applyEvents(reboundEvent(run,'shot'));}
+  if(hitsReboundTarget(x,y,z,wallUp())){shotCounted=true;applyEvents(reboundEvent(run,'shot'));}
  }
  // ---- Bug squad sets (Oct 20 2026 merge: one job, its targets follow the Time of day) ----
  /** The other set's run, put away while the time of day has the other set out (each set keeps its own progress within a shift). */

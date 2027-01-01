@@ -45,7 +45,7 @@ t('welding defaults on and honours both off switches',()=>{const S=loadTs('lib/l
 t('first-load hooks are inert while off (packWeld empty)',()=>{assert.deepEqual(Object.keys(L.packWeld),[]);
  const src=fs.readFileSync(path.join(base,'lib/town/prebuiltData.ts'),'utf8');assert.match(src,/function weldRun<R>\(q:R,ref:unknown\):R\{packWeld\.r\?\.\(/);
  assert.match(fs.readFileSync(path.join(base,'lib/town/islandPacksThree.ts'),'utf8'),/if\(c\.w\)c=packWeld\.f!\(c,m\);/);
- assert.match(fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),/const g=chunkToGeometry\(c,s\.meta\),old=s\.mesh\.geometry;/);});
+ assert.match(fs.readFileSync(path.join(base,'lib/town/prebuiltIsland.ts'),'utf8'),/let g=chunkToGeometry\(c,s\.meta\),meta=s\.meta;const old=s\.mesh\.geometry;/);});
 
 t('a capsule machine can use the same vertices for a prop reaction and its hide/show swap',()=>{
  const W=loadWeld(),ref={c:'machine'},meta={pieces:{starts:[0,4]}};

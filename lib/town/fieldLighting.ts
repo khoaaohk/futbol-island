@@ -4,11 +4,11 @@ import * as T from 'three';
 import {groundingOn,UPRIGHT_SINK} from './grounding';
 import type {PropSpec} from '../graphics/propReactions';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {VENUES,STADIUM_VENUE,FIELD_SURFACE_Y,type Format,type Venue} from './venues';
+import {VENUES,STADIUM_VENUE,FIELD_SURFACE_Y,type Format,type Venue,venueFloor} from './venues';
 import {MASTS} from './stadiumSeats';
 import {STADIUM} from './westParkLayout';
 import {STADIUM_NIGHT,setStadiumNight} from './stadiumNight';
-import {KNOCKOUT_ROOF} from '../games/rooftopKnockout';
+import {KNOCKOUT_ROOF} from '../games/rooftopKnockout';import {lateAlways} from './elevation';
 import {createPitchVisibility} from './pitchVisibility';
 import {nightWarmOn,installSpotGuard,poolVisible} from '../graphics/nightWarm';
 import {SoftBoxGeometry,puffLevel,softLow} from '../graphics/softBox';
@@ -39,8 +39,8 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  const owned:T.BufferGeometry[]=[],entries:FieldEntry[]=[],fixtures:T.Mesh[]=[];
  /** Kick reactions (lib/graphics/propReactions.ts): each post's vertex runs in the two merged fixture meshes. */
  const propSpecs:PropSpec[]=[];
- const roofRoot=new T.Group();roofRoot.name='rooftop-floodlights';roofRoot.position.set(KNOCKOUT_ROOF.x,KNOCKOUT_ROOF.height,KNOCKOUT_ROOF.z);scene.add(roofRoot);
- const roofVenue:LightingVenue={id:'knockout',name:'Rooftop Knockout',x:KNOCKOUT_ROOF.x,z:KNOCKOUT_ROOF.z,elevation:KNOCKOUT_ROOF.height,width:24,length:44,players:7,goalWidth:0,goalHeight:0,surface:'#6e9b67',shape:''};
+ const up=lateAlways(KNOCKOUT_ROOF.x,KNOCKOUT_ROOF.z),roofRoot=new T.Group();roofRoot.name='rooftop-floodlights';roofRoot.position.set(KNOCKOUT_ROOF.x,KNOCKOUT_ROOF.height+up,KNOCKOUT_ROOF.z);scene.add(roofRoot);
+ const roofVenue:LightingVenue={id:'knockout',name:'Rooftop Knockout',x:KNOCKOUT_ROOF.x,z:KNOCKOUT_ROOF.z,elevation:KNOCKOUT_ROOF.height,lift:up,width:24,length:44,players:7,goalWidth:0,goalHeight:0,surface:'#6e9b67',shape:''};
  for(const v of [...VENUES,roofVenue]){
   const root=v.id==='knockout'?roofRoot:roots.get(v.id)!,body:T.BufferGeometry[]=[],glass:T.BufferGeometry[]=[];
   const {height,side,posts}=fieldLightLayout(v);
@@ -93,7 +93,7 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
  const glowMaterial=new T.PointsMaterial({map:glowMap,size:18,sizeAttenuation:true,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
  const stadiumGlow=new T.Points(glowGeometry,glowMaterial);stadiumGlow.name='stadium-floodlight-glow';stadiumGlow.matrixAutoUpdate=false;stadiumGlow.visible=false;stadiumRoot.add(stadiumGlow);
  const stadiumMast=Math.abs(MASTS[0].x-STADIUM.x),stadiumEnd=Math.abs(MASTS[0].z-STADIUM.z);
- const stadiumEntry:FieldEntry={venue:{...STADIUM_VENUE,id:'stadium'},root:stadiumRoot,height:MAST_HEAD.y-.35-(STADIUM_VENUE.elevation??0),side:stadiumMast,reach:{x:stadiumMast-1,z:stadiumEnd-1},dayColor:new T.Color(),nightColor:new T.Color(),nightEmission:new T.Color()};
+ const stadiumEntry:FieldEntry={venue:{...STADIUM_VENUE,id:'stadium'},root:stadiumRoot,height:MAST_HEAD.y-.35-venueFloor(STADIUM_VENUE),side:stadiumMast,reach:{x:stadiumMast-1,z:stadiumEnd-1},dayColor:new T.Color(),nightColor:new T.Color(),nightEmission:new T.Color()};
  entries.push(stadiumEntry);
  /** In the bowl or on its doorstep (the stands, the concourse, the ring), at any seat height. */
  // Owner, Nov 13 2026: the floodlights went dark just outside the stadium and when flying over it. The pooled spots now stay on the
@@ -113,17 +113,17 @@ export function createFieldLighting(scene:T.Scene,roots:Map<string,T.Group>,surf
   // Projected corners can cross the near plane when walking on a large pitch.
   // Occupancy wins before camera scoring, with a wider exit margin to avoid edge flicker.
   if(player&&nearStadium(player,chosen===stadiumEntry?STADIUM_POOL_RANGE.leave:STADIUM_POOL_RANGE.enter))return stadiumEntry;
-  if(player)for(const entry of entries){if(entry===stadiumEntry)continue;const v=entry.venue,margin=entry===chosen?5:2;if(entry.root.visible&&Math.abs(player.y-((v.elevation??0)+FIELD_SURFACE_Y))<4&&Math.abs(player.x-v.x)<=v.width/2+margin&&Math.abs(player.z-v.z)<=v.length/2+margin)return entry;}
+  if(player)for(const entry of entries){if(entry===stadiumEntry)continue;const v=entry.venue,margin=entry===chosen?5:2;if(entry.root.visible&&Math.abs(player.y-(venueFloor(v)+FIELD_SURFACE_Y))<4&&Math.abs(player.x-v.x)<=v.width/2+margin&&Math.abs(player.z-v.z)<=v.length/2+margin)return entry;}
   let best:FieldEntry|undefined,bestScore=Infinity,currentScore=Infinity;
   camera.updateMatrixWorld();
-  for(const entry of entries){if(!entry.root.visible||entry===stadiumEntry)continue;const v=entry.venue,score=visibility(camera,v.x,(v.elevation??0)+FIELD_SURFACE_Y,v.z,v.width,v.length);if(entry===chosen)currentScore=score;if(score<bestScore){bestScore=score;best=entry;}}
+  for(const entry of entries){if(!entry.root.visible||entry===stadiumEntry)continue;const v=entry.venue,score=visibility(camera,v.x,venueFloor(v)+FIELD_SURFACE_Y,v.z,v.width,v.length);if(entry===chosen)currentScore=score;if(score<bestScore){bestScore=score;best=entry;}}
   return chosen&&currentScore<bestScore+.12?chosen:best;
  }
- function place(entry:FieldEntry){const v=entry.venue,y=(v.elevation??0)+entry.height;
-  if(oneSpot){const pitch:PoolPitch={x:v.x,z:v.z,ground:(v.elevation??0)+FIELD_SURFACE_Y,elevation:v.elevation??0,width:v.width,length:v.length,height:entry.height,reachX:entry.reach.x,reachZ:entry.reach.z,futsal:v.id==='futsal'};
+ function place(entry:FieldEntry){const v=entry.venue,y=venueFloor(v)+entry.height;
+  if(oneSpot){const pitch:PoolPitch={x:v.x,z:v.z,ground:venueFloor(v)+FIELD_SURFACE_Y,elevation:venueFloor(v),width:v.width,length:v.length,height:entry.height,reachX:entry.reach.x,reachZ:entry.reach.z,futsal:v.id==='futsal'};
    const o=singlePoolSpot(pitch),sp=spots[0];sp.position.set(o.px,o.py,o.pz);sp.target.position.set(o.tx,o.ty,o.tz);sp.angle=o.angle;sp.penumbra=o.penumbra;sp.decay=o.decay;sp.distance=o.distance;sp.target.updateMatrixWorld();
    strength=o.intensity;lightRoot.userData.format=v.id;return;}
-  for(let i=0;i<4;i++){const hand=i%2?1:-1,end=i<2?-1:1;spots[i].position.set(v.x+hand*entry.reach.x,y,v.z+end*entry.reach.z);spots[i].target.position.set(v.x-hand*v.width*.12,(v.elevation??0)+FIELD_SURFACE_Y,v.z-end*v.length*.12);spots[i].distance=Math.hypot(v.width,v.length)+entry.height+15;}
+  for(let i=0;i<4;i++){const hand=i%2?1:-1,end=i<2?-1:1;spots[i].position.set(v.x+hand*entry.reach.x,y,v.z+end*entry.reach.z);spots[i].target.position.set(v.x-hand*v.width*.12,venueFloor(v)+FIELD_SURFACE_Y,v.z-end*v.length*.12);spots[i].distance=Math.hypot(v.width,v.length)+entry.height+15;}
   strength=Math.pow(Math.hypot(entry.reach.x,entry.reach.z,entry.height),2)*.85*(v.id==='futsal'?.82:.5);lightRoot.userData.format=v.id;
  }
  return {propSpecs,

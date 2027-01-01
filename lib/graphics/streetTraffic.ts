@@ -168,6 +168,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
  };
  const overlapsCar=(car:typeof cars[number],other:typeof cars[number])=>{footprint(car,currentFootprint);footprint(other,otherFootprint);return vehicleOverlap(currentFootprint,otherFootprint)>0;};
  const canDrive=(car:typeof cars[number],x:number,z:number,yaw:number)=>{if(!truckGoalClear(x,z,yaw))return false;const nearby=drivingGrid.query(x,z,4).filter(o=>!trafficObstacles.has(o as typeof car.obstacle));for(const offset of TRUCK_PROBES)if(blocked(x+Math.sin(yaw)*offset,z+Math.cos(yaw)*offset,nearby,TRUCK_PROBE_R))return false;return trafficClear(car,x,z,yaw);};
+ const tipToGround=(g:T.Group)=>{if(elevationOn()||townDepthOn()/* the sunk carriageway (townDepth.ts) */){const up=groundLift(g.position.x,g.position.z);if(up!==0){const sx=Math.sin(g.rotation.y)*1.6,sz=Math.cos(g.rotation.y)*1.6;g.position.y+=up;g.rotation.x-=Math.atan2(groundLift(g.position.x+sx,g.position.z+sz)-groundLift(g.position.x-sx,g.position.z-sz),3.2);}}};
  function freeDrive(car:typeof cars[number],dt:number,drive:{x:number;z:number}|undefined,amount:number,reduced:boolean){
   car.freeDriven=true;
   let yaw=car.group.rotation.y;
@@ -180,6 +181,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   for(let i=0;i<steps;i++){const x=car.group.position.x+Math.sin(yaw)*distance/steps,z=car.group.position.z+Math.cos(yaw)*distance/steps;if(!canDrive(car,x,z,yaw)){car.driveSpeed=0;break;}car.group.position.x=x;car.group.position.z=z;}
   const pose=car.rampPose.update(car.group.position.x,car.group.position.z,yaw,dt);
   car.group.rotation.order='YXZ';car.group.rotation.y=yaw;car.group.rotation.x=pose.pitch;car.group.rotation.z=0;car.group.position.y=pose.height;
+  tipToGround(car.group);/* a driven or landed-on truck stands on the raised road like the others (it sank to 0 and trapped its rider under the asphalt) */
   if(!reduced&&rider.landingAge<.9){const t=rider.landingAge;car.group.position.y-=Math.sin(t*18)*Math.exp(-t*5)*.09;car.group.rotation.z=Math.sin(t*23)*Math.exp(-t*5)*.045;}
   seatBox(car,car.group.position.x,car.group.position.z,Math.sin(yaw),Math.cos(yaw));
   // Wheels turn and steer while driven too; the tail lamps brighten when the truck is held still.
@@ -300,7 +302,7 @@ export function createStreetTraffic(scene:T.Scene,obstacles:Obstacle[],roads:Tra
   }else if(car.pitch!==0||car.roll!==0)car.pitch=car.pitchV=car.roll=0;
   rotation.x=car.look.wheel.z=car.pitch;rotation.z=car.look.lamp.w=car.roll+wobble;position.y=lift;
   // Elevation (lib/town/elevation.ts; 0 after one comparison with the flag off): the vehicle stands on the raised road and tips to its grade.
-  if(elevationOn()||townDepthOn()/* the sunk carriageway (townDepth.ts) */){const g=groundLift(position.x,position.z);if(g!==0){const sx=Math.sin(rotation.y)*1.6,sz=Math.cos(rotation.y)*1.6;position.y+=g;rotation.x-=Math.atan2(groundLift(position.x+sx,position.z+sz)-groundLift(position.x-sx,position.z-sz),3.2);}}
+  tipToGround(car.group);
   car.speech.visible=car.crashAge<4.5;const data=car.group.userData;data.controlled=false;data.waiting=car.v<.05||visitor||junctionWaiting;data.roadFrom=car.from;data.roadTo=car.to;
  }}
  /** Day, sunset or night (Town calls it beside world.updateTrafficSignals): headlamps and tail lamps come on. Emissive only. */

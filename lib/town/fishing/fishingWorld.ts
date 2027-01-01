@@ -28,6 +28,7 @@ import {aimArea,aimPolar,clampAim,hotAt,hotspotSeed,planHotspots,quickCast,remem
 import {RARITY_GLOW} from './fishingDelight';
 import {fishOfTheDay} from './fishDaily';
 import {bakedTex} from '../texSource';
+import {boxNear,boxReach} from '../reach';
 /** Nov 14 2026 (come back tomorrow): the fish of the day's shadow glows faintly (glow 1: two small sparkles), a rare one keeps its own. */
 const fotdGlow=(f:{id:string;rarity:keyof typeof RARITY_GLOW})=>Math.max(RARITY_GLOW[f.rarity],fishOfTheDay(Date.now()).id===f.id?1:0);// Nov 7 2026 delight pass: sparkles round a rare catch (cosmetic)
 
@@ -245,7 +246,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  const standGlow=createBuildingGlow(standGlowRoot,8.4,17.4,4.7,'ferry');
  const kioskBoxes=FISH_SPOTS.map(s=>{const a=s.boat?boatBySpot(s.id)?.afloat:null;if(a)return new T.Box3(new T.Vector3(a.x0,-.4,a.z0),new T.Vector3(a.x1,3,a.z1));const k=kioskAt(s),g=STALL_TYPES[stallType(s.id)].glow,e=Math.max(1.2,Math.hypot(g.w,g.d)/2);return new T.Box3(new T.Vector3(k.x-e,0,k.z-e),new T.Vector3(k.x+e,Math.max(3.3,g.h+.3),k.z+e));});
  const standBox=new T.Box3(new T.Vector3(MARKET_STAND.x-3.8,0,MARKET_STAND.z-4.6),new T.Vector3(MARKET_STAND.x+3.8,5.1,MARKET_STAND.z+4.6));
- const hit=new T.Vector3(),anchor=new T.Vector3();
+ const anchor=new T.Vector3();
  let discoverSpot=-1,glowSpot=-1,hoverKind='',hoverSpot=-1,hoverUntil=0,bobbing=false,lastHover=-1;
  const rippleAge={t:0};
  // The moored Deep Sea Boats: each built only near it (one shared merged mesh), registering its aft deck as a landable floor.
@@ -261,17 +262,17 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
   // ---- Live fishing: the state machine drives the camera and the (swappable) visuals ----
   if(driver&&session)near=driver(c,near);
   const nearStand=c.onFoot&&c.canEnter&&Math.abs(c.x-MARKET_STAND.front.x)<4.2&&Math.abs(c.z-MARKET_STAND.z)<4.6;
-  // Desktop hover, like buildings: pointing at a post or the stall shows its prompt from a distance.
+  // Desktop hover, like buildings: pointing at a post or the stall shows its prompt from a few steps away (lib/town/reach.ts).
   let overSpot=-1,overStand=false;
   if(c.ray&&c.canEnter){
    let best=Infinity;
-   for(let i=0;i<kioskBoxes.length;i++)if(c.ray.ray.intersectBox(kioskBoxes[i],hit)){const d=hit.distanceToSquared(c.ray.ray.origin);if(d<best){best=d;overSpot=i;}}
-   if(c.ray.ray.intersectBox(standBox,hit)&&hit.distanceToSquared(c.ray.ray.origin)<best){overStand=true;overSpot=-1;}
+   for(let i=0;i<kioskBoxes.length;i++){const d=boxReach('fishing',c.ray.ray,kioskBoxes[i]);if(d<best){best=d;overSpot=i;}}
+   if(boxReach('fishing',c.ray.ray,standBox)<best){overStand=true;overSpot=-1;}
   }
   if(overSpot>=0){hoverKind='spot';hoverSpot=overSpot;hoverUntil=c.now+450;}else if(overStand){hoverKind='stand';hoverUntil=c.now+450;}
   const fishPrompt=c.ui<HTMLButtonElement>('[data-fish-enter]'),standPrompt=c.ui<HTMLButtonElement>('[data-market-enter]');
   const lingerSpot=!c.mobile&&c.canEnter&&(hoverKind==='spot'&&c.now<hoverUntil||!!fishPrompt?.matches(':hover'))?hoverSpot:-1;
-  const lingerStand=!c.mobile&&c.canEnter&&(hoverKind==='stand'&&c.now<hoverUntil||!!standPrompt?.matches(':hover'));
+  const lingerStand=!c.mobile&&c.canEnter&&(hoverKind==='stand'&&c.now<hoverUntil||!!standPrompt?.matches(':hover'))&&boxNear('fishing',standBox);
   let activeSpot=fishing?-1:near>=0?near:lingerSpot,activeStand=!fishing&&(nearStand||lingerStand);
   // What would show if nothing else held the HUD focus (lib/ui/hudStack.ts arbitrates; `blocked` is its answer).
   const wantsFish=activeSpot>=0&&activeSpot===near,wantsSell=!wantsFish&&activeStand,wantsDistance=wantsFish?nearD:wantsSell?(nearStand?Math.hypot(c.x-MARKET_STAND.front.x,c.z-MARKET_STAND.front.z):-1):Infinity;

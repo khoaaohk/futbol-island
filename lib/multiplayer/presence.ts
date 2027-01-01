@@ -114,7 +114,8 @@ export type LocalTrain = { train: number; seat: number; x: number; y: number; z:
   roof?: boolean };
 const riderOut = { q: 0, yaw: 0 };
 export type LocalPose = { x: number; y: number; z: number; facing: number; speed: number; mode: number; zone: number; warp: boolean; hidden: boolean; activity?: number; seat?: LocalSeat | null; train?: LocalTrain | null };
-export function fillLocalBody(st: LocalPoseState, l: LocalPose, body: PoseBody): PoseBody {
+/** `lift`: what the ground was raised at x, z (wireHeight.ts); taken off at the place that is SENT (a seat, a train, where a busy player stood). */
+export function fillLocalBody(st: LocalPoseState, l: LocalPose, body: PoseBody, lift?: (x: number, z: number) => number): PoseBody {
   const act = l.activity ?? NOT_BUSY, busy = act >= 0;
   let x = l.x, y = l.y, z = l.z, facing = l.facing, speedQ = Math.min(255, Math.round(l.speed * 4)), mode: number = l.mode, zone: number = l.zone, warp = l.warp;
   if (busy) {
@@ -135,6 +136,7 @@ export function fillLocalBody(st: LocalPoseState, l: LocalPose, body: PoseBody):
   }
   warp = warp || (st.lastX === st.lastX && Math.hypot(x - st.lastX, z - st.lastZ) > WARP_M);
   st.lastX = x; st.lastZ = z;
+  if (lift && zone !== Zone.Indoors) y -= lift(x, z);
   body[0] = Math.round(x * 10); body[1] = Math.round(y * 10); body[2] = Math.round(z * 10);
   body[3] = Math.round(((facing % TAU) + TAU) % TAU / TAU * 256) & 255;
   body[4] = speedQ; body[5] = mode as Mode; body[6] = zone as Zone;

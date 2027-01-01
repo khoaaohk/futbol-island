@@ -76,13 +76,17 @@ function shoreRaster(r){
  return {planes,w:NX,h:NZ,tris,objects,top:names.length,named:[...new Set(names.map(s=>s.replace(/\d+/g,'#')))]};
 }
 
+/** The bake for ?shore=1 takes the shore planes of the stadium's bake, made just before: the page lays the cove and the cliffs over that very map
+ *  (shoreHills, shoreWest patchShore), as with ?cove=1. A map made from the raised island would hold them twice. */
+function plainShore(){const root=path.join(base,'public/island'),id=JSON.parse(fs.readFileSync(path.join(root,'current-s2.json'),'utf8')).comic,out=path.join(root,id,'packs'),wi=JSON.parse(fs.readFileSync(require('./island-lists.cjs').indexFile(out),'utf8')),at=k=>{const f=wi.files[k].file;return zlib.gunzipSync(fs.readFileSync(f.startsWith('/')?path.join(base,'public',f):path.join(out,f)));};
+ const raw=at('town-shore'),s=JSON.parse(at('town').toString()).shore;return {planes:new Uint8Array(raw),w:s.w,h:s.h,tris:0,objects:0,top:0};}
 /** The town block: { block (JSON), shore planes, stats }. Runs Town's modules on r.world (mutates it: call after the world files are written). */
 function bakeTown(r,gameplaySha){
  const crm=require('./crMath.cjs'),un=crm.install(Math);// Chrome's Math for the decisions (the device rebuilds the floats with its own)
  try{
   const t0=Date.now(),c=townContext(r);const TB=c.L('lib/town/townBake.ts'),N=c.L('lib/graphics/islandNpcs.ts'),D=c.L('lib/town/npcDialogues.ts');
   const t1=Date.now(),npcs=N.createIslandNpcs(new T.Scene(),c.placement);const codes=Array.from(npcs.plan());const npcMs=Date.now()-t1;
-  const t2=Date.now(),shore=shoreRaster(r),shoreMs=Date.now()-t2;
+  const t2=Date.now(),shore=process.env.FI_SHORE==='1'?plainShore():shoreRaster(r),shoreMs=Date.now()-t2;
   // lag_shore (_recovery-nov20/SHORE-PREBAKE-DEC3.md): the finished shore field from these planes, with the device's own steps
   // (lib/graphics/islandShore.ts), rounded to a millimetre, then lossless (lib/graphics/shoreFieldCodec.ts); `src` ties it to the planes (their file's sha1)
   let shoreField=null,fieldMs=0;

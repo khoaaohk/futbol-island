@@ -114,7 +114,7 @@ void main(){vec3 d=normalize(vD);vec3 c;
  s.userData.nbEssential=true;
  for(const m of [a,b,s]){m.frustumCulled=false;group.add(m);}a.name='under-ceiling';b.name='under-top';s.name='under-water';a.renderOrder=5;s.renderOrder=10;b.renderOrder=20;b.scale.set(900,1,900);
  let sky:ReturnType<typeof createComicSky>|null=null,coast:ReturnType<typeof createCoast>|null=null,apart=false;const rim=new T.Color(ISLAND_SKY.horizon);
- return{group,
+ return{group,/** The sky and the top of the water in the colours of the hour (leapFx.ts reads them). */tops:uTop,
   /** The island's sky joins (its cloud picture is painted here, once: behind the still picture). */
   addSky(make:typeof createComicSky,clouds?:T.Texture|null){sky=make(rim,U.uSunDir.value.clone(),clouds);sky.mesh.layers.set(0);sky.mesh.renderOrder=9;sky.mesh.name='under-sky';sky.mesh.visible=false;group.add(sky.mesh);uSky.value=1;},
   /** The island on the horizon (coast.ts): the leap waits for it. */

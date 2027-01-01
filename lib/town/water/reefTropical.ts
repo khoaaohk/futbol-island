@@ -14,6 +14,7 @@ import {FOAM_M} from '../../graphics/islandSea';
 import {CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,WATER_UNIFORMS,clearWinNoise} from '../../graphics/waterSurface';
 import {UW_SURFACE,uwDepthAt} from '../fishing/underwater';
 import {distanceToLandableDeck} from '../landableDecks';
+import {cove} from '../shoreHills/gate';
 import {Shape,dice,rgb,type Paint,type V3} from '../../under/shapes';
 
 export const REEF={cell:9.2,map:256,floor:4.2,/** triangles of coral and grass: [desktop tier 0, phones and tier 1] */budget:[21700,7560] as const,/** west of the new stadium coast */west:908,/** see scatter: less coral west of x (phones); under `few` patches `each` triangles a patch and no fish */sparse:{x:-360,less:850,few:8,each:142},maxPieces:260,/** from here on a patch is one piece (m from a point a little before the eye) */off:[62,34] as const,/** the eye's way (m) after which the pieces are dealt anew */step:7,top:.42} as const;
@@ -228,7 +229,7 @@ export type ReefHost={group:T.Group;boostAt(x:number,z:number):{b:number;clear:b
 export function createTropicalReef(H:ReefHost){
  const S=SEA_SURF.m!.SEA_SURF_UNIFORMS,W=WATER_UNIFORMS,N=REEF.map,px=new Uint8Array(N*N*4),map=new T.DataTexture(px,N,N);map.magFilter=map.minFilter=T.LinearFilter;map.needsUpdate=true;
  const share={uSf:S.uSf,uFroth:froth(),uWaterTime:W.uWaterTime,uWaterDetail:W.uWaterDetail,uClearWin:CLEAR_WIN_UNIFORMS.uClearWin,uShore:W.uShore,uShoreBox:W.uShoreBox},uReefAt={value:new T.Vector2()},uSkin={value:reefSkin()};
- const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt,uSkin},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';
+ const bed=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle,uReefMap:{value:map},uReefAt,uSkin},vertexShader:BED_V(REEF.floor),fragmentShader:BED_F(REEF.floor)});bed.name='reef-bed';cove()?.sea?.bed(bed);
  const grown={value:0},coral=new T.ShaderMaterial({uniforms:{...share,uGrow:grown,uSkin,uSwimXZ:{get value(){return swimmer?.uSwimXZ.value??NOBODY;}},uSwimClear:{get value(){return swimmer?.uSwimClear?.value??0;}}},vertexShader:CORAL_V,fragmentShader:CORAL_F,vertexColors:true,side:T.DoubleSide});coral.name='reef-coral';
  const shoal=new T.ShaderMaterial({uniforms:{...share,uIsleTex:W.uIsleTex,uIsleBox:W.uIsleBox,uIsle:W.uIsle},vertexShader:SHOAL_V(REEF.floor),fragmentShader:SHOAL_F(REEF.floor),vertexColors:true,side:T.DoubleSide/* a sea fan, a sail, a hull are sheets */});shoal.name='reef-shoal';
  const meshes={} as Record<ReefKind,T.InstancedMesh>,tris={} as Record<ReefKind,number>,tall={} as Record<ReefKind,number>;
@@ -279,7 +280,9 @@ export function createTropicalReef(H:ReefHost){
   /** (cx, cz) = the window's middle; (ex, ez) = where the detail goes first: a little ahead of the player; spent = triangles others (turtles) already took. */
   scatter(f:Field,cx:number,cz:number,radius:number,row:number,ex=cx,ez=cz,spent=0){
    const c=REEF.cell,n=Math.ceil(radius/c)+1,ci=Math.round(cx/c),cj=Math.round(cz/c);list.length=0;px.fill(0);
-   for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){const p=get();if(!patchAt(f,i,j,p))continue;if(Math.hypot(p.x-cx,p.z-cz)>radius+6)continue;p.far=Math.hypot(p.x-ex,p.z-ez);list.push(p);}
+   const C=cove();
+   for(let j=cj-n;j<=cj+n;j++)for(let i=ci-n;i<=ci+n;i++){const p=get();if(!patchAt(f,i,j,p)||C?.sea?.onShelf(p.x,p.z,p.d))continue;if(Math.hypot(p.x-cx,p.z-cz)>radius+6)continue;p.far=Math.hypot(p.x-ex,p.z-ez);list.push(p);}
+   {const m=C?.sea?.more;/* ?cove=1, ?shore=1: patches where something grows below and the rule has none (shoreHills/moreReef.data.ts) */if(m)for(let q=0;q<m.length;q+=7){const x=m[q]/10,z=m[q+1]/10;if(Math.hypot(x-cx,z-cz)>radius+6)continue;const p=get(),t=m[q+4]/100;Object.assign(p,{x,z,a:m[q+2]/10,b:m[q+3]/10,c:Math.cos(t),s:Math.sin(t),fam:m[q+5],sort:m[q+6],d:f.distance(x,z),i:200+q/7,j:300,far:Math.hypot(x-ex,z-ez),done:0});list.push(p);}}
    list.sort((a,b)=>a.far-b.far);const x0=cx-N/2,z0=cz-N/2;for(const p of list)splat(p,x0,z0);uReefAt.value.set(x0,z0);map.needsUpdate=true;
    F0=f;row0=row;mid=cx;paid=spent;if(eye.y>0){ahead();E.copy(AT);}else E.set(ex,ez);deal();
   },

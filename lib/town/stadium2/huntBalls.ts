@@ -11,7 +11,7 @@
  * tests/stadium2-hunt.cjs checks each against the joined switch-on world: on the walk surface, not inside a collider, reached on
  * foot from the arrival square, >= 15 m from every other ball.
  */
-import {STADIUM_NAME} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
+import {stadiumUp} from '../shoreAll/gate';import {STADIUM_NAME} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
 export type S2HuntSpot={x:number;y:number;z:number;name:string;clue:string;detail:string;near:string};
 const near='A ball is resting here. Walk over to pick it up!';
 const N=`${STADIUM_NAME} · `;
@@ -58,4 +58,4 @@ export const S2_HUNT_BALLS:Readonly<Record<string,S2HuntSpot>>={
 };
 /** Every stadium ball moved to its new spot (no wall target: a loose ball). Anything not in the table is returned unchanged. */
 export function s2Balls<T extends {id:string;wall?:unknown}>(spots:T[]):T[]{
- return spots.map(s=>{const n=S2_HUNT_BALLS[s.id];if(!n)return s;const o={...s,...n,kind:'hidden',loose:true,stadium:true} as T;delete o.wall;return o;});}
+ const up=stadiumUp();return spots.map(s=>{const n=S2_HUNT_BALLS[s.id];if(!n)return s;const o={...s,...n,y:n.y+up,...(up&&n.x===-380?{x:-373.4}:{})/* the West Gate walk: beside the new steps, not on them */,kind:'hidden',loose:true,stadium:true} as T;delete o.wall;return o;});}

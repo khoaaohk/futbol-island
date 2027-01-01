@@ -13,7 +13,7 @@
  * Teaching (AGENTS.md): every find has a true sea fact and a football tip (a coaching point or a Law of the Game); the welfare rule
  * ("only take empty shells") is taught on the first living animal.
  */
-import {SHORE_SAND,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,onIsland,distanceToShore} from './shoreline';
+import {SHORE_SAND,NORTH_BEACH_UMBRELLAS,NORTH_BEACH_PATHS,onIsland,distanceToShore} from './shoreline';import {cove} from './shoreHills/gate';import {lateAlways} from './elevation';
 import {CAY_SAND,CAY_HUTS,CAY_HUT_RADIUS,onCay,onCourtBeach,onCauseway,distanceToCayShore} from './coralCay';
 import {SUMMIT_CENTER,SUMMIT_PATHS,SUMMIT_PATH_WIDTH,SUMMIT_VISUAL_DROP,SANDBAR_PATH,sandbarHalfWidth,beachPoint,summitGround,summitSlope,onSummitIsle,onSummitSandbar,distanceToSummitShore,type IslePoint} from './summitIsle';
 import {FISH_SPOTS} from './fishing/fishSpots';
@@ -143,7 +143,7 @@ export function zoneCandidates(zone:BeachZone):BeachCandidate[]{
  const out:BeachCandidate[]=[],push=(x:number,z:number,y:number,k:number,sx:number,sz:number)=>{const l=Math.hypot(sx,sz)||1;out.push({key:`${zone.id}:${k}`,zone:zone.id,x:Math.round(x*100)/100,z:Math.round(z*100)/100,y,sx:sx/l,sz:sz/l});};
  if(zone.id==='north-beach'||zone.id==='south-beach'){
   SHORE_SAND.forEach((s,i)=>{const north=s.outer.z< -195,south=s.outer.z>110&&s.outer.x<55;if(zone.id==='north-beach'?!north:!south)return;
-   BANDS.forEach((f,b)=>{const p=lerp(s.outer,s.inner,f+(i%2?.04:-.04));push(p.x,p.z,SAND_Y,i*3+b,s.outer.x-s.inner.x,s.outer.z-s.inner.z);});});
+   BANDS.forEach((f,b)=>{const p=lerp(s.outer,s.inner,f+(i%2?.04:-.04));push(p.x,p.z,SAND_Y+(cove()?.coveGround(p.x,p.z)??0)+lateAlways(p.x,p.z)/* ?cove=1, ?shore=1: the raised shore */,i*3+b,s.outer.x-s.inner.x,s.outer.z-s.inner.z);});});
  }else if(zone.id==='cay-beach'){
   CAY_SAND.forEach((s,i)=>{if(i%2)return;BANDS.forEach((f,b)=>{const p=lerp(s.outer,s.inner,f*.9);push(p.x,p.z,SAND_Y,i*3+b,s.outer.x-s.inner.x,s.outer.z-s.inner.z);});});
  }else if(zone.id==='summit-beach'||zone.id==='summit-coves'){
@@ -173,7 +173,7 @@ export function onBeachSand(c:Pick<BeachCandidate,'zone'|'x'|'z'>):boolean{
  if(FISH_SPOTS.some(s=>Math.hypot(s.x-x,s.z-z)<BEACHCOMB.fishClear))return false;
  switch(c.zone){
   case 'north-beach':case 'south-beach':
-   if(!onIsland(x,z)||distanceToShore(x,z)<WATER_CLEAR)return false;
+   if(!onIsland(x,z)||distanceToShore(x,z)<WATER_CLEAR||cove()?.firm(x,z))return false;
    if(NORTH_BEACH_UMBRELLAS.some(u=>Math.hypot(u.x-x,u.z-z)<2.6))return false;
    if(NORTH_BEACH_PATHS.some(p=>Math.abs(p.x-x)<p.w/2+1.2&&Math.abs(p.z-z)<p.d/2+1.2))return false;
    return true;

@@ -261,8 +261,8 @@ assert.equal(Q.quizFeedbackText('Look again: the defender has moved toward the b
  for(const id of ['catch-fish','island-job','sell-rosa'])assert(paid.has(id),id+' pays like the other effort items (5 coins + a pick)');
  for(const id of ['visit-cay','walk-jetty','enter-konbini','visit-museum','visit-stadium'])assert(!paid.has(id),id+' is a visit: ticks off, pays nothing (same rule as visiting a field)');
  // Existing saves count, from the stores' own keys.
- const keys={fish:'lib/town/fishing/fishingCore.ts:FISHBOOK_STORAGE_KEY',job:'lib/town/jobs/jobEconomy.ts:JOBS_STORAGE_KEY',sold:'lib/town/market/market.ts:MARKET_STORAGE_KEY',jetty:'lib/town/eastPierChallenge.ts:PIER_CHALLENGE_KEY',konbini:'lib/konbini/foodStore.ts:KONBINI_COLLECTION_KEY'};
- for(const [k,ref] of Object.entries(keys)){const [file,name]=ref.split(':');const m=read(file).match(new RegExp(`export const ${name}='([^']+)'`));assert(m,ref);assert.equal(A.SAVE_EVIDENCE_KEYS[k],m[1],k+' evidence key matches '+ref);}
+ const keys={fish:'lib/town/fishing/fishingCore.ts:FISHBOOK_STORAGE_KEY',job:'lib/town/jobs/jobEconomy.ts:JOBS_STORAGE_KEY',sold:'lib/town/market/market.ts:MARKET_STORAGE_KEY',jetty:'lib/town/eastPier.ts:PIER_CHALLENGE_KEY',konbini:'lib/konbini/foodStore.ts:KONBINI_COLLECTION_KEY'};
+ for(const [k,ref] of Object.entries(keys)){const [file,name]=ref.split(':');const m=read(file).match(new RegExp(`export const (?:[^;\\n]*,)?${name}='([^']+)'`));assert(m,ref);assert.equal(A.SAVE_EVIDENCE_KEYS[k],m[1],k+' evidence key matches '+ref);}
  const saves={'fi2-fishbook-v1':'{"version":1,"species":{},"total":2}','fi2-island-jobs-v1':'{"lifetime":{"leaf-rake":1}}','fi2-market-v1':'{"sales":1}','fi2-east-pier-challenge-v1':'{"spot":0,"hits":3}','fi2-konbini-collection-v1':'{"version":1,"items":{"onigiri":5},"rewards":[]}'};
  same(A.evidenceFromSaves(k=>saves[k]??null),{fish:true,job:true,sold:true,jetty:true,konbini:true});
  same(A.evidenceFromSaves(()=>null),{},'a fresh save shows nothing done');

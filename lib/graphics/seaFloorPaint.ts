@@ -10,6 +10,7 @@ import * as T from 'three';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {WATER_UNIFORMS,clearWinNoise} from './waterSurface';
 import {reefPlanAt} from './reefPlan';
+import {cove} from '../town/shoreHills/gate';
 import {patchAt,type Patch} from '../town/water/reefTropical';
 type Field={distance(x:number,z:number):number;lift(x:number,z:number):number};
 const sm=(a:number,b:number,v:number)=>{const t=Math.min(1,Math.max(0,(v-a)/(b-a)));return t*t*(3-2*t);};
@@ -45,5 +46,6 @@ export function paintSeaFloor(field:Field,was:T.Texture,data:Uint16Array,turn:(g
  // both are let go when the floor is painted: with them went 5 MB of work arrays that the clean-up below kept for the whole visit
  let own:Uint16Array|null=data.slice(),step:(()=>boolean)|null=floorSteps(own,w,h,B.x,B.y,B.z/w,field);
  const go=(ms:number)=>{if(gone||ms<0||!step||!own||U.value!==was){own=step=null;return;}const t=performance.now();let done=false;while(!done&&performance.now()-t<ms)done=step();if(!done){turn(go);return;}
+  cove()?.sea?.mark(own,w,h,B.x,B.y,B.z/w,T.DataUtils.toHalfFloat,T.DataUtils.fromHalfFloat,field.distance);
   const n=made=new T.DataTexture(own,w,h,T.RGBAFormat,T.HalfFloatType);n.magFilter=n.minFilter=T.LinearFilter;n.generateMipmaps=false;n.name='island-shore-field-floor';n.needsUpdate=true;releaseAfterUpload(n);U.value=n;was.dispose();own=step=null;};
  turn(go);return()=>{gone=true;own=step=null;made?.dispose();};}

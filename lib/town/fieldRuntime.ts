@@ -33,7 +33,7 @@ import {createBallReset} from './ballReset';
 import {createGoalReplay,replaysEnabled,type GoalReplay} from './goalReplay';
 import {MatchSim,ROLE_MOVEMENT} from './match/matchSim';
 import {maxTurnRate,createControlState,stepControl,settlePace,MOTION} from './match/matchMotion';
-import {VENUES,LIVE_VENUES,BEACH_TOUCHLINE_FLAGS_Y,liveWorldX,liveWorldZ,liveWorldYaw,liveFieldPoint,type Venue,type LiveVenue,type LiveFormat} from './venues';
+import {VENUES,LIVE_VENUES,BEACH_TOUCHLINE_FLAGS_Y,liveWorldX,liveWorldZ,liveWorldYaw,liveFieldPoint,type Venue,type LiveVenue,type LiveFormat,venueFloor} from './venues';
 import {quizOutcomeStep,quizAnswerRevealed,lessonPositions,lessonVisualFrame,lessonStepSeconds,loftPeak,type FieldSession} from './formatLessons';
 import {lagOn} from '../lagSwitches';
 import {stadiumWatched} from './stadiumLag';
@@ -84,7 +84,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const ballMap=createMatchBallTexture(),ballGeo=new T.SphereGeometry(.19,16,12),ballMat=new T.MeshStandardMaterial({color:'#ffffff',map:ballMap,roughness:.85});
  const lineMaterial=new T.LineBasicMaterial({color:'#e9c66d'}),lineGeometry=new T.BufferGeometry(),line=new T.LineSegments(lineGeometry,lineMaterial);scene.add(line);const linePositions=new T.Float32BufferAttribute(new Float32Array(1536),3);lineGeometry.setAttribute('position',linePositions);line.frustumCulled=false;
  // The four island pitches plus the Coral Cay beach court (LIVE_VENUES): one pooled rig set, clock and sim per venue.
- const entries:Entry[]=LIVE_VENUES.map((venue,i)=>{const root=new T.Group();root.name='match-'+venue.id;root.position.y=venue.elevation??0;scene.add(root);const ball=new T.Mesh(ballGeo,ballMat);ball.castShadow=true;root.add(ball);const ballReset=createBallReset(root,ball,ballMat);const sim=new MatchSim(270+i*41,venue.id);sim.windupScale=liveGameSpeed(venue.id);sim.receiveSettle=settlePace(venue.width,liveGameSpeed(venue.id));return {humans:new Map(),slotDress:new Map(),benchPool:[],choreo:createChoreo(venue.yaw??0),comboView:createComboView(venue.yaw??0),liveFrame:createLiveFieldFrame(venue.id),clock:createMatchUpdateClock(),venue,root,sim,rigs:new Map(),ball,label:new Map(),lastLesson:'',effects:createMatchEffects(root,venue),ballPhysics:createLiveBallPhysics(liveGameSpeed(venue.id),venue,venue.sand?SAND_RESTITUTION:undefined),ballSound:createLiveBallSound(venue,liveGameSpeed(venue.id)),ballReset};});
+ const entries:Entry[]=LIVE_VENUES.map((venue,i)=>{const root=new T.Group();root.name='match-'+venue.id;root.position.y=venueFloor(venue);scene.add(root);const ball=new T.Mesh(ballGeo,ballMat);ball.castShadow=true;root.add(ball);const ballReset=createBallReset(root,ball,ballMat);const sim=new MatchSim(270+i*41,venue.id);sim.windupScale=liveGameSpeed(venue.id);sim.receiveSettle=settlePace(venue.width,liveGameSpeed(venue.id));return {humans:new Map(),slotDress:new Map(),benchPool:[],choreo:createChoreo(venue.yaw??0),comboView:createComboView(venue.yaw??0),liveFrame:createLiveFieldFrame(venue.id),clock:createMatchUpdateClock(),venue,root,sim,rigs:new Map(),ball,label:new Map(),lastLesson:'',effects:createMatchEffects(root,venue),ballPhysics:createLiveBallPhysics(liveGameSpeed(venue.id),venue,venue.sand?SAND_RESTITUTION:undefined),ballSound:createLiveBallSound(venue,liveGameSpeed(venue.id)),ballReset};});
  /** The walking ball's kick / bounce / receive sounds for the live ball (Town wires islandSound.ball; null = silent). */
  let ballSoundPlay:LiveBallSoundPlay|null=null;
  const stats={ticks:0,visiblePlayers:0,culledPlayers:0,skippedPoses:0,rigs:0,matchTime:0,dormant:0,idlePlayers:0,idleStadium:false};let playerCulling=true;
@@ -187,7 +187,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  // solo, the sim holds (no clock); shared, the match runs on underneath at real time.
  const rp=!teaching&&e.replay&&e.humans.has(OWN)&&e.replay.step(active?dtIn:0,!!e.puppet||e.humans.size>1,reduced,e.sim.goalHold,e.puppet?e.puppet.restart:e.sim.isRestart)?e.replay:null;
  const dt=rp?dtIn*rp.rate:dtIn;
- sphere.center.set(v.x,1+(v.elevation??0),v.z);sphere.radius=Math.hypot(v.width,v.length)/2+2;
+ sphere.center.set(v.x,1+venueFloor(v),v.z);sphere.radius=Math.hypot(v.width,v.length)/2+2;
  const visible=(!viewingFormat||v.id===viewingFormat)&&(!session||!!teaching)&&(frustum.intersectsSphere(sphere)||!!broadcastView.frustum?.intersectsSphere(sphere))&&(!!viewingFormat||camera.position.distanceTo(sphere.center)<240);// + the stadium's broadcast feed camera (broadcastView.ts)
  // Nearby matches remain responsive to island ball hits, even just outside the view.
  const camDistance=camera.position.distanceTo(sphere.center);
@@ -206,7 +206,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  // lag_matchidle (Dec 2 2026, lib/town/stadiumLag.ts; default ON since Dec 2 verify, &lag_matchidle=0 off): the stadium's match while nobody watches it (the player outside
  // the bowl or the pitch out of the main view; never joined / viewing / a lesson): its sim steps at the far fields' 10 Hz and its
  // players count as idlePlayers, not visiblePlayers, so they no longer hold Town's 20 fps standing rest at 30 fps.
- const idleStadium=lagIdle&&v.id==='stadium'&&!teaching&&!!focus&&!stadiumWatched({x:focus.x,z:focus.z,pitchInView:frustum.intersectsSphere(sphere),joined:e.humans.size>0,viewing:viewingFormat===v.id,camAbove:camera.matrixWorld.elements[13]-(v.elevation??0)});
+ const idleStadium=lagIdle&&v.id==='stadium'&&!teaching&&!!focus&&!stadiumWatched({x:focus.x,z:focus.z,pitchInView:frustum.intersectsSphere(sphere),joined:e.humans.size>0,viewing:viewingFormat===v.id,camAbove:camera.matrixWorld.elements[13]-venueFloor(v)});
  if(idleStadium)stats.idleStadium=true;else if(e.idle){e.clock.drop();/* watched again: full rate from the drawn state, no catch-up step */}
  e.idle=idleStadium;
  const immediate=!idleStadium&&(visible||viewingFormat===v.id||camDistance<sphere.radius+45||e.humans.size>0);
@@ -364,19 +364,19 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const protesting=!teaching&&!stunned&&collisionPaused.has(v.id);
  if(protesting){if(collisionHit)motion.facing=Math.atan2(collisionHit.x-px,collisionHit.z-pz);motion.backpedal=motion.brake=motion.plant=0;motion.stance=undefined;motion.kick=undefined;motion.receive=undefined;motion.dribbling=false;}
  // Gate posing with the same generous shadow bounds used for drawing.
- playerView.center.set(px+1.5,(v.elevation??0)+1.5,pz-1);playerView.radius=7+Math.max(0,v.elevation??0)*2;
+ playerView.center.set(px+1.5,venueFloor(v)+1.5,pz-1);playerView.radius=7+Math.max(0,venueFloor(v))*2;
  // Live-match cost part 2 (matchcast): the exact test replaces the generous sphere: drawn when the body or its shadow can be in
  // the view; casts only when the shadow can (castsVisible); the feed's own players are posed for the feed (lod.on: far body only).
  let mainIn=true,casts=true,feedIn=false;const worn=e.slotDress.has(token.id);
  const exact=lod.cast&&playerCulling&&!teaching&&!worn;
- if(exact){const ground=v.elevation??0;body.center.set(px,ground+PLAYER_BODY.y,pz);body.radius=PLAYER_BODY.r;const bodyIn=frustum.intersectsSphere(body);
+ if(exact){const ground=venueFloor(v);body.center.set(px,ground+PLAYER_BODY.y,pz);body.radius=PLAYER_BODY.r;const bodyIn=frustum.intersectsSphere(body);
   feedIn=!!broadcastView.frustum?.intersectsSphere(body);const c=castsVisible(px,ground,pz,!!broadcastView.frustum);
   casts=c===null?frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView):c;
   mainIn=bodyIn||casts||!lod.on&&feedIn;}
  else if(lod.on&&playerCulling&&!teaching&&!worn){mainIn=frustum.intersectsSphere(playerView);feedIn=!!broadcastView.frustum?.intersectsSphere(playerView);}
  const inView=!playerCulling||!!teaching||worn&&e.sim.humans.has(token.id)||((exact||lod.on)&&!worn?mainIn||feedIn:frustum.intersectsSphere(playerView)||!!broadcastView.frustum?.intersectsSphere(playerView));
  if(!inView&&!stunned&&!protesting&&!reception&&!motion.kick&&!motion.dribbling){
-   rig.root.position.set(px,(v.elevation??0)+.105,pz);rig.root.userData.poseSkipped=true;stats.skippedPoses++;stats.culledPlayers++;if(worn)rig.root.visible=false;continue;
+   rig.root.position.set(px,venueFloor(v)+.105,pz);rig.root.userData.poseSkipped=true;stats.skippedPoses++;stats.culledPlayers++;if(worn)rig.root.visible=false;continue;
  }
  motion.resumePose=!!rig.root.userData.poseSkipped;rig.root.userData.poseSkipped=false;
  // Ball attention is selective: receivers/carriers, or focused teaching actors.
@@ -387,7 +387,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
  const holdLivePose=!teaching&&!stunned&&!protesting&&rig.root.userData.liveMotion&&(!active||isPaused(v.id));
  if(!holdLivePose)rig.update(px,pz,active&&!stunned&&(teaching?teachingPoseAdvances(teaching,outcomeStep):(!isPaused(v.id)||protesting&&!paused.has(v.id)&&!hoverPaused.has(v.id)))?dt:0,poseClock,reduced,motion);
  if(e.names?.size&&!teaching){const nm=e.names.get(token.id);if(nm){const s=label(e,'f:'+nm.id,nm.name,token.home);/* one tag per friend: it goes along when he switches players */s.position.set(rig.root.position.x,2.55,rig.root.position.z);s.visible=inView;}}// a friend's name tag (party nickname only)
- rig.root.userData.posed=true;rig.root.userData.poseClock=poseClock;rig.root.userData.contactSide=motion.kickSide??1;rig.root.userData.teachingMotion=teaching?motion:undefined;rig.root.userData.liveMotion=!teaching?motion:undefined;rig.root.position.y=(v.elevation??0)+.105;if(!teaching)reactions?.apply(hitId,rig.root,false);
+ rig.root.userData.posed=true;rig.root.userData.poseClock=poseClock;rig.root.userData.contactSide=motion.kickSide??1;rig.root.userData.teachingMotion=teaching?motion:undefined;rig.root.userData.liveMotion=!teaching?motion:undefined;rig.root.position.y=venueFloor(v)+.105;if(!teaching)reactions?.apply(hitId,rig.root,false);
  if(protesting)applyTruckProtest(rig.root,time,reduced);else if(!stunned)rig.root.rotation.z=0;
  // Main-character bump (lib/town/fieldCollision): render-only sidestep + lean; the sim position is untouched.
  if(!teaching&&!stunned){const nudge=rig.root.userData.fieldNudge as {x:number;z:number;lean:number}|undefined;if(nudge||rig.root.userData.fieldNudged){rig.root.position.x=px+(nudge?.x??0);rig.root.position.z=pz+(nudge?.z??0);if(nudge)rig.root.rotation.z+=nudge.lean;}rig.root.userData.fieldNudged=!!nudge;}
@@ -418,9 +418,9 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
      const sampleContact=(id:string|undefined,progress:number,fallback:{x:number;z:number})=>{
        const rig=id?e.rigs.get(id):undefined;if(!rig)return new T.Vector3(fallback.x,.295,fallback.z);
        const sampled=teachingMotion(teaching.lesson,v as Venue,visualStep,progress),at=sampled.poses.get(id!)!,motion=sampled.motions.get(id!)!,current=rig.root.userData.teachingMotion as PlayerMotion,root=teachingPose.poses.get(id!)!;
-       rig.update(at.x,at.z,0,contactClock+progress,reduced,motion);rig.root.position.y=(v.elevation??0)+.105;
+       rig.update(at.x,at.z,0,contactClock+progress,reduced,motion);rig.root.position.y=venueFloor(v)+.105;
        const point=rig.ballContact(motion.kickSide??1,new T.Vector3());point.y=.295;
-       rig.update(root.x,root.z,0,rig.root.userData.poseClock,reduced,current);rig.root.position.y=(v.elevation??0)+.105;
+       rig.update(root.x,root.z,0,rig.root.userData.poseClock,reduced,current);rig.root.position.y=venueFloor(v)+.105;
        return point;
      };
      // A keeper's throw or roll-out leaves from his hand, not a boot (the step's skill, teachingMotion).
@@ -443,7 +443,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
    // A turn or a shield in this step: the ball follows the move's authored path at the boot, then hands back.
    const sk=teachingPose.skill;if(sk?.ball&&sk.weight>0)e.ball.position.lerp(skillBallPoint.set(sk.ball.x,sk.ball.y,sk.ball.z),sk.weight);}
   teaching.renderedBall={x:e.ball.position.x,z:e.ball.position.z,landed:teachingPose.landed};if(visualSession)visualSession.renderedBall=teaching.renderedBall;
- }else if(e.sim.ball.owner&&e.sim.players[e.sim.ball.owner]?.isGK&&(e.puppet?e.puppet.hands:e.sim.keeperHands)){const keeper=e.rigs.get(e.sim.ball.owner);if(keeper){keeper.handPositions(keeperLeft,keeperRight);e.ball.position.copy(keeperLeft).lerp(keeperRight,.5);e.ball.position.y-=v.elevation??0;
+ }else if(e.sim.ball.owner&&e.sim.players[e.sim.ball.owner]?.isGK&&(e.puppet?e.puppet.hands:e.sim.keeperHands)){const keeper=e.rigs.get(e.sim.ball.owner);if(keeper){keeper.handPositions(keeperLeft,keeperRight);e.ball.position.copy(keeperLeft).lerp(keeperRight,.5);e.ball.position.y-=venueFloor(v);
  // [combos] a throw, roll-out or punt carries the ball on the move's authored hand path (one hand for the throw).
  if(e.comboView.holds(e.sim.ball.owner))e.comboView.ball(e.sim.ball.owner,e.ball.position,keeper.root.position,keeper.root.scale.x,.295);}}
  else if(e.sim.ball.owner){const ownerRig=e.rigs.get(e.sim.ball.owner),owner=e.sim.players[e.sim.ball.owner];if(ownerRig){
@@ -483,7 +483,7 @@ export function createFieldRuntime(scene:T.Scene,reactions?:BallReactions){
    const step=running?dt:0;
    if(w.phase==='off'){stepBench(w,step);m.facing=liveWorldYaw(v,w.tx-w.x,w.ty-w.y);m.runIntensity=.35;}
    else{w.age+=step;m.facing=liveWorldYaw(v,135-w.x,0);m.runIntensity=0;}
-   rig.update(liveWorldX(v,w.x,w.y),liveWorldZ(v,w.x,w.y),step,time,reduced,m);rig.root.position.y=(v.elevation??0)+.105;
+   rig.update(liveWorldX(v,w.x,w.y),liveWorldZ(v,w.x,w.y),step,time,reduced,m);rig.root.position.y=venueFloor(v)+.105;
    if(w.phase==='cheer'){const age=cheerAge(w.age);if(age>=0&&!reduced)applyBodyEmote(rig.root,BODY_EMOTE.Cheer,age,CHEER_SECONDS);}
    rig.root.visible=true;queue(rig.root,true,true,!!broadcastView.frustum,false);i++;
   }

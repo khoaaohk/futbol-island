@@ -153,3 +153,19 @@ job-boards
 stadium-npcs
 gashapon-world
 island-connectivity
+# The new island (Dec 30 2026 to Jan 1 2027): the switch, shore, cove, west cliffs, east beach, garden, animals, Nando's home, the deep sea's first piece
+new-island
+shore-prebake
+shore-order
+cove-under
+west-cliffs
+east-green
+garden-new
+animals
+view-hole
+stilt-house
+one-house
+legend-home
+home-ways
+map-nando
+sea-first-piece

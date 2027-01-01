@@ -7,7 +7,7 @@
  * has gone), stop lines behind each junction zebra on the approaching lane (traffic keeps right, as the Cay's give-way dashes say),
  * zebras where a path crosses a street, give-way "shark's teeth" at the roundabout, a few faded arrows.
  * Surface life: drain grates in the gutters, manhole covers (our football cover by the stadium), patched tarmac, tyre marks through
- * the junctions and round the ring, sand blown onto a road that ends at a beach, grass tufts in the kerb's cracks.
+ * the junctions and round the ring, sand blown onto a road that ends at a beach, grass tufts on the lawn along the pavement (VERGE).
  * Kerbside furniture: bollards beside the path crossings, our own street signs (a ball in a warning triangle, a bike on a round plate),
  * bench + bin + planter groups and bike racks on the lawn just behind the pavement (never on the 2 m pavement itself).
  *
@@ -57,6 +57,8 @@ const LIFT={paint:.012,patch:.008,cover:.016,detail:.021,sand:.026};
 
 const worn=(seed:number)=>(x:number,_y:number,z:number)=>{const r=rnd(seed+Math.round(x*3)*1.3+Math.round(z*3)*2.1,4);return ROAD_PAINT.white[r<.62?0:r<.9?1:2];};
 
+/** Grass a tuft beside a pavement needs all round it (m): its leaves, and the drawn edge of the lawn, which is ragged by about .3 m. */
+export const VERGE={r:.75} as const;
 /** Build every road detail. Returns the counts and the marks (tests). */
 export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY){
  const on=(k:RoadMarkKind)=>ROADS_TIER[k]<=density;
@@ -81,6 +83,10 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
  const mark=(kind:RoadMarkKind,x:number,z:number,yaw?:number)=>{marks.push(yaw===undefined?{kind,x,z}:{kind,x,z,yaw});};/* yaw: bench groups (tests/seat-view.cjs) */
  const nearJunction=(x:number,z:number,r:number)=>I.junctions.some(j=>Math.abs(x-j.x)<r&&Math.abs(z-j.z)<r);
  const nearCrossing=(x:number,z:number,r:number)=>I.crossings.some(k=>Math.hypot(k.x-x,k.z-z)<r);
+ /** the nearest place to (along, the kerb on `side`) where a tuft stands on grass with VERGE.r m of grass all round it, clear of walls, doors and props; null: none within 10 m along the street */
+ const verge=(a:number,side:number,h:number,P:(a:number,c:number)=>[number,number]):[number,number]|null=>{let best:[number,number]|null=null,far=1e9;const near=marks.filter(m=>m.kind==='tuft');
+  for(let c=h+VERGE.r;c<=h+5;c+=.35)for(let k=-20;k<=20;k++){const d=Math.hypot(c-h,k*.5);if(d>=far)continue;const [x,z]=P(a+k*.5,side*c);let ok=!I.keepClear(x,z,VERGE.r)&&!near.some(m=>Math.hypot(m.x-x,m.z-z)<1.2);for(let q=0;ok&&q<8;q++)ok=I.ground(x+Math.cos(q*.785)*VERGE.r,z+Math.sin(q*.785)*VERGE.r)?.sort==='lawn';if(ok){best=[x,z];far=d;}}
+  return best;};
  // ---- the main island's streets
  for(const r of I.roads){const v=r.vertical,c=v?r.x:r.z,lo=(v?r.z-r.d/2:r.x-r.w/2),hi=(v?r.z+r.d/2:r.x+r.w/2),h=r.carriageway/2,s0=seedAt(r.x,r.z);
   const P=(along:number,across:number):[number,number]=>v?[c+across,along]:[along,c+across];
@@ -98,9 +104,10 @@ export function dressRoadsComic(t:RoadsTools,I:RoadsInput,density=ROADS_DENSITY)
    manhole(x,z,Math.hypot(x-I.stadium.x,z-I.stadium.z)<190,rnd(s0,a+5)*6.28);mark('manhole',x,z);}
   if(on('patch'))for(let a=lo+14+rnd(s0,6)*20;a<hi-8;a+=45+rnd(s0,a+7)*30){if(!free(a,2))continue;const across=(rnd(s0,a+8)-.5)*(h*1.2),[x,z]=P(a,across),l=1.4+rnd(s0,a+9)*1.8,w=.9+rnd(s0,a+10)*1.1;
    patch(x,z,ux,uz,l,w);mark('patch',x,z);}
-  // kerb tufts (3D, small): every ~11 m where the dice say, never at a crossing or a junction
-  if(on('tuft'))for(const side of [-1,1])for(let a=lo+5+rnd(s0,side+20)*6;a<hi-5;a+=7+rnd(s0,a+21)*9){if(!free(a,2.5)||rnd(s0,a+22)<.62)continue;const [x,z]=P(a,side*(h-.08));
-   const k=edgeClump(seedAt(x,z),.42+rnd(s0,a+23)*.2);place(k,x,yAt(x,z),z,rnd(s0,a+24)*6.28);mark('tuft',x,z);}
+  // tufts beside the pavement (3D, small): every ~11 m where the dice say, never at a crossing or a junction. Dec 30 2026 (owner: "move these
+  // flowers to the grass and not on the walkway and gutter area"): they stood on the kerb; now on the nearest grass behind the pavement (verge)
+  if(on('tuft'))for(const side of [-1,1])for(let a=lo+5+rnd(s0,side+20)*6;a<hi-5;a+=7+rnd(s0,a+21)*9){if(!free(a,2.5)||rnd(s0,a+22)<.62)continue;const at=verge(a,side,h,P);if(!at)continue;const [x,z]=at;
+   const k=edgeClump(seedAt(x,z),.62+rnd(s0,a+23)*.3,true);place(k,x,yAt(x,z)-.01,z,rnd(s0,a+24)*6.28);mark('tuft',x,z);}
   // a road that ends on a beach: blown sand over its last metres
   if(on('sand'))for(const end of [-1,1]){const a=end<0?lo:hi,[ex,ez]=P(a+end*2.5,0);if(nearJunction(ex,ez,9))continue;ends.push([+ex.toFixed(1),+ez.toFixed(1),I.ground(ex,ez)?.sort??'none',I.sand(ex,ez)]);if(!I.sand(ex,ez))continue;sandDrift(P,a,-end,h,s0+end);const [mx,mz]=P(a-end*1.5,0);mark('sand',mx,mz);}
  }

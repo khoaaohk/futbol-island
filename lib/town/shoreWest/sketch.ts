@@ -1,0 +1,17 @@
+// A plant in a few faces, for far away and for its shadow (the green hills of the north shore, shoreAll/northGreen.ts; the west cliffs draw theirs in tropic.ts).
+import {weld,type Part} from '../coveParts';
+import {sweepLine} from '../palmSweep';
+import type {CovePalm} from '../covePalms';
+import type {Grown} from './plants';
+type V3=readonly [number,number,number];
+/** The few faces: `c` = place, normal, colour. */
+export function sketch(g:Grown,p?:CovePalm):Part{const C:number[][]=[],face=(a:V3,b:V3,c:V3,A:V3,B:V3,D:V3,out?:V3)=>{const u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],l=Math.hypot(...n)||1;for(const [q,k] of [[a,A],[b,B],[c,D]] as const){const m=out?[q[0]-out[0],(q[1]-out[1])*1.6+.3,q[2]-out[2]]:[n[0]/l,Math.abs(n[1]/l)+.5,n[2]/l],h=Math.hypot(...m)||1;C.push([...q,m[0]/h,m[1]/h,m[2]/h,...k]);}};
+ const tube=(line:V3[],r:number,t:V3)=>{for(let i=1;i<line.length;i++)for(let k=0;k<3;k++){const at=(q:V3,j:number):V3=>[q[0]+Math.cos(j*2.094)*r,q[1],q[2]+Math.sin(j*2.094)*r],a=at(line[i-1],k),b=at(line[i-1],k+1),c=at(line[i],k),d=at(line[i],k+1),o:V3=[(line[i][0]+line[i-1][0])/2,a[1]-.2,(line[i][2]+line[i-1][2])/2];face(a,c,b,t,t,t,o);face(b,c,d,t,t,t,o);}};
+ /* the leaves' own tones: the middle colour of the upper and of the lower half of the plain form */const F=g.parts.find(q=>q.lod===1)!,P=F.A[0][0],K=F.A[2][0],mean=(up:boolean):V3=>{const o=[0,0,0];let n=0,m=0;for(let i=0;i<F.n;i++)m+=P[i*3+1]/F.n;for(let i=0;i<F.n;i++)if(P[i*3+1]>m===up){n++;for(let q=0;q<3;q++)o[q]+=K[i*3+q];}return o.map(v=>v/Math.max(1,n)) as unknown as V3;},hi=mean(true),lo=mean(false);
+ if(p){const L=sweepLine(p),yaw=Math.atan2(-p.to[1],p.to[0]),c=Math.cos(yaw),s=Math.sin(yaw),bark:V3=[.36,.25,.15],at=(t:number):V3=>{const [x,y,z]=L.at(t);return [p.x+c*x+s*z,g.foot.y+y,p.z-s*x+c*z];},hub=at(1);tube([at(0),at(.35),at(.7),hub],.17,bark);
+  for(let i=0;i<9;i++){const a=i*.698+p.x,l=2.7+.6*((i*.618)%1),x=Math.cos(a),z=Math.sin(a),w=.5,m:V3=[hub[0]+x*l*.52,hub[1]+.42-.3*(i%3),hub[2]+z*l*.52],A:V3=[m[0]-z*w,m[1]-.2,m[2]+x*w],B:V3=[m[0]+z*w,m[1]-.2,m[2]-x*w],E:V3=[hub[0]+x*l,hub[1]-.75-.5*(i%3),hub[2]+z*l];for(const [a1,b1] of [[A,B],[B,A]]){face(hub,a1,b1,lo,hi,hi);face(a1,E,b1,hi,hi,hi);}}}
+ else{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<F.n;i++){x0=Math.min(x0,P[i*3]);x1=Math.max(x1,P[i*3]);y0=Math.min(y0,P[i*3+1]);y1=Math.max(y1,P[i*3+1]);z0=Math.min(z0,P[i*3+2]);z1=Math.max(z1,P[i*3+2]);}
+  const tree=g.kind==='tree',n=tree?6:5,cx=(x0+x1)/2,cz=(z0+z1)/2,R=(x1-x0+z1-z0)/4,H=y1-y0,o:V3=[cx,y0+H*.3,cz],ring=(y:number,w:number,t:number)=>Array.from({length:n},(_,i):V3=>{const a=(i+t)/n*6.283+cx,q=R*w*(i%2?.92:1.04);return [cx+Math.cos(a)*q,y0+H*y+(i%3)*H*.06,cz+Math.sin(a)*q];}),A=ring(tree?.10:0,.9,0),B=ring(.62,.78,.5),top:V3=[cx,y1,cz];
+  for(let i=0;i<n;i++){const j=(i+1)%n;face(A[i],B[i],A[j],lo,hi,lo,o);face(A[j],B[i],B[j],lo,hi,hi,o);face(B[i],top,B[j],hi,hi,hi,o);if(tree&&i>1)face(A[0],A[i-1],A[i],lo,lo,lo,o);}
+  if(tree)tube([[g.foot.x,g.foot.y-.2,g.foot.z],[(g.foot.x+cx)/2,y0+H*.25,(g.foot.z+cz)/2]],.2,[.40,.27,.17]);}
+ const n=C.length,row=(k:number,w:number)=>{const f=new Float32Array(n*w);for(let i=0;i<n;i++)for(let q=0;q<w;q++)f[i*w+q]=C[i][k+q];return f;},A:[Float32Array,number][]=[[row(0,3),3],[row(3,3),3],[row(6,3),3],[new Float32Array(n*2),2]],{at,left}=weld(A,n);return {palm:-1,lod:3,A,idx:at,n:left};}

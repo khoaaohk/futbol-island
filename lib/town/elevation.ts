@@ -101,7 +101,19 @@ export const elevationRegions=():readonly Region[]=>regions;
 /** title-smooth (Dec 2 2026): every registered region's height grid, a few rows per call (gameStages.ts, title idle slices); true = all built. */
 export function prepareRegions(due:()=>boolean):boolean{for(const r of regions)if(r.prepare&&!r.prepare(due))return false;return true;}
 /** Height of the raised ground at (x, z) above the old flat datum, over every region. 0 with the flag off. */
-export function regionLift(x:number,z:number){if(!enabled)return 0;let h=0;for(let i=0;i<regions.length;i++)h+=regions[i].ground(x,z);return h;}
+export function regionLift(x:number,z:number){if(!enabled)return 0;let h=0;for(let i=0;i<regions.length;i++)h+=regions[i].ground(x,z);return late&&!held?h+late.ground(x,z):h;}
+/** The raised town (?shore=1, shoreAll/index.ts): ONE region that lies on top of all others. The island is BUILT on the ground without it (`holdLate`:
+ *  every rule of the builders that knows the town as level and near 0 stays true) and then goes up as a whole, pieces and records (shoreAll/raise.ts).
+ *  Everybody else always gets the height with it. Null with the switch off. */
+let late:{ground(x:number,z:number):number}|null=null,held=0;
+export function setLate(r:{ground(x:number,z:number):number}|null){late=r;}
+export const holdLate=(on:boolean)=>{held+=on?1:-1;};
+/** Metres the raised town adds here, 0 while the island is being built below it. */
+export const lateLift=(x:number,z:number)=>late&&!held&&enabled?late.ground(x,z):0;
+/** While the island is built below the raised town: what a record made at import time (a machine seated by seatOnGround) holds too much. 0 otherwise. */
+export const heldBack=(x:number,z:number)=>late&&held&&enabled?late.ground(x,z):0;
+/** The same, whatever is being built: a record made with groundLift at import time minus this = its height for a builder. */
+export const lateAlways=(x:number,z:number)=>late&&enabled?late.ground(x,z):0;
 /** The walked height above today's datum: the regions (?elev=1) plus the town's kerb depth (townDepth.ts, ?depth=1: the sunk
  *  carriageway, negative). 0 with both flags off. Build-time placement (buildLift, drapePieces) uses regionLift: the kerb depth
  *  places its own pieces (world.ts). */

@@ -9,7 +9,7 @@ import {S2_FORECOURT,S2_ARRIVAL_KEEP,S2_GATE_WALK,S2_STATION_PIN,S2_TERRACE,S2_C
 import {s2Gates,s2Footprint} from './layout';
 import {onS2Walk,s2WalkStrip,S2_WALK,type WalkPair} from './perimeterWalk';
 import {parkPathLines,segDistance,TRAIL_WIDTH,STADIUM2,onApron,BOWL_APRON} from '../westParkLayout';
-import {globePlace} from './globe/placement';
+import {globePlace} from './globe/placement';import {shore} from '../shoreAll/gate';
 import {S2C_DRESS} from './palette';/* polish2-merge: the dress roles */
 
 export type LTree={x:number;z:number;s:number;kind:'broad'|'pine';zone:string;/** ROUND4-Q7: a fixed species + a size that ignores the spot's height hash (the plaza grove) */sp?:'shade'|'blossom';even?:boolean};
@@ -136,6 +136,7 @@ export function onS2Terrace(x:number,z:number,margin=0){const R=S2_TERRACE,qx=Ma
 /** Why a prop / collider of radius r may NOT stand at (x, z) (null = it may). Walk lines and doorways only: the world's own colliders,
  *  the track, the shore and the terrace's wall are checked by the builder. `flat` pieces (paving) skip this. */
 export function s2KeepClear(x:number,z:number,r:number):string|null{
+ if(shore()?.onSteps(x,z,r))return 'west-steps';
  const W=S2_GATE_WALK;if(segDist(x,z,W.path)<W.half+.6+r)return 'gate-walk';
  for(const g of s2Gates()){const dx=x-g.x,dz=z-g.z,out=dx*g.outX+dz*g.outZ,along=dx*g.alongX+dz*g.alongZ;if(out>-1-r&&out<10+r&&Math.abs(along)<g.width/2+3+r)return 'gate-mouth:'+g.id;}
  for(const b of S2_SHOP_STRIPS)if(x>b.minX-r&&x<b.maxX+r&&z>b.minZ-r&&z<b.maxZ+r)return 'store-walkup';

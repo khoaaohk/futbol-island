@@ -24,6 +24,8 @@ export type StripePlan={
  bandLength:number;
  /** Lanes of the fainter lengthwise pass across the width (0 = plain stripes). */
  lanes:number;
+ /** Shade of the run-off outside the lines (the light band's unless it says: the stadium's is the dark one). */
+ runoff?:number;
 };
 
 /**
@@ -54,10 +56,18 @@ export const bandAt=(along:number,bandLength:number)=>((Math.floor(along/bandLen
  *  gets a few more cuts in front of each goal and the cells there take a dry, trodden tint in two flat steps (painted patches, not a
  *  gradient), with a ragged outline from a per-cell hash. `depth` m out from the goal line, `tint` = full wear multiplier (linear). */
 export const GOAL_WEAR={depth:5.2,side:.8,tint:[2.3,1.12,.8],steps:[.38,1]} as const;
+/** Mown turf (Dec 30 2026, the `pitch` ground kind): metres of pitch for one picture of the lawn's tile (half the lawn's: short, fine blades), how far the blades lean off the pitch's length and how far they do in the picture itself. */
+export const TURF={metres:6.4,lean:.56,drawn:.32} as const;
+/** Where a corner reads the tile: every second band is mirrored, so its blades lean the other way, and every band starts at another place of the picture, so nothing repeats down the pitch. */
+export function turfUv(x:number,z:number,band:number):[number,number]{const d=TURF.lean-TURF.drawn,c=Math.cos(d)/TURF.metres,s=Math.sin(d)/TURF.metres,X=band&1?x:-x;return [X*c+z*s+band*.618,z*c-X*s+band*.371];}
+/** The gap between two strokes of the lawn's tile: white lines drawn in the same piece as their turf (Summit 5s) read this one spot and stay white (tests/pitch-turf.cjs). */
+export const TURF_PLAIN=[34.5/256,.5/256] as const;
 const wearHash=(i:number,j:number)=>{const v=Math.sin(i*12.9898+j*78.233)*43758.5453;return v-Math.floor(v);};
-export function stripedSlabGeometry(width:number,height:number,length:number,plan:StripePlan,pitchWidth=width,pitchLength=length,wear?:{goalWidth:number}){
- const pos:number[]=[],nor:number[]=[],col:number[]=[],idx:number[]=[];
- const quad=(a:number[],b:number[],c:number[],d:number[],n:number[],k:number,t?:readonly number[])=>{const i=pos.length/3;pos.push(...a,...b,...c,...d);for(let j=0;j<4;j++){nor.push(...n);if(t)col.push(k*t[0],k*t[1],k*t[2]);else col.push(k,k,k);}idx.push(i,i+1,i+2,i,i+2,i+3);};
+export function stripedSlabGeometry(width:number,height:number,length:number,plan:StripePlan,pitchWidth=width,pitchLength=length,wear?:{goalWidth:number},turf=false){
+ const pos:number[]=[],nor:number[]=[],col:number[]=[],idx:number[]=[],uv:number[]=[],tread:number[]=[];
+ // turf: a corner also says where it reads the tile (uv) and how trodden it is (aWear): smooth from corner to corner, the paint breaks the edge, instead of a tint for whole cells
+ const worn=(x:number,z:number)=>{const ex=x/gw,ez=(pz-Math.abs(z))/W.depth;return Math.max(0,1-ex*ex-ez*ez);};
+ const quad=(a:number[],b:number[],c:number[],d:number[],n:number[],k:number,t?:readonly number[],band=1,trodden=false)=>{const i=pos.length/3;for(const p of [a,b,c,d]){pos.push(...p);nor.push(...n);if(turf){uv.push(...turfUv(p[0]+p[1],p[2]+p[1],band));tread.push(trodden?worn(p[0],p[2]):0);}if(t)col.push(k*t[0],k*t[1],k*t[2]);else col.push(k,k,k);}idx.push(i,i+1,i+2,i,i+2,i+3);};
  const hx=width/2,hy=height/2,hz=length/2,b=plan.bandLength;
  // Band edges along z: every multiple of the band length from halfway, clipped to the slab.
  const px=pitchWidth/2,pz=pitchLength/2,uniq=(a:number[])=>[...new Set(a.map(v=>+v.toFixed(5)))].sort((m,n)=>m-n);
@@ -71,10 +81,10 @@ export function stripedSlabGeometry(width:number,height:number,length:number,pla
   for(let j=0;j<X.length-1;j++){const x0=X[j],x1=X[j+1],xm=(x0+x1)/2;if(x1-x0<1e-6)continue;
    // Outside the white lines: the plain light shade. Inside: bands across, plus the fainter lengthwise pass where planned.
    const inside=Math.abs(zm)<pz&&Math.abs(xm)<px;
-   const k=inside?(bandAt(zm,b)?STRIPE_LIGHT:STRIPE_DARK)*(lane?(bandAt(xm+px,lane)?CROSS_LIGHT:CROSS_DARK):1):STRIPE_LIGHT;
+   const k=inside?(bandAt(zm,b)?STRIPE_LIGHT:STRIPE_DARK)*(lane?(bandAt(xm+px,lane)?CROSS_LIGHT:CROSS_DARK):1):plan.runoff??STRIPE_LIGHT;
    let tint:number[]|undefined;
-   if(wear&&inside){const ex=xm/gw,ez=(pz-Math.abs(zm))/W.depth,e=ex*ex+ez*ez+(wearHash(i,j)-.5)*.5;if(e<W.steps[1]){const a=e<W.steps[0]?1:.45;tint=W.tint.map(v=>1+(v-1)*a);}}
-   quad([x0,hy,z1],[x1,hy,z1],[x1,hy,z0],[x0,hy,z0],[0,1,0],k,tint);}}
+   if(wear&&inside&&!turf){const ex=xm/gw,ez=(pz-Math.abs(zm))/W.depth,e=ex*ex+ez*ez+(wearHash(i,j)-.5)*.5;if(e<W.steps[1]){const a=e<W.steps[0]?1:.45;tint=W.tint.map(v=>1+(v-1)*a);}}
+   quad([x0,hy,z1],[x1,hy,z1],[x1,hy,z0],[x0,hy,z0],[0,1,0],k,tint,inside?Math.floor(zm/b):1,Boolean(wear)&&inside);}}
  // Four plain sides (factor 1: the slab edge keeps the pitch's own colour).
  quad([-hx,-hy,hz],[hx,-hy,hz],[hx,hy,hz],[-hx,hy,hz],[0,0,1],1);
  quad([hx,-hy,-hz],[-hx,-hy,-hz],[-hx,hy,-hz],[hx,hy,-hz],[0,0,-1],1);
@@ -82,7 +92,7 @@ export function stripedSlabGeometry(width:number,height:number,length:number,pla
  quad([-hx,-hy,-hz],[-hx,-hy,hz],[-hx,hy,hz],[-hx,hy,-hz],[-1,0,0],1);
  const g=new T.BufferGeometry();
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
- g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeBoundingSphere();g.computeBoundingBox();
+ g.setAttribute('color',new T.Float32BufferAttribute(col,3));if(turf){g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));if(wear)g.setAttribute('aWear',new T.Float32BufferAttribute(tread,1));/* no worn goalmouths: the shader reads 0 */}g.setIndex(idx);g.computeBoundingSphere();g.computeBoundingBox();
  g.userData.stripes={bands:plan.bands,bandLength:plan.bandLength,lanes:plan.lanes};
  return g;
 }
@@ -117,3 +127,12 @@ export function lineStripGeometry(segs:readonly number[],y:number,width:number){
 
 /** A hex colour shaded by a linear factor (for palette boxes that batch into vertex colours, e.g. the rooftop turf). */
 export function shadeHex(hex:string,factor:number){return '#'+new T.Color(hex).multiplyScalar(factor).getHexString();}
+
+/** Mown ground inside the town's one shared paint (the school's rooftop; Dec 30 2026): no picture is read there and a paint of their own would be a draw more, so the
+ *  bands and the soft fields of the big pitches sit in the corners (`tint`, linear, over the paint's colour: world.ts vertexTint). Only the top face: `bands` x `cols` x 2 triangles. Bands run across the length (z). */
+export function mownPatch(width:number,length:number,bands:number,cols:number,tone:(x:number,z:number)=>readonly [number,number,number]){
+ const pos:number[]=[],nor:number[]=[],tint:number[]=[],idx:number[]=[],b=length/bands;
+ for(let i=0;i<bands;i++)for(let j=0;j<=cols;j++)for(const e of [0,1]){const x=-width/2+j/cols*width,z=-length/2+(i+e)*b,k=i%2?STRIPE_LIGHT:STRIPE_DARK,t=tone(x,z),v=pos.length/3;
+  pos.push(x,0,z);nor.push(0,1,0);tint.push(k*t[0],k*t[1],k*t[2]);if(e&&j<cols)idx.push(v-1,v,v+2,v-1,v+2,v+1);}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setIndex(idx);g.computeBoundingSphere();g.computeBoundingBox();
+ return {geometry:g,tint:new Float32Array(tint)};}

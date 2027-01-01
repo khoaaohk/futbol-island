@@ -20,12 +20,13 @@ import * as T from 'three';
 import {TRAIN_STATIONS,STATION_PLATFORM_Y,trackAt,leftNormal,bedAt} from '../town/trainTrack';
 import {trainLayout,stampStandSpot} from '../town/trainLayout';
 import {createBuildingGlow} from './buildingGlow';
+import {boxReach,boxNear} from '../town/reach';
 import {readStamps,stampById,type StampId} from '../town/islandStamps';
 
 export const STAMP_FOCUS_KEY='station-stamp';
 /** Metres from the house's middle that count as standing at it (the platform in front of it included). */
 export const STAMP_REACH=7.5;
-/** Hover / tap only count this close (metres, player to house). */
+/** A first, cheap cut (metres, player to house); how near one must be is lib/town/reach.ts REACH.stamp. */
 export const STAMP_HOVER_RANGE=45;
 const HOVER_GRACE=600,H=2.9,ROOF=1.9,STAND_REACH=3;
 export type StationHouse={id:StampId;name:string;x:number;y:number;z:number;yaw:number;w:number;d:number;h:number;
@@ -45,13 +46,13 @@ export function createStationStampPrompt(scene?:T.Object3D){
   const inv=m.clone().invert(),sl=new T.Vector3(h.stand.x,h.y,h.stand.z).applyMatrix4(inv);
   return {h,inv,box:new T.Box3(new T.Vector3(-h.w/2-.9,0,-h.d/2-1.3),new T.Vector3(h.w/2+.9,h.h+ROOF+.2,h.d/2+1.3)),
    stand:new T.Box3(new T.Vector3(sl.x-.6,0,sl.z-.45),new T.Vector3(sl.x+.6,2.15,sl.z+.45))};});
- const local=new T.Ray(),hit=new T.Vector3(),anchor=new T.Vector3(),R2=STAMP_REACH*STAMP_REACH;
+ const anchor=new T.Vector3(),R2=STAMP_REACH*STAMP_REACH;
  let hovered:StationHouse|null=null,hoverUntil=0,near:StationHouse|null=null,shown='',glowAt='',px=0,pz=0;
  const glowRoot=scene?new T.Group():null,glow=glowRoot?createBuildingGlow(glowRoot,8,4.6,H,'station'):null;
  if(glowRoot){glowRoot.name='station-stamp-selection';scene!.add(glowRoot);}
  const inRange=(h:StationHouse)=>(px-h.x)**2+(pz-h.z)**2<STAMP_HOVER_RANGE*STAMP_HOVER_RANGE;
  const pick=(ray:T.Raycaster)=>{let best:StationHouse|null=null,bestD=Infinity;
-  for(const s of houses){if(!inRange(s.h))continue;local.copy(ray.ray).applyMatrix4(s.inv);for(const b of [s.box,s.stand])if(local.intersectBox(b,hit)){const d=hit.distanceTo(local.origin);if(d<bestD){bestD=d;best=s.h;}}}
+  for(const s of houses){if(!inRange(s.h))continue;for(const b of [s.box,s.stand]){const d=boxReach('stamp',ray.ray,b,s.inv);if(d<bestD){bestD=d;best=s.h;}}}
   return best;};
  const onChange=()=>{shown='';};
  if(typeof window!=='undefined')window.addEventListener('fi2-island-stamps-changed',onChange);
@@ -59,7 +60,7 @@ export function createStationStampPrompt(scene?:T.Object3D){
   get hovered(){return hovered;},
   get near(){return near;},
   hover(ray:T.Raycaster|null,now=0){const h=ray?pick(ray):null;if(h){hovered=h;hoverUntil=now+HOVER_GRACE;}else if(!ray||now>=hoverUntil)hovered=null;return hovered;},
-  holdHover(id:string|undefined,now=0){const s=houses.find(x=>x.h.id===id);if(s){hovered=s.h;hoverUntil=now+HOVER_GRACE;}return hovered;},
+  holdHover(id:string|undefined,now=0){const s=houses.find(x=>x.h.id===id);if(s&&(boxNear('stamp',s.box,s.inv)||boxNear('stamp',s.stand,s.inv))){hovered=s.h;hoverUntil=now+HOVER_GRACE;}else if(s)hovered=null;return hovered;},
   /** The station house a tap ray hits (within range), or null. */
   pick(ray:T.Raycaster){return pick(ray);},
   update(c:StampPromptUpdate):{key:string;distance:number}|null{

@@ -11,7 +11,7 @@ import * as T from 'three';
 import {softOn,puffLevel,joineryRadius,SoftBoxGeometry,puffRun,tintFromTo,type RunPt,type RunOpts} from '../graphics/softBox';
 /** Inflate pass (Nov 27 2026): wall copings, piers and caps as pillowed chamfer pieces (`?puff=0` = the boxes). */
 const pbox=(w:number,h:number,d:number,low=false/* below the knee: nobody sees its underside */):T.BufferGeometry=>{/* cut stone (Dec 23 2026): puffed, a pier's cap was a lens lying on a bolster */const flat=h<.3;return puffLevel()>0?new SoftBoxGeometry(w,h,d,{seg:0,radius:joineryRadius(Math.min(w,h,d),flat),openBottom:low||!flat}):new T.BoxGeometry(w,h,d);};
-import {elevationOn} from './elevation';
+import {elevationOn,padDistance} from './elevation';import {shore,stadiumUp} from './shoreAll/gate';
 import {comicOn} from '../graphics/comicLook';
 import {broadleafTreesOn,hedgeClump} from './broadleafTrees';
 import {WEST,WEST_BOX,WEST_TERRACE,WEST_STAIRS,westNatural,westGround,onWestTerrace,terraceOutline,stairLocal,type Stair} from './westElevation';
@@ -31,12 +31,17 @@ export const LAWN_TILT=2.4;
  *  patch dives under the sand within ~7 % of the cell and the main lawn's soft edge is what shows (tests/path-on-road.cjs part 4). */
 export const PATCH_UNDER=-.6;
 export type LawnPatch={position:number[];normal:number[];uv:number[];index:number[];triangles:number};
+/** The slope the old ground's lawn is LIT with at x, z (steeper than it is, LAWN_TILT). */
+export const lawnTilt=(x:number,z:number):[number,number]=>{let k=LAWN_TILT;const bx=(westNatural(x+1,z)-westNatural(x-1,z))/2,bz=(westNatural(x,z+1)-westNatural(x,z-1))/2,U=shore();
+  /* ?shore=1: where the raised town takes a slope of the old ground away again (Stadium Road's links), its light must go with it: the double tilt stayed, and level lawn by the road lay in shade with a hard edge */
+  if(U){const u=((U.townLift(x+1,z)-U.townLift(x-1,z))*bx+(U.townLift(x,z+1)-U.townLift(x,z-1))*bz)/2;k=1+(LAWN_TILT-1)*(1-Math.min(1,Math.max(0,-u/(bx*bx+bz*bz||1))));}
+  return [bx*k,bz*k];};
 /** `fine`: the smallest cell (2 m = the walked lattice; 4 m on the lowest tier: a coarser slope, ≤ ~6 cm off the walked height). */
 export function westLawnPatch(fine:2|4=2):LawnPatch|null{
  if(!elevationOn())return null;
  const position:number[]=[],normal:number[]=[],uv:number[]=[],index:number[]=[],ids=new Map<number,number>(),B=WEST_BOX,H=WEST.terrace,nx=Math.round((B.maxX-B.minX)/2)+1;
  const vert=(x:number,z:number)=>{const key=Math.round((z-B.minZ)/2)*nx+Math.round((x-B.minX)/2);let i=ids.get(key);if(i!==undefined)return i;
-  const h=westNatural(x,z),gx=(westNatural(x+1,z)-westNatural(x-1,z))/2*LAWN_TILT,gz=(westNatural(x,z+1)-westNatural(x,z-1))/2*LAWN_TILT,l=Math.hypot(gx,1,gz);
+  const h=westNatural(x,z),[gx,gz]=lawnTilt(x,z),l=Math.hypot(gx,1,gz);
   i=position.length/3;position.push(x,h>.02?h:insidePolygon(INTERIOR_GRASS,x,z)?-.03:PATCH_UNDER,z);normal.push(-gx/l,1/l,-gz/l);uv.push(x,-z);ids.set(key,i);return i;};
  const coarse:[number,number,number][]=[];
  const quad=(x:number,z:number,s:number)=>{const a=vert(x,z),b=vert(x+s,z),c=vert(x,z+s),d=vert(x+s,z+s);index.push(a,c,b,b,c,d);if(s>2)coarse.push([x,z,s]);};
@@ -58,7 +63,9 @@ export function westLawnPatch(fine:2|4=2):LawnPatch|null{
      position[i*3+1]=position[a*3+1]*(1-u)+position[b*3+1]*u;
      const n0=normal[a*3]*(1-u)+normal[b*3]*u,n1=normal[a*3+1]*(1-u)+normal[b*3+1]*u,n2=normal[a*3+2]*(1-u)+normal[b*3+2]*u,l=Math.hypot(n0,n1,n2)||1;normal[i*3]=n0/l;normal[i*3+1]=n1/l;normal[i*3+2]=n2/l;}}}}
  // The terrace's top: a fan (the outline is convex).
- {const o=terraceOutline(2),c=position.length/3;position.push(WEST_TERRACE.x,H,WEST_TERRACE.z);normal.push(0,1,0);uv.push(WEST_TERRACE.x,-WEST_TERRACE.z);
+ const raised=stadiumUp()?shore()?.terraceTop(terraceOutline(2).filter(p=>padDistance(p.x,p.z,{...WEST_TERRACE,w:WEST_TERRACE.w-.04,d:WEST_TERRACE.d-.04})>0),WEST_STAIRS.filter(s=>s.inset&&s.dx).map(s=>({x0:Math.min(s.x,s.x+s.dx*s.inset),x1:Math.max(s.x,s.x+s.dx*s.inset),z0:s.z-s.w/2,z1:s.z+s.w/2}))):null;/* ?shore=1: in cells, to be laid over the slopes */
+ if(raised){const c=position.length/3;const dip=shore()!.terraceDip;for(const p of raised.pts){position.push(p.x,H-dip(p.x,p.z),p.z);normal.push(0,1,0);uv.push(p.x,-p.z);}for(const i of raised.index)index.push(c+i);}
+ else {const o=terraceOutline(2),c=position.length/3;position.push(WEST_TERRACE.x,H,WEST_TERRACE.z);normal.push(0,1,0);uv.push(WEST_TERRACE.x,-WEST_TERRACE.z);
   for(const p of o){position.push(p.x,H,p.z);normal.push(0,1,0);uv.push(p.x,-p.z);}
   for(let i=0;i<o.length;i++)index.push(c,c+1+(i+1)%o.length,c+1+i);}
  return {position,normal,uv,index,triangles:index.length/3};

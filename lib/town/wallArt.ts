@@ -13,8 +13,9 @@
  * Loaded beside the game chunk, not in it (lib/town/walls.web.ts, components/root/gameLoader.ts); `?lag_walls=0` = none of it.
  * This file imports nothing from comicFacades.ts (that file asks for this one): what it needs is handed in.
  */
+import {cutHole} from './viewHole';
 import * as T from 'three';
-import type {softPrism,Corners} from './buildingShapes';import {SWAY_FLAG} from '../graphics/islandWind';import type {Bough} from './palmArt';
+import type {softPrism,Corners} from './buildingShapes';import {SWAY_FLAG} from '../graphics/islandWind';import {leafBack,stoneBack} from '../graphics/backLight';import {shoreOn} from './shoreHills/shoreGate';import type {Bough} from './palmArt';
 export {palmPieces} from './palmArt';import {paintName} from './groundPaint';
 import type {Fac,FacadeBuild,FacadePaint,FacadeRow,Soup} from './comicFacades';
 
@@ -88,6 +89,11 @@ if(vWall.y>450.&&uWallGrain>0.){
  * so panes vary between floors without a stripe where the two halves meet. The reflected ray is already
  * unit length. Its projection toward the setting sun (-288, 198 in XZ) picks up more of the warm horizon.
  * Both Standard and the phone's Lambert paint carry indirectDiffuse. Leave lamp emission to the night patch. */
+/** The low sun behind leaves and stones, before the leaves' own words (graphics/backLight.ts). A stone's mark: islandWind.ts STONE_UV. */
+const BACK=()=>`#if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
+if(vWall.y>150.){${leafBack()}}else if(vWall.y<-50.&&vWall.x<-.5){${stoneBack('9.')}}
+#endif
+`;
 const FRAG=()=>/* glsl */`
 vec2 wPop=vec2(1.);
 #if defined( COMIC_LIT ) && !defined( COMIC_SKIP )
@@ -147,10 +153,11 @@ export function patchWalls<M extends T.Material>(m:M,summit?:1):M{
   // two numbers a corner: how far under a ledge (a crown: how far the wind has moved it), and what it is. The place itself comes from the pixel's own view position: every number a corner sends is written to memory on a phone.
   const wind=s.vertexShader.includes('vec3 islandWind(')?'if(vWall.y>450.){vec3 k=islandWind((modelMatrix*vec4(position,1.)).xyz,uv);vWall=vec2(k.x,500.+k.y);}':'';
   s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;')
-   .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvWall=vec2(0.,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.);':`#include <begin_vertex>\nvWall=vec2(uv.y>500.?(uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?0.:9.):uv.y<${f3(CROWN_UV+50)}?0.:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:-99.);${wind}`);
-  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+FRAG())
+   .replace('#include <begin_vertex>',summit?'#include <begin_vertex>\nvWall=vec2(0.,fract(aTree)>.3?340.:fract(aTree)>.1?500.:-99.);':`#include <begin_vertex>\nvWall=vec2(uv.y>500.?(uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?0.:9.):uv.y<${f3(CROWN_UV+50)}?0.:uv.x,uv.x>1e5?-99.:uv.y>${f3(WALL_NIGHT_UV-5)}&&uv.y<${f3(WALL_NIGHT_UV+90)}?uv.y-${f3(WALL_NIGHT_UV)}:uv.y>${f3(WALL_OWN_UV-5)}&&uv.y<${f3(WALL_OWN_UV+90)}?uv.y-${f3(WALL_OWN_UV)}:uv.y>${f3(GLASS_NIGHT_UV-1)}&&uv.y<${f3(GLASS_NIGHT_UV+50)}?uv.y-${f3(GLASS_NIGHT_UV-GLASS_UV+WALL_UV)}:uv.y>${f3(WALL_UV-10)}&&uv.y<480.?uv.y-${f3(WALL_UV)}:uv.y<${f3(CROWN_UV+50)}?uv.y+${f3(300-LEAF_UV)}:uv.y<${f3(SWAY_FLAG/2)}?-199.:-99.);${wind}`);
+  cutHole(s,'vWall.y<-50.||vWall.y>250.'/* no wall: plain paint, leaves */,'vWall.y<-150.'/* a trunk (plain paint that sways, SWAY_FLAG) is not sawn through */);
+  s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vWall;uniform sampler2D uWallTile;uniform float uWallGrain;'+(shoreOn()?'\n#define COMIC_SOFT (vWall.y<-50.&&vWall.x<-.5?.16:0.)\n':'')).replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+CROWN()).replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(shoreOn()?BACK():'')+FRAG())
    .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nif(vWall.y>-5.)gl_FragColor.rgb=max(mix(vec3(dot(gl_FragColor.rgb,vec3(.2126,.7152,.0722))),gl_FragColor.rgb,wPop.y),0.)*wPop.x;');};
- m.customProgramCacheKey=()=>previousKey()+'|walls-1';return m;
+ m.customProgramCacheKey=()=>previousKey()+'|walls-1'+(shoreOn()?'-back1':'');return m;
 }
 
 // ---- the kit's walls -------------------------------------------------------------------------------------------------------------
@@ -272,8 +279,10 @@ function classify(geom:T.BufferGeometry,I:T.BufferAttribute|null,hex:string,t:Fl
 export const BOWL={wall:'#d9d0bc',base:'#a2977f',trim:'#f1ebdd',glass:'#2f5d62',glassLight:'#9ccdd0',steel:'#dcd8cc',slab:'#d9d1bf',cream:'#f4efe2'} as const;
 const BOWL_TO:Partial<Record<keyof typeof BOWL,string>>={wall:'#eee4d6',slab:'#eee4d6',base:'#c9baa9',trim:'#f8f4ec',cream:'#f8f4ec',steel:'#ece7de'};
 let bowlDirs:{k:keyof typeof BOWL;d:number[];m:readonly number[]|null}[]|null=null;
-export function* bowlOutside(g:T.BufferGeometry,y0:number,outside:(x:number,z:number,nx:number,nz:number,deep:number)=>boolean):Generator<void,number>{
- const D=bowlDirs??=(Object.keys(BOWL) as (keyof typeof BOWL)[]).map(k=>{const c=rgb(BOWL[k]),l=Math.hypot(...c),to=BOWL_TO[k],q=to?rgb(to):null;return {k,d:c.map(v=>v/l),m:q?q.map((v,i)=>v/c[i]):null};});
+/** more: further paints that stand in the walls' light (stadium2/face.ts, only with ?shore=1). */
+export function* bowlOutside(g:T.BufferGeometry,y0:number,outside:(x:number,z:number,nx:number,nz:number,deep:number)=>boolean,more?:Readonly<Record<string,string>>):Generator<void,number>{
+ const own0=bowlDirs??=(Object.keys(BOWL) as (keyof typeof BOWL)[]).map(k=>{const c=rgb(BOWL[k]),l=Math.hypot(...c),to=BOWL_TO[k],q=to?rgb(to):null;return {k,d:c.map(v=>v/l),m:q?q.map((v,i)=>v/c[i]):null};});
+ const D=more?[...own0,...Object.values(more).map(h=>{const c=rgb(h),l=Math.hypot(...c);return {k:'wall' as const,d:c.map(v=>v/l),m:null};})]:own0;
  const P=g.getAttribute('position').array,N=g.getAttribute('normal').array,C=g.getAttribute('color').array as Float32Array,U=g.getAttribute('uv').array as Float32Array;let n=0;
  for(let t=0;t<P.length;t+=9){if(!(t%4500))yield;if(Math.abs(N[t+1])>.5)continue;const w=U[t/3*2+1],own=w>500&&w<1500;if(w<-1||w>2001)continue;
   if(!outside((P[t]+P[t+3]+P[t+6])/3,(P[t+2]+P[t+5]+P[t+8])/3,N[t],N[t+2],own?2:.2))continue;/* own: the back wall of an open bay, two metres in, lit with the ring at night */

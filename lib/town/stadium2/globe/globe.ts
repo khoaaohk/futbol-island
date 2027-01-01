@@ -26,7 +26,7 @@ import {globeViewState,globeFadeTarget,globeFadeStep,globeDistFade,globeDistStep
 import {linkedTexturedMaterial,STORE_LEVEL,type StoreFrontsUpdate} from '../storeFronts';
 import {shopNightColor} from '../nightOutside';
 import {boxSpan,createPlaceOutlines,type OutlineTarget,type PlaceOutlines} from '../outline';
-import {STADIUM_NIGHT} from '../../stadiumNight';
+import {STADIUM_NIGHT} from '../../stadiumNight';import {nightLightOn} from '../../../graphics/nightLight';
 import {COMIC_DUSK} from '../../../graphics/machineNightGlow';
 
 export const GLOBE_FOCUS_KEY='s2globe';
@@ -163,9 +163,9 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
  // ---- materials -------------------------------------------------------------------------------------------------------------------
  const col=(h:string)=>new T.Color(h);
  function makeSphereMat(){return new T.ShaderMaterial({name:'s2-globe-sphere',fog:true,transparent:true,depthWrite:true,toneMapped:false/* round4-Q6: the hologram: alpha-over, one front pass (writes depth: nothing behind piles up); its own light, not tone-mapped (the neon stays neon) */,uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{uOcean:{value:col(C.ocean)},uLand:{value:col(C.land)},uBandBg:{value:col(C.bandBg)},
-   uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)},uGrid:{value:col(C.grid)}}]),vertexShader:SPHERE_VS,fragmentShader:SPHERE_FS});}
+   uCream:{value:col(C.cream)},uGold:{value:col(C.gold)},uInk:{value:col(C.ink)},uRim:{value:col(C.rim)},uGrid:{value:col(C.grid)}}]),vertexShader:SPHERE_VS,fragmentShader:calm(SPHERE_FS)});}
  function makeGlowMat(){return new T.ShaderMaterial({name:'s2-globe-glow',transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,
-   uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:GLOW_FS});}
+   uniforms:{uPoint:{value:col(C.point)},uArc:{value:col(C.arc)},uLoop:{value:col(C.loop)},uBeam:{value:col(C.beam)},uLandC:{value:col(C.land)},uSea:{value:col(C.ocean)}},vertexShader:GLOW_VS,fragmentShader:calm(GLOW_FS)});}
  /* perf-dec23b: the paint itself stays whole (above), but its letters are met one size a frame before it: the face's first use at each size was
     most of the 142 ms stop at the stadium. Drawn on the map half, which the paint fills black first */
  const LETTERS:readonly (readonly [number,string])[]=[[104,'FUTBOL ISLAND'],[34,'PLAYERS FROM ALL OVER THE WORLD ★ FUTBOL ISLAND'],[30,'COUNTRIES PLAYER VISITS GAMES PLAYED MINUTES CARDS COLLECTED: 0123456789,…'],[64,'0123456789,…'],[22,'COUNTRIES PLAYER VISITS GAMES PLAYED MINUTES CARDS COLLECTED:'],[16,'Tap to see more']];let letters=0;
@@ -236,7 +236,7 @@ export function mountGlobe(opts:{scene:T.Object3D;renderer:T.WebGLRenderer}){
     stats.draws=on?(sphere!.visible?1+(glow!.visible?1:0):0)+(rim!.visible?(water?3:2):0):0;}
    /* round4-Q8: the island's outline on the kiosk in reach (gold) / pointed at on desktop (white) */
    {const live=shown&&c.onFoot&&c.canEnter&&!globePanel.get();if(!outlines&&live)outlines=createPlaceOutlines(scene,renderer.domElement,kioskTargets);
-    outlines?.update({near:near?kioskTargets[G.kiosks.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live});}
+    outlines?.update({near:near?kioskTargets[G.kiosks.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live,kind:()=>'kiosk'});}
    return near?{key:GLOBE_FOCUS_KEY,distance:best}:null;},
   dispose(){gone=true;globeFarLink.near=-1;/* Y7: the far view stands in again */renderer.domElement.removeEventListener('webglcontextrestored',onRestore);document.removeEventListener('visibilitychange',onVisible);(document as Document&{fonts?:FontFaceSet}).fonts?.removeEventListener?.('loadingdone',onFont);probe=null;outlines?.dispose();outlines=null;if(raf)cancelAnimationFrame(raf);if(timer)clearTimeout(timer);for(const o of [group,rim,screens,water])o?.removeFromParent();
    for(const m of [sphere,glow,rim,screens,water])m?.geometry.dispose();/* the pond's material is the island's: never disposed here */sphereMat?.dispose();glowMat?.dispose();bandMat?.dispose();map?.dispose();
@@ -263,6 +263,9 @@ void main(){vUv=uv;vec4 w=modelMatrix*vec4(position,1.);vN=normalize(mat3(modelM
 const f1=(n:number)=>Number.isInteger(n)?n.toFixed(1):String(n);
 /** the shader's band calls, from BANDS (wordmark bands take a quarter-turn offset each, so the three never line up) */
 function bandCalls(){let w=0;return BANDS.map(([c,h,kind,k,dir])=>kind===0?`col=word(col,${f1(c)},${f1(h)},${f1(k)},${f1(dir)},${f1(.25*w++)});`:`col=tick(col,${f1(c)},${f1(h)},${f1(k)},${f1(dir)},${f1(kind-1)});`).join('');}
+/** ?shore=1 (Dec 31 2026): at night the globe stands beside the stadium, not over it: about half its light (x1.5 before, the letters stay readable). Day and sunset: unchanged. */
+export const GLOBE_CALM=.55;
+const calm=(s:string)=>nightLightOn()?s.replace(/1\.\+\.5\*uNight/g,'1.-'+f1(1-GLOBE_CALM)+'*uNight').replace(/min\(boost,1\.5\)/g,'min(boost,1.5)*(1.-'+f1(.5)+'*uNight)'):s;
 const SPHERE_FS=`#include <common>
 #include <fog_pars_fragment>
 uniform sampler2D uMap;uniform float uTime,uNight,uDusk,uFade,uR;uniform vec3 uOcean,uLand,uBandBg,uCream,uGold,uInk,uRim,uGrid;

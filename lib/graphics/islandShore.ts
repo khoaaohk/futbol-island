@@ -1,4 +1,5 @@
 import * as T from 'three';import {isUploaded} from './geometryCopies';
+import {nightLightOn} from './nightLight';
 import {releaseAfterUpload} from './releaseAfterUpload';
 import {SHORE_FOAM_GLSL,SHORE_FOAM_UNIFORMS} from './shoreFoamFx';
 import {WATER_UNIFORMS,CLEAR_WIN_GLSL,CLEAR_WIN_UNIFORMS,SEA_STATE,SHORE_GLSL,SEA_GLSL,SHORE_PULL_GLSL,SHORE_LAND_LIFT,SHORE_VIS_LIFT,SHORE_VIS_SLOPE,SHORE_HIGH,setIsleField,shoreDrape,shoreRoughRows} from './waterSurface';
@@ -6,7 +7,7 @@ import {onFixedLand} from '../town/landmass';
 import {comicOn,comicKeepTargetAlpha} from './comicLook';
 import {TRACK,TrackKind} from '../town/trainTrack';
 import {trainLayout} from '../town/trainLayout';
-import {townShore,townShoreLoad,townBakeCheck,townCheck,townShoreReady,townShoreDone,shoreFieldFile} from '../town/townBake';
+import {cove} from '../town/shoreHills/gate';import {townShore,townShoreLoad,townBakeCheck,townCheck,townShoreReady,townShoreDone,shoreFieldFile} from '../town/townBake';
 import {lagOn} from '../lagSwitches';
 import {beacon} from '../loadBeacon';
 import {OLD_STRIP} from './oldStrip';
@@ -378,8 +379,8 @@ function clearTrainLineSteps(getLift:()=>Float32Array):ShoreStep[]{
 }
 /** CPU lookups on the 2 m field, bilinear like the GPU's LinearFilter (texel centres), open sea (40 m) outside its rect. */
 export type IsleCpuField={distance(x:number,z:number):number;lift(x:number,z:number):number};
-function isleCpuField(dist:Float32Array,high:Float32Array):IsleCpuField{
- const at=(f:Float32Array,x:number,z:number,out:number)=>{const fx=(x-MIN_X)/STEP-.5,fz=(z-MIN_Z)/STEP-.5;if(fx<0||fz<0||fx>TX-1||fz>TZ-1)return out;
+function isleCpuField(dist:Float32Array,high:Float32Array,wider=0):IsleCpuField{const MIN_X=SHORE_GRID.MIN_X-wider*STEP,TX=SHORE_GRID.TX+wider;
+ const at=(f:Float32Array,x:number,z:number,out:number):number=>{const fx=(x-MIN_X)/STEP-.5,fz=(z-MIN_Z)/STEP-.5;if(fx<0||fz<0||fx>TX-1||fz>TZ-1){if(!wider)return out;/* round the cliffs as in the shader: the way to the map's edge on top */const u=Math.max(0,Math.min(TX-1,fx)),v=Math.max(0,Math.min(TZ-1,fz));return at(f,MIN_X+(u+.5)*STEP,MIN_Z+(v+.5)*STEP,out)+Math.hypot(fx-u,fz-v)*STEP;}
   const ix=Math.min(TX-2,Math.floor(fx)),iz=Math.min(TZ-2,Math.floor(fz)),tx=fx-ix,tz=fz-iz,i=iz*TX+ix;
   return (f[i]*(1-tx)+f[i+1]*tx)*(1-tz)+(f[i+TX]*(1-tx)+f[i+TX+1]*tx)*tz;};
  return {distance:(x,z)=>at(dist,x,z,40),lift:(x,z)=>{const fx=Math.floor((x-MIN_X)/STEP),fz=Math.floor((z-MIN_Z)/STEP);return fx<0||fz<0||fx>=TX||fz>=TZ?-.5:high[fz*TX+fx];}};
@@ -506,6 +507,7 @@ export function shoreWaterMaterial(noise:T.Texture|null):T.MeshLambertMaterial{
   if(comicOn())comicKeepTargetAlpha(material);// keeps the sand's ground marker under the sheet (comicLook.ts)
   const isea=islandSeaOn(),SRC=stripText();const waterNoise=noise;// any texture (or null: a warm stand-in): only a uniform value
   material.onBeforeCompile=shader=>{
+   if(nightLightOn())shader.fragmentShader='#define FI_SEA\n'+shader.fragmentShader;/* the sea has its own night (nightLight.ts leaves it out) */
    Object.assign(shader.uniforms,WATER_UNIFORMS,CLEAR_WIN_UNIFORMS,SHORE_FOAM_UNIFORMS,isea?{uWaterNoise:ISLAND_SEA_UNIFORMS.uSeaFoam,uSeaA:ISLAND_SEA_UNIFORMS.uSeaA,uSeaB:ISLAND_SEA_UNIFORMS.uSeaB,uSeaSky:ISLAND_SEA_UNIFORMS.uSeaSky,uSeaBlue:ISLAND_SEA_UNIFORMS.uSeaBlue}:{uWaterNoise:{value:waterNoise}});
    shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute float lift,shore,vis,open,beach;varying float vLift,vOpen,vVis,vTrue,vFar,vJoin;varying vec2 vWaterXZ;varying vec4 vSh,vBand,vSw,vSw2;'+SHORE_GLSL+SHORE_PULL_GLSL+SRC.vert)
     .replace('#include <project_vertex>','#include <project_vertex>\nvLift=lift;vWaterXZ=(modelMatrix*vec4(transformed,1.)).xz;vOpen=open;vVis=vis;vTrue=shore;vJoin='+STRIP_JOIN.alpha.toFixed(2)+'*smoothstep('+STRIP_JOIN.from.toFixed(1)+',0.,shore);vFar=smoothstep('+STRIP_FAR.near.toFixed(1)+','+STRIP_FAR.far.toFixed(1)+',-mvPosition.z);shorePull(mvPosition,shore,open);{vec4 sh=isleSample(vWaterXZ);vSh=vec4(sh.gba,1.-uShore*shoreEdge(vWaterXZ));vBand=vec4(1.-smoothstep('+(isea&&SEA_SURF.m?'.1,1.7+1.6*sh.b':'.2,1.7')+',shore),1.-smoothstep(1.9,2.5,shore),mix(.3,1.5*(.75+.5*sh.b)*(.55+.6*sh.a),beach),vis+(sh.b-.5)*.32);'+SRC.call+'}');
@@ -522,10 +524,10 @@ export function createIslandShore(group:T.Group){
  const stats={bakeMs:0,tiles:0,triangles:0,baked:false,path:''};
  let disposed=false,painter:T.WebGLRenderer|null=null,foam:(()=>void)|null=null;
  /** The GPU objects from the finished arrays (one code path for the sync bake, the sliced bake and the pre-baked file). */
- const apply=(f:ShoreField)=>{
-  texture=new T.DataTexture(f.tex,TX,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
-  cpu=isleCpuField(f.coarse,f.high2);noise=islandSeaOn()?null:laceNoise();if(islandSeaOn()&&painter){foam=islandSeaFoam(painter);const b=SEA_SURF.m?.paintSeaSurf(painter,{group,field:cpu,tiles:f.tiles,cells:f.tex});if(b){const a=foam;foam=()=>{a();b();};}}
-  setIsleField(texture,new T.Vector4(MIN_X,MIN_Z,SIZE_X,SIZE_Z));
+ const apply=(f:ShoreField)=>{const wider=cove()?.patchShore(f,SHORE_GRID)||0;/* ?cove=1: the same water round the headland; nothing outside the cove. ?shore=1: the map reaches that many columns further west, round the cliffs */
+  texture=new T.DataTexture(f.tex,TX+wider,TZ,T.RGBAFormat,T.HalfFloatType);texture.magFilter=texture.minFilter=T.LinearFilter;texture.generateMipmaps=false;texture.wrapS=texture.wrapT=T.ClampToEdgeWrapping;texture.needsUpdate=true;releaseAfterUpload(texture);texture.name='island-shore-field';
+  cpu=isleCpuField(f.coarse,f.high2,wider);noise=islandSeaOn()?null:laceNoise();if(islandSeaOn()&&painter){foam=islandSeaFoam(painter);const b=SEA_SURF.m?.paintSeaSurf(painter,{group,field:cpu,tiles:f.tiles,cells:f.tex});if(b){const a=foam;foam=()=>{a();b();};}}
+  setIsleField(texture,new T.Vector4(MIN_X-wider*STEP,MIN_Z,SIZE_X+wider*STEP,SIZE_Z));
   material=shoreWaterMaterial(noise);
   for(const tile of f.tiles){
    const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(tile.positions,3));g.setAttribute('lift',new T.BufferAttribute(tile.lifts,1));g.setAttribute('shore',new T.BufferAttribute(tile.shores,1));g.setAttribute('vis',new T.BufferAttribute(tile.viss,1));g.setAttribute('open',new T.BufferAttribute(tile.opens,1));g.setAttribute('beach',new T.BufferAttribute(tile.beaches,1));

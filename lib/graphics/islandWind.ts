@@ -15,6 +15,7 @@
  * reduced motion, heat tiers 2-3 static ambience, and a slow governor (the same `still` flag as the water). CPU: two uniforms.
  */
 import * as T from 'three';
+import {shoreOn} from '../town/shoreHills/shoreGate';
 
 /** UV.y value marking a swaying vertex (UV.x = its weight 0..1). Far outside any real UV (primitive 0..1, extrude shape coords). */
 export const SWAY_FLAG=-1000;
@@ -60,13 +61,22 @@ mvPosition=instanceMatrix*mvPosition;
 {vec2 iwM=${mark};if(iwM.x>0.&&uWindAmp>0.)mvPosition.xyz+=islandWind((modelMatrix*mvPosition).xyz,iwM);}
 mvPosition=modelViewMatrix*mvPosition;
 gl_Position=projectionMatrix*mvPosition;`;}
-function patch(m:T.Material,mark:string,key:string){
+/** STONE THAT DOES NOT SHADE ITSELF (?shore=1; owner, Dec 31 2026, over the boulders of Coral Cay's hill: "fix the shading on these rocks"). A round stone of a few large faces has its light from smooth normals, but its shadow from the flat
+ *  faces: where the light only grazes them the shadow map drew saw teeth, combs of stripes and hard plates. A corner marked uv = (-metres, 0) asks for its shadow that many metres nearer to the sun: its own stone no longer lies between, whatever
+ *  stands further off still throws its shadow on it, and its own shade side comes from the normal alone, with a soft turn (comicLook.ts COMIC_SOFT). What it throws on the ground is unchanged. The way to the sun is read out of the shadow
+ *  matrix: no uniform, no picture, one test a corner. */
+export const STONE_UV={is:'(uv.x<-.5&&uv.x>-40.&&uv.y==0.)',soft:.1} as const;
+const STONE_SHADOW=`#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+if(${STONE_UV.is})worldPosition.xyz+=uv.x*normalize(vec3(directionalShadowMatrix[0][0].z,directionalShadowMatrix[0][1].z,directionalShadowMatrix[0][2].z));
+#endif
+#include <shadowmap_vertex>`;
+function patch(m:T.Material,mark:string,key:string,stone=false){
  if(m.userData.islandWind)return m;m.userData.islandWind=true;
  m.onBeforeCompile=s=>{s.uniforms.uWindT=ISLAND_WIND.uWindT;s.uniforms.uWindAmp=ISLAND_WIND.uWindAmp;
-  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+GLSL).replace('#include <project_vertex>',project(mark));};
+  s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\n'+GLSL).replace('#include <project_vertex>',project(mark));if(stone)s.vertexShader=s.vertexShader.replace('#include <shadowmap_vertex>',STONE_SHADOW);};
  m.customProgramCacheKey=()=>key;return m;
 }
 /** The merged chunks' plain-paint material (world.ts): only SWAY_FLAG-marked vertices move. Chunks sit at the origin unrotated. */
-export const patchIslandWind=(m:T.Material)=>patch(m,`uv.y<${SWAY_FLAG/2}.?uv:vec2(0.)`,KEY+'-paint');
+export const patchIslandWind=(m:T.Material)=>patch(m,`uv.y<${SWAY_FLAG/2}.?uv:vec2(0.)`,KEY+'-paint'+(shoreOn()?'-stone1':''),shoreOn());
 /** Grass tufts (groundDecals.ts): blade tips (model y = 1) move, roots stay; a little less than the trees. */
 export const patchTuftWind=(m:T.Material)=>patch(m,'vec2(position.y*.45,0.)',KEY+'-tuft');

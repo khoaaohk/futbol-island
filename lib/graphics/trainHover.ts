@@ -9,12 +9,14 @@
  */
 import * as T from 'three';
 import {createBuildingGlow} from './buildingGlow';
+import {boxReach,boxNear,REACH} from '../town/reach';
 import {HALF_W,BODY_Y0,ROOF_TOP} from '../town/trainCarModel';
 import {TRAIN_COUNT,TRAIN_CARS,CAR_LENGTH,TRAIN_LENGTH} from '../town/trainSchedule';
 import {boardIn,BOARD_EARLY} from '../town/trainRide';
 import {trackAt} from '../town/trainTrack';
 
-export const TRAIN_HOVER_RANGE=45;
+/** A first, cheap cut from the train's middle; how near one must be to a car is REACH.train. */
+export const TRAIN_HOVER_RANGE=TRAIN_LENGTH/2+REACH.train+2;
 const HOVER_GRACE=600;
 type St={s:number;at:number;next:number;t:number;doors:number;dwellLeft:number};
 type Run={states:readonly St[];carMatrixOf(k:number,c:number,out:T.Matrix4):T.Matrix4};
@@ -26,17 +28,19 @@ export function createTrainHover(scene:T.Object3D){
  const H=ROOF_TOP-BODY_Y0,lift=new T.Matrix4().makeTranslation(0,BODY_Y0,0);
  const cars=Array.from({length:TRAIN_CARS},(_,c)=>{const g=new T.Group();g.name='train-hover-'+c;g.matrixAutoUpdate=false;scene.add(g);return {g,glow:createBuildingGlow(g,HALF_W*2,CAR_LENGTH,H,'train')};});
  const box=new T.Box3(new T.Vector3(-HALF_W-.1,BODY_Y0-.6,-CAR_LENGTH/2-.1),new T.Vector3(HALF_W+.1,ROOF_TOP+.1,CAR_LENGTH/2+.1));
- const m=new T.Matrix4(),inv=new T.Matrix4(),local=new T.Ray(),hit=new T.Vector3(),mid={x:0,z:0,tx:1,tz:0};
+ const m=new T.Matrix4(),inv=new T.Matrix4(),mid={x:0,z:0,tx:1,tz:0};
  let hovered=-1,hoverUntil=0,shownK=-1,fade=0;
  const near=(run:Run,k:number,px:number,pz:number)=>{trackAt(run.states[k].s-TRAIN_LENGTH/2,mid);return Math.hypot(mid.x-px,mid.z-pz)<TRAIN_HOVER_RANGE;};
  /** The eligible train a ray hits (nearest), or -1. */
  function pick(ray:T.Raycaster,run:Run,px:number,pz:number){let best=-1,bd=Infinity;
   for(let k=0;k<TRAIN_COUNT;k++){const st=run.states[k];if(!trainBoardable(st)||!near(run,k,px,pz))continue;
-   for(let c=0;c<TRAIN_CARS;c++){run.carMatrixOf(k,c,m);inv.copy(m).invert();local.copy(ray.ray).applyMatrix4(inv);if(local.intersectBox(box,hit)){const d=hit.distanceTo(local.origin);if(d<bd){bd=d;best=k;}}}}
+   for(let c=0;c<TRAIN_CARS;c++){run.carMatrixOf(k,c,m);inv.copy(m).invert();const d=boxReach('train',ray.ray,box,inv);if(d<bd){bd=d;best=k;}}}
   return best;}
  return {
   get hovered(){return hovered;},
   pick,
+  /** Still in reach of the hovered train (the pointer rests on its Board button)? */
+  holds(run:Run|null,px:number,pz:number){if(!run||hovered<0||!near(run,hovered,px,pz))return false;for(let c=0;c<TRAIN_CARS;c++){run.carMatrixOf(hovered,c,m);if(boxNear('train',box,inv.copy(m).invert()))return true;}return false;},
   /** Desktop hover (Town's frame; null ray: the pointer is off the canvas or hover is not allowed now, e.g. riding). */
   hover(ray:T.Raycaster|null,run:Run|null,px:number,pz:number,now:number){
    const k=ray&&run?pick(ray,run,px,pz):-1;if(k>=0){hovered=k;hoverUntil=now+HOVER_GRACE;}

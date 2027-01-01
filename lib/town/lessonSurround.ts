@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {FIELD_SURFACE_Y,type Venue} from './venues';
+import {FIELD_SURFACE_Y,type Venue,venueFloor} from './venues';
 
 /**
  * The lesson surround (Nov 28 2026; owner in the 11v11 lesson: "the entire island is showing when it should only be the field",
@@ -44,7 +44,7 @@ export function roundedRect(hx:number,hz:number,r:number,corner:number=LESSON_SU
 
 export function buildLessonSurround(v:Venue,lawn:T.Material,earth:T.Material,shadowMat:T.Material){
  const S=LESSON_SURROUND,{hx,hz}=surroundHalf(v),r=S.grass,outline=roundedRect(hx,hz,r),n=outline.length;
- const group=new T.Group();group.name='lesson-surround-'+v.id;group.position.set(v.x,(v.elevation??0)+S.top,v.z);group.visible=false;
+ const group=new T.Group();group.name='lesson-surround-'+v.id;group.position.set(v.x,venueFloor(v)+S.top,v.z);group.visible=false;
  // Top: a fan from the centre (the outline is convex).
  {const pos=[0,0,0],idx:number[]=[];for(const [x,z] of outline)pos.push(x,0,z);for(let i=0;i<n;i++)idx.push(0,1+(i+1)%n,1+i);
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(new Array(pos.length/3).fill(0).flatMap(()=>[0,1,0]),3));g.setIndex(idx);

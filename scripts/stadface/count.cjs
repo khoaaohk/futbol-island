@@ -1,0 +1,3 @@
+// triangles of all the stadium's meshes, near and from afar. count.cjs [today ball]
+const {make}=require('./load.cjs');exports.count=r=>{const o={near:0,afar:0,mid:0,by:{}};for(const m of r.meshes){const all=m.geometry.attributes.position.count,u=m.userData,far=(u.s2Near??all)/3,near=(all-(u.s2From??0))/3;o.mid+=u.s2Mid?(u.s2Mid-u.s2Soft)/3:far;o.near+=near;o.afar+=far;o.by[m.name.slice(9)]=[near,far];}return o;};
+if(require.main===module)(async()=>{for(const d of process.argv.length>2?process.argv.slice(2):['today','ball'])console.log(d,JSON.stringify(exports.count(await make(d))));})().catch(e=>{console.error(e);process.exit(1);});

@@ -55,6 +55,7 @@ export const SYNC_KEYS:readonly string[]=[
  'fi2-island-stamps-v1',// The Island stamp book (Nov 23 2026, lib/town/islandStamps.ts): which of the 8 eki stamps, when, their tilt (≤ ~600 bytes)
  'fi2-bug-book-v1',// The Bug book (Oct 20 2026, lib/town/jobs/bugBook.ts): catch counts for the 8 Summit bugs + 8 fireflies and the reward flag (≤ ~130 bytes)
  'fi2-dive-finds-v1',
+ 'fi2-under-sea','fi2-under-book',// The one deep sea (Dec 2026, lib/under/saves.ts): places found under water, the sea life book; cleaned on reading
  'fi2-dive-reef-v1',// Explore v2 (Oct 21 2026, lib/town/water/diveJourney.ts): each zone's collected pickups and the restored zones (the reward pays once ever)// Diving spots (Oct 16 2026, docs/swimming-research.md "P2 implemented"): the finds used per spot (a treasure pays once ever)
  'fi2-shop-jersey-v1','fi2-shop-boots-v1','fi2-shop-ball-v1','fi2-shop-owned-v1',// Kit Shop designs + bought items (lib/shop)
  // Arcade (plus fi2-arcade-record-<game>-v1, ARCADE_RECORD_KEY)

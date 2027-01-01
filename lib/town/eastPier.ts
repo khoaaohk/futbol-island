@@ -96,7 +96,7 @@ export const KEEPER_HUT={x:P.cx+4.6,z:P.cz,w:2.4,d:3.2,h:2.3};
 const NORTH=spiralRadius(-Math.PI/2);
 export const PIER_KICK_SPOT={x:P.cx,z:P.cz-NORTH-1.3};
 export const PIER_TARGET_SPOTS=[{x:P.cx,z:PIER_KICK_SPOT.z-23.5},{x:P.cx-10,z:PIER_KICK_SPOT.z-21.5},{x:P.cx+10,z:PIER_KICK_SPOT.z-21.5}] as const;
-export const PIER_TARGET_RADIUS=2.4;
+export const PIER_TARGET_RADIUS=2.4,PIER_CHALLENGE_KEY='fi2-east-pier-challenge-v1';
 /** Where challenge kicks count: the outer north stretch of the spiral around the painted spot. */
 export const onEastPierHead=(x:number,z:number)=>onEastPier(x,z)&&Math.hypot(x-PIER_KICK_SPOT.x,z-PIER_KICK_SPOT.z)<=4;
 export const PIER_CHALLENGE_TIP='Pick your spot before you shoot! Coaches say: place it where the keeper can’t reach, like either side of them. Aim first, then strike.';

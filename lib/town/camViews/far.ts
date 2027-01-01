@@ -81,6 +81,8 @@ export function* farSteps(buf:ArrayBuffer,head:FarHead,o0:number):Generator<FarT
  for(let i=0;i<15;i++)if(at[i]!==end[i])throw new Error('far: lane '+i);
 }
 /** Pure (tests 24b): the far file (after gunzip) -> super tiles with typed-array VIEWS on `buf` (no copies). Throws on a bad file. */
+/** ?cove=1: the south cove's trees and houses stand on the raised bank (some 300 corners, up to 2.3 m). */
+export function liftFar(t:FarTile,up:(x:number,z:number)=>number){for(let i=0;i<t.n*3;i+=3){const x=t.c[0]+t.pos[i]/32767*t.h[0],z=t.c[2]+t.pos[i+2]/32767*t.h[2];if((x<-130||x>60||z<85||z>245)&&!(x<-400&&x>-424&&z>-182&&z<118/* ?shore=1: the palms of the west beach that went up */))continue;const l=up(x,z);if(l>.05)t.pos[i+1]=Math.min(32767,Math.round(t.pos[i+1]+l/t.h[1]*32767));}}
 export function parseFar(buf:ArrayBuffer):FarTile[]{
  const dv=new DataView(buf);if(buf.byteLength<8||dv.getUint32(0,true)!==FAR_MAGIC)throw new Error('far: magic');const hl=dv.getUint32(4,true),o0=8+hl;
  const head=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))) as {v:number;tiles:{k:string;n:number;c:[number,number,number];h:[number,number,number];r:number;p:number;nr:number;cl:number;gw?:number;m:FarMember[]}[]};
@@ -173,6 +175,7 @@ export function createFarLayer(o:{phone:boolean;fetchImpl?:typeof fetch;/** FAR-
    const r=await f(e.file);if(!r.ok||!r.body)throw new Error('fetch '+r.status);const ds=new (globalThis as unknown as {DecompressionStream:new(f:string)=>TransformStream})['DecompressionStream']('gzip');
    const buf=await new Response(r.body.pipeThrough(ds)).arrayBuffer();/* a v2 file: a super tile a turn, so that a slow phone draws in between */const hl=new DataView(buf).getUint32(4,true),h2=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,8,hl))) as FarHead&{v:number};let list:FarTile[]=[];
    if(h2.v===2)for(const t of farSteps(buf,h2,8+hl)){list.push(t);await new Promise<void>(go=>setTimeout(go,0));}else{list=parseFar(buf);/* FAR-LAND: own copies: the file's buffer goes, and the positions' CPU copy with the first upload (geometryCopies.ts) */for(const t of list){t.pos=t.pos.slice();t.nrm=t.nrm.slice();t.col=t.col.slice();t.gw=t.gw&&t.gw.slice();}}
+   {const up=(globalThis as {__fiCove?:{bank?:(x:number,z:number)=>number}}).__fiCove?.bank;if(up)for(const t of list)liftFar(t,up);const U=(globalThis as {__fiShore?:{raiseFar(t:FarTile,at:(x:number,z:number)=>number):void;townLift(x:number,z:number):number}|null}).__fiShore;if(U)for(const t of list)U.raiseFar(t,U.townLift);}/* ?cove=1, ?shore=1 */
    // constructors from the scene's own objects (this chunk imports no three)
    let proto:Obj|null=null,pmat:{constructor:new(p?:Record<string,unknown>)=>unknown;type?:string}|null=null,grpC:(new()=>Obj)|null=null;
    const walk=(n:Obj)=>{if((n as unknown as {type?:string}).type==='Group'&&!grpC)grpC=(n as unknown as {constructor:new()=>Obj}).constructor;if(proto&&pmat&&grpC)return;if(n.isMesh&&n.name.startsWith('island-chunk')&&n.geometry?.attributes?.position){if(!proto)proto=n;const m=n.material as {type?:string}|undefined;if(!pmat&&m&&!Array.isArray(m)&&m.type==='MeshStandardMaterial')pmat=m as never;}for(const c of n.children)walk(c);};walk(sc);

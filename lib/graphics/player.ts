@@ -1987,7 +1987,7 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
       }
       // A small nod after each footfall (the round top follows through on the pelvis bob).
       const bobble=springy?.035*Math.cos(phase*2-1.15)*effort*(1-brake):0;
-      beanGaze[0]=T.MathUtils.clamp(.4*head.rotation.x+neckX+bobble,-.4,.45);
+      beanGaze[0]=T.MathUtils.clamp(.4*head.rotation.x+neckX+bobble,swimPoser.active&&motion?.swim?.kind!=='hold'?-.75:-.4,.45);/* lying flat in the crawl the face needs more neck to look ahead (audit Dec 31 2026) */
       beanGaze[1]=T.MathUtils.clamp(.7*head.rotation.y,-.5,.5);
     })();
     root.position.set(x, 0, z); root.rotation.y = yaw;

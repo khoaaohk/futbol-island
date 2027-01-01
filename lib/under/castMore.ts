@@ -5,6 +5,7 @@
  * row beside the Current from the depth of the floor, the way of the Current and who already lives there (nobody has a neighbour of its own kind); run it again when the floor
  * or the Current changes. tests/under-sealife.cjs checks every letter.
  */
+import {inWood} from './coveBay';
 import type {CastEntry} from './castList';
 import {BEACHES,OFFING} from './beachCast';
 export const MORE_KINDS=['reef-shark','hammerhead','sunfish','puffer','lionfish','barracuda','cuttlefish','nautilus','lobster','starfish','angler','sailfish'] as const;
@@ -41,7 +42,7 @@ export const MORE:readonly CastEntry[]=[
  ...at('nursery',[{kind:'puffer',x:-38,z:340,up:1.3},{kind:'starfish',x:-56,z:356,n:5},{kind:'cuttlefish',x:-34,z:358,up:1.3}]),
  ...at('waves',[{kind:'starfish',x:178,z:-292,n:5},{kind:'sunfish',x:200,z:-312,down:4.6,range:6},{kind:'reef-shark',x:200,z:-346,down:7,range:12},{kind:'puffer',x:172,z:-308,up:1.3}]),
  // the eight habitats (Dec 25 2026): each group of the new ones has a ground of its own (habitats.ts)
- ...at('roots',[{kind:'puffer',x:-8,z:184,up:1.2},{kind:'cuttlefish',x:-26,z:176,up:1.3},{kind:'starfish',x:-27,z:192,n:5},{kind:'lobster',x:-16,z:150,by:'rock'},{kind:'puffer',x:-30,z:152,up:1.1}]),
+ ...at('roots',inWood([{kind:'puffer',x:-8,z:184,up:1.2},{kind:'cuttlefish',x:-26,z:176,up:1.3},{kind:'starfish',x:-27,z:192,n:5},{kind:'lobster',x:-16,z:150,by:'rock'},{kind:'puffer',x:-30,z:152,up:1.1}])),
  ...at('wall',[{kind:'reef-shark',x:-522,z:52,down:13,range:13},{kind:'hammerhead',x:-526,z:-14,down:17,range:14,n:3},{kind:'barracuda',x:-486,z:-34,down:9,range:6,n:9},{kind:'lionfish',x:-473,z:22,up:1,by:'rock'},{kind:'nautilus',x:-506,z:24,up:7,n:3}]),
  ...at('flats',[{kind:'starfish',x:-548,z:-470,n:6},{kind:'starfish',x:-512,z:-446,n:6},{kind:'starfish',x:-535,z:-430,n:5},{kind:'puffer',x:-566,z:-482,up:1.6},{kind:'puffer',x:-499,z:-433,up:1.6},{kind:'cuttlefish',x:-553,z:-446,up:1.3},{kind:'barracuda',x:-574,z:-436,up:3,range:6}]),
  ...at('rocks',[{kind:'lobster',x:-190,z:-420,by:'rock'},{kind:'lobster',x:-204,z:-406,by:'rock'},{kind:'lobster',x:-172,z:-430,by:'rock'},{kind:'lionfish',x:-196,z:-431,up:1,by:'rock'},{kind:'lionfish',x:-176,z:-404,up:1,by:'rock'},{kind:'barracuda',x:-186,z:-402,up:8,range:6,n:9},{kind:'starfish',x:-181,z:-388,n:5}]),

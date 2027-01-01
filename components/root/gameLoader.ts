@@ -1,4 +1,6 @@
 'use client';
+import {coveWanted,setCove} from '@/lib/town/shoreHills/gate';import {setShore,shoreWanted} from '@/lib/town/shoreAll/gate';
+import {seaMatchWanted,setSeaMatch} from '@/lib/graphics/seaMatchGate';
 import {prebuiltWanted,lineKnown} from '@/lib/prebuiltPath';
 import type {ComponentType} from 'react';
 import {bootMark,warmError} from '@/lib/boot/perfMarks';
@@ -11,6 +13,7 @@ import {surfEnter,surfWanted} from '@/lib/surf/islandSwitch';
 import {seaSurfEnter,seaSurfWanted} from '@/lib/graphics/seaSurf';
 import {reefEnter} from '@/lib/town/water/reefSwitch';
 import {wallsEnter} from '@/lib/town/walls.web';
+import {animalsEnter,animalsWanted} from '@/lib/town/animals/gate';
 
 // Dec 5 2026: the game's lazy chunks stay on the deployment that served this page (Vercel Skew Protection, lib/gameDeployPin.ts).
 pinGameChunks();
@@ -65,12 +68,14 @@ function loadOnce(idle:boolean):Promise<GameModule>{
   /* lag_stadium2 (Dec 10 2026, stadium-land): the west extension's numbers (a lazy chunk) are handed over BEFORE the island's modules evaluate (their coast / rail / terrace tables read them at module load); switch off = not fetched */
   /* stadium-merge2 (first-load JS): the ONE stadium entry: a cheap URL test, then the lazy land chunk decides everything (stadium2Land.s2Enter: the exact switch, the switch-on bake, the bowl's chunk) BEFORE the island's modules evaluate; switch off = nothing fetched */
   const math1=!/[?&](lag_stadium2|lag)=0(&|$)/.test(location.search)?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>lineKnown(chunksIn()).then(()=>m.s2Enter(m,beacon,prebuiltWanted))):math0;
+  /* ?cove=1 (Dec 30 2026): the south cove's rising shore, handed over before the island's modules read their coast; switch off = not fetched */
+  const mathC=coveWanted(location.search)?(math1??Promise.resolve()).then(()=>import('@/lib/town/shoreHills')).then<unknown>(m=>shoreWanted(location.search)?Promise.all([import('@/lib/town/shoreWest/join'),import('@/lib/town/shoreAll')]).then(([J,T])=>{setCove(J.withCliffs(m));setShore(T);return import('@/lib/town/coveHook');}):setCove(m)):math1;/* ?shore=1: the west cliffs, and the raised town known to the one height function before any list of things asks for its ground */
   /* SPEED-1: which island it is stands now; its files start as soon as the code is in, not after a slow phone has evaluated it (1-2 s of an idle line) */
   {const all=chunksIn();if(all)void Promise.all([math1,all]).then(islandKnown,()=>{});}
   /* island-sea-2 (Dec 23 2026): the old sea's shore text is fetched only with lag_islandsea off, BEFORE the island is built (lib/graphics/oldStrip.web.ts) */
-  const math=lagOn('islandsea')?math1:(math1??Promise.resolve()).then(()=>import('@/lib/graphics/oldStrip.web')).then(m=>m.loadOldStrip());
+  const math=lagOn('islandsea')?mathC:(mathC??Promise.resolve()).then(()=>import('@/lib/graphics/oldStrip.web')).then(m=>m.loadOldStrip());
   /* surf + sea_surf (on since Dec 24 2026): the surf sea's numbers and the ocean's shader text, before the island's modules read them; side by side, not one after the other */
-  const q=location.search,surf=surfWanted(q)&&surfEnter(),walls=lagOn('walls')&&wallsEnter(),mathW=surf||walls||seaSurfWanted(q)?(math??Promise.resolve()).then(()=>Promise.all<unknown>([surf,walls,...(seaSurfWanted(q)?[seaSurfEnter(),reefEnter()]:[])])):math;
+  const q=location.search,surf=surfWanted(q)&&surfEnter(),walls=lagOn('walls')&&wallsEnter(),animals=animalsWanted(q)&&animalsEnter(),mathW=surf||walls||animals||seaSurfWanted(q)?(math??Promise.resolve()).then(()=>Promise.all<unknown>([surf,walls,animals,...(seaSurfWanted(q)?[seaSurfEnter(),reefEnter(),...(seaMatchWanted(q)/* a trial, off: the sea's tones follow its depth */?[import('@/lib/graphics/seaMatch').then(setSeaMatch,()=>{/* the sea as it is */})]:[])]:[])])):math;
   const staged=idle&&stagesOn()?(mathW??Promise.resolve()).then(()=>import('./gameStages')).then(S=>S.runGameStages(p=>{promote=p;})).catch(()=>{/* './Game' below loads it all */}).finally(()=>{promote=null;}):null;
   return (staged?staged.then(()=>import('./Game')):mathW?mathW.then(()=>import('./Game')):import('./Game')).then(m=>{done();bootMark('game-chunk:done');logChunkWaves();loaded=m;islandKnown();for(const f of loadedFns.splice(0))try{f();}catch{}return m;},e=>{done();throw e;});
 }

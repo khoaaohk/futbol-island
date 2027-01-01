@@ -9,7 +9,7 @@ import * as T from 'three';
 import {createJoinState,stepJoin,pickJoinTeam,pickSlot,slotName,slotOptions,defaultSlot,sideCounts,type FriendSlots,type SlotOption,LIVE_JOIN_FORMATS,JOIN_PITCH_MARGIN,joinableFormat,type SlotCandidate} from './liveJoin';
 import {growFrame,GROW_IN_MS,GROW_OUT_MS} from '../ui/growFrame';
 import {typingTarget} from './typingTarget';
-import {LIVE_VENUES,liveFieldPoint,liveHalfX,liveHalfZ,liveWorldYaw,liveWorldX,liveWorldZ,type LiveFormat,type LiveVenue} from './venues';
+import {LIVE_VENUES,liveFieldPoint,liveHalfX,liveHalfZ,liveWorldYaw,liveWorldX,liveWorldZ,type LiveFormat,type LiveVenue,venueFloor} from './venues';
 import {bibColour,type BeanDress,type MatchKits} from './beanLooks';
 import {createHumanView,type createFieldRuntime} from './fieldRuntime';
 import {createJoinMarkers} from '../graphics/joinMarkers';
@@ -144,7 +144,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   // it), matchLink's say in a change of player (the relay's limit; null = no friends), and whether the Switch button is dimmed.
   const stk={x:0,z:0,len:0},hotIn:JoinModes={a:'',b:'',c:''};let ourBall=false,mayChange:(()=>boolean)|null=null,waitShown=false;
   /** Is this player in the picture? (Who becomes me by himself, and who gets my pass first, is one the child can see.) */
-  const seenNow=(id:string)=>{const side=camCtl.angle==='side',p=upKey>0&&(side||camCtl.angle==='broadcast')&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;if(!p||!fv)return true;const x=liveWorldX(fv,p.x,p.y),z=liveWorldZ(fv,p.x,p.y);return side?lensSees(drawn,innerWidth/innerHeight,x,fv.elevation??0,z):up.sees(x,z);};
+  const seenNow=(id:string)=>{const side=camCtl.angle==='side',p=upKey>0&&(side||camCtl.angle==='broadcast')&&format?simOf(format)?.players[id]:null,fv=p?venues.find(u=>u.id===format):null;if(!p||!fv)return true;const x=liveWorldX(fv,p.x,p.y),z=liveWorldZ(fv,p.x,p.y);return side?lensSees(drawn,innerWidth/innerHeight,x,venueFloor(fv),z):up.sees(x,z);};
   const free=(id:string)=>!!format&&games.canBe(format,ME,id),may=()=>!mayChange||!format||!games.shared(format)||mayChange();
   const tickIn:EasyTick={now:0,me:'',view:view as EasyModeView,inRange:false,near:false,stick:0,side:0,simX:135,keeperX:NaN,ring:null,sx:1,sy:1,shots:0,shared:false,replay:false,free,may,seen:seenNow};
   // The off-screen ball cue (Nov 7 2026): its last written screen point / angle and whether it shows (written on change only).
@@ -168,7 +168,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   // A raised pitch (the rooftop futsal court, elevation 6) counts only from its own level or above (flying over it is fine):
   // standing on the street under the garage roof never offers Play. Town writes the feet height (groundY) every frame.
   let feetY=0;
-  const venueAt=(x:number,z:number,m=0):LiveVenue|null=>{for(const v of venues)if(Math.abs(x-v.x)<=liveHalfX(v)+m&&Math.abs(z-v.z)<=liveHalfZ(v)+m&&feetY>(v.elevation??0)-1)return v;/* half-extents by yaw: the beach court is a quarter turn */return null;};
+  const venueAt=(x:number,z:number,m=0):LiveVenue|null=>{for(const v of venues)if(Math.abs(x-v.x)<=liveHalfX(v)+m&&Math.abs(z-v.z)<=liveHalfZ(v)+m&&feetY>venueFloor(v)-1)return v;/* half-extents by yaw: the beach court is a quarter turn */return null;};
   /** Screen words for "which goal": the attack goal projected against you on screen. */
   const attackWords=(camera:T.Camera,v:LiveVenue,t:'gold'|'blue')=>{
     // Gold attacks sim y 8: on the island pitches that is world north, which the fixed camera shows up the screen.
@@ -322,7 +322,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       // ---- markers + HUD ----
       if(state.phase==='joined'&&format&&games.humanView(format,ME,view)){
         if(play){noteBall(format);countPass(format);}
-        const fv=venues.find(u=>u.id===format)!,y=fv.elevation??0,rep=games.replay(format),replaying=!!rep?.active;
+        const fv=venues.find(u=>u.id===format)!,y=venueFloor(fv),rep=games.replay(format),replaying=!!rep?.active;
         if(view.inShotRange!==rangeL){rangeT+=dt;if(rangeT>=RANGE_SETTLE){rangeL=view.inShotRange;rangeT=0;}}else rangeT=0;nearL=tackleNear(nearL,view.carrierD);
         if(replaying!==replayShown){replayShown=replaying;replayHud(replaying,rep?.scorer==='gold');if(replaying)api.onMatch?.({type:'replay'});}
         if(replaying&&rep){// the replay: the compass on the shooter (chevron at the goal) and, once the ball has left his feet, the Pass ring under the ball
@@ -442,7 +442,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     cameraFx(camera:T.PerspectiveCamera,reduced:boolean){void reduced;
       if(zoomW<=0&&shotW<=0&&punchW<=0&&shakeT<=0||state.phase!=='joined'||!format||!games.humanView(format,ME,view))return;
       const p=camera.position;if(!camSaved){camBase.x=p.x;camBase.y=p.y;camBase.z=p.z;camSaved=true;}
-      if(zoomW>0||punchW>0){const fv=venues.find(u=>u.id===format),g=(fv?.elevation??0)+1,k=fx.zoom*zoomW+SLOW_MO.punch*punchW;
+      if(zoomW>0||punchW>0){const fv=venues.find(u=>u.id===format),g=(fv?venueFloor(fv):0)+1,k=fx.zoom*zoomW+SLOW_MO.punch*punchW;
         p.set(p.x+(view.x-p.x)*k,p.y+(g-p.y)*k,p.z+(view.z-p.z)*k);}
       if(shotW>0){// the shot camera: low, behind where it was struck, looking at the goal; eased by shotW
         let dx=shotGoalX-shotFromX,dz=shotGoalZ-shotFromZ;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
@@ -458,7 +458,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(state.phase==='joined'&&format&&(camCtl.angle!=='broadcast'||camCtl.w>0)){
         const fv=venues.find(u=>u.id===format);
         if(fv&&games.humanView(format,ME,view)){
-          const ay=liveWorldYaw(fv,0,team==='gold'?-1:1),ax=Math.sin(ay),az=Math.cos(ay),g=fv.elevation??0;
+          const ay=liveWorldYaw(fv,0,team==='gold'?-1:1),ax=Math.sin(ay),az=Math.cos(ay),g=venueFloor(fv);
           camPitch.x=fv.x;camPitch.z=fv.z;camPitch.width=fv.width;camPitch.length=fv.length;camPitch.yaw=fv.yaw??0;camPitch.ground=g;
           const p=camera.position,base=Math.hypot(p.x-view.x,p.y-g,p.z-view.z);
           let look=0;if(camCtl.shown==='side'&&!replayShown){const b=fieldBall(format),t=sideLead((view.x-fv.x)*ax+(view.z-fv.z)*az,b?(b.position.x-fv.x)*ax+(b.position.z-fv.z)*az:NaN,view.onBall||view.incoming||view.inShotRange&&view.possession!=='opp'/* Shoot may be up: the goal too */,camPitch,camera.aspect);
@@ -510,7 +510,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
       if(fresh)repTight=0;else repTight=cut?want:repTight+(want-repTight)*Math.min(1,dt*2.2);
       // reduced motion: a held shot, recomputed only when the framing steps (a cut); otherwise every frame, eased below
       if(!cut||fresh||want!==repCutTight){repCutTight=want;
-        const gold=rep.scorer==='gold',gy=gold?10:390,ay=liveWorldYaw(fv,0,gold?-1:1),g=fv.elevation??0;
+        const gold=rep.scorer==='gold',gy=gold?10:390,ay=liveWorldYaw(fv,0,gold?-1:1),g=venueFloor(fv);
         repShot.bx=ball.position.x;repShot.by=Math.max(g+.3,ball.position.y);repShot.bz=ball.position.z;
         repShot.sx=rep.shooterX>=0?liveWorldX(fv,rep.shooterX,rep.shooterY):NaN;repShot.sz=rep.shooterX>=0?liveWorldZ(fv,rep.shooterX,rep.shooterY):NaN;
         repShot.gx=liveWorldX(fv,135,gy);repShot.gz=liveWorldZ(fv,135,gy);repShot.ax=Math.sin(ay);repShot.az=Math.cos(ay);
@@ -547,7 +547,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
     if(!upKey&&!upTurn.on)Object.assign(drawn,upOut);
     let x=upOut.lx,y=upOut.ly,z=upOut.lz,delta=0;
     if(key&&fv){
-      const g=fv.elevation??0,i=upIn,b=fieldBall(format!),sim=simOf(format!),to=sim&&!sim.ball.owner&&sim.ball.target?sim.players[sim.ball.target]:null;
+      const g=venueFloor(fv),i=upIn,b=fieldBall(format!),sim=simOf(format!),to=sim&&!sim.ball.owner&&sim.ball.target?sim.players[sim.ball.target]:null;
       if(key!==upKey||replayShown)up.reset();// (a replay moves the players about: the view waits for them where they really are)
       if(key!==upKey){i.cx=fv.x;i.cz=fv.z;i.hw=fv.width/2;i.hl=fv.length/2;i.ground=g;i.ax=Math.sin(ay);i.az=Math.cos(ay);i.goalW=fv.goalWidth;i.goalH=fv.goalHeight;i.format=fv.id;i.range=shotRangeU(fv.id)/380*fv.length;aimView(i,tall);insetDirty=true;}
       if(!tall)i.near=Math.max(14,Math.min(46,(p.y-g)/Math.sin(i.pitch)));// Town's own distance (a sideways phone stands nearer)
@@ -616,7 +616,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
    *  where the five marks are drawn (so "left" is the left the kid sees, in every camera angle). Fills aimPts. */
   function pickCorner(mx:number,mz:number,len:number){
     const fv=format?venues.find(u=>u.id===format):null;if(!fv||!cam)return -1;
-    const gy=team==='gold'?10:390,y0=fv.elevation??0,gh=fv.goalHeight,half=shotMouthX(135+SHOT_AIM.goalHalf,fv.goalWidth)/fv.width*250;shotGround=y0;// every venue: the marks sit where the shot is drawn landing (shotPlacement maps the sim's GHALF onto the real goal mouth; using the sim's 19 here drew them ~0.3 m wide on 7v7)
+    const gy=team==='gold'?10:390,y0=venueFloor(fv),gh=fv.goalHeight,half=shotMouthX(135+SHOT_AIM.goalHalf,fv.goalWidth)/fv.width*250;shotGround=y0;// every venue: the marks sit where the shot is drawn landing (shotPlacement maps the sim's GHALF onto the real goal mouth; using the sim's 19 here drew them ~0.3 m wide on 7v7)
     for(let i=0;i<5;i++){const m=AIM_MARKS[i],x=135+m.x*half*SHOT_AIM.inFull;aimPts[i*3]=liveWorldX(fv,x,gy);aimPts[i*3+1]=y0+gh*(m.h>=1?.76:m.h<=0?.3:.52);aimPts[i*3+2]=liveWorldZ(fv,x,gy);}
     const c=cam,asp=(c as T.PerspectiveCamera).aspect||1,P=(i:number,v:T.Vector3)=>v.set(aimPts[i*3],aimPts[i*3+1],aimPts[i*3+2]).project(c);
     P(2,pa);P(3,pb);const lx=(pb.x-pa.x)*asp,ly=pb.y-pa.y;P(0,pc);const vx=(pc.x-pa.x)*asp,vy=pc.y-pa.y;
@@ -679,7 +679,7 @@ export function createLiveJoin(scene:T.Scene,games:Games,root:()=>HTMLElement|nu
   const placeMark=(fv:LiveVenue,side:-1|1)=>markSpot(fv,team==='gold',side,aimPts,mouth);
   /** The stick's part along the goal line as it looks on the SCREEN (-1..1, + = toward sim x +), so left is the left the child sees in every camera angle. */
   function alongGoal(fv:LiveVenue,mx:number,mz:number,len:number){
-    if(!cam||len<.05)return 0;const gy=team==='gold'?10:390,y0=fv.elevation??0,asp=(cam as T.PerspectiveCamera).aspect||1;
+    if(!cam||len<.05)return 0;const gy=team==='gold'?10:390,y0=venueFloor(fv),asp=(cam as T.PerspectiveCamera).aspect||1;
     pa.set(liveWorldX(fv,125,gy),y0,liveWorldZ(fv,125,gy)).project(cam);pb.set(liveWorldX(fv,145,gy),y0,liveWorldZ(fv,145,gy)).project(cam);
     let lx=(pb.x-pa.x)*asp,ly=pb.y-pa.y;const ll=Math.hypot(lx,ly);if(!(ll>1e-6)||Math.abs(pa.z)>1||Math.abs(pb.z)>1)return mx*Math.cos(fv.yaw??0)-mz*Math.sin(fv.yaw??0);lx/=ll;ly/=ll;
     pa.set(view.x,y0,view.z).project(cam);pb.set(view.x+mx*3,y0,view.z+mz*3).project(cam);const dx=(pb.x-pa.x)*asp,dy=pb.y-pa.y,d=Math.hypot(dx,dy);

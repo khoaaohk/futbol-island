@@ -17,10 +17,11 @@
 import * as T from 'three';
 import {createComicHighlight,type ComicHighlight,type HiPart} from '../../graphics/comicHighlight';
 import {comicOn} from '../../graphics/comicLook';
+import {boxReach,type ReachKind} from '../reach';
 
 /** One place's outline: its frame (world origin + turn about y) and its silhouette as convex parts in that frame. */
 export type OutlineTarget={id:string;x:number;y:number;z:number;rotY:number;parts:HiPart[]};
-/** Pointer hover reach, m from the player (the café's CAFE_PROMPT.hover). */
+/** A first, cheap cut, m from the player; how near one must be is lib/town/reach.ts (building / kiosk). */
 export const HOVER_RANGE=48;
 const GRACE=600;/* ms a hover is held after the ray leaves (the island prompts' HOVER_GRACE) */
 
@@ -36,7 +37,7 @@ export function outlineTargetBounds(t:OutlineTarget){const c=Math.cos(t.rotY),s=
 export function createPlaceOutlines(scene:T.Object3D,canvas:HTMLElement|null,targets:readonly OutlineTarget[]){
  const on=comicOn(),made=new Map<string,{root:T.Group;hi:ComicHighlight}>(),fading=new Set<string>();
  const fine=on&&typeof window!=='undefined'&&!!window.matchMedia?.('(hover: hover) and (pointer: fine)').matches;
- const ndc=new T.Vector2(),ray=new T.Raycaster(),local=new T.Ray(),hit=new T.Vector3();let has=false,hover:string|null=null,hoverUntil=0,last=performance.now();
+ const ndc=new T.Vector2(),ray=new T.Raycaster();let has=false,hover:string|null=null,hoverUntil=0,last=performance.now();
  const reduced=on&&typeof window!=='undefined'&&!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const move=(e:PointerEvent)=>{if(e.pointerType&&e.pointerType!=='mouse')return;const r=(e.currentTarget as HTMLElement).getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2);has=true;};
  const leave=()=>{has=false;};
@@ -51,13 +52,13 @@ export function createPlaceOutlines(scene:T.Object3D,canvas:HTMLElement|null,tar
  return {
   /** the place pointed at (desktop), for the hand-back probes */get hover(){return hover;},
   /** built silhouettes (tests / probes) */get built(){return [...made.keys()];},
-  update(o:{near:string|null;x:number;z:number;camera:T.Camera;canHover:boolean;/** a place that can be pointed at now (e.g. drawn) */allow?:(t:OutlineTarget)=>boolean}){
+  update(o:{near:string|null;x:number;z:number;camera:T.Camera;canHover:boolean;/** a place that can be pointed at now (e.g. drawn) */allow?:(t:OutlineTarget)=>boolean;/** its row in lib/town/reach.ts (a shop front by default) */kind?:(t:OutlineTarget)=>ReachKind}){
    if(!on)return;const now=performance.now(),dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;
    /* desktop hover: the island re-tests its pointer every frame (the camera follows the player); here only while a place is in HOVER_RANGE */
    let pick:string|null=null;
    if(fine&&has&&o.canHover){let best=Infinity,cast=false;
-    for(const p of picks){if(Math.hypot(p.t.x-o.x,p.t.z-o.z)>HOVER_RANGE||o.allow&&!o.allow(p.t))continue;if(!cast){ray.setFromCamera(ndc,o.camera);cast=true;}local.copy(ray.ray).applyMatrix4(p.inv);
-     if(local.intersectBox(p.box,hit)){const d=hit.distanceToSquared(local.origin);if(d<best){best=d;pick=p.t.id;}}}}
+    for(const p of picks){if(Math.hypot(p.t.x-o.x,p.t.z-o.z)>HOVER_RANGE||o.allow&&!o.allow(p.t))continue;if(!cast){ray.setFromCamera(ndc,o.camera);cast=true;}
+     const d=boxReach(o.kind?.(p.t)??'building',ray.ray,p.box,p.inv);if(d<best){best=d;pick=p.t.id;}}}
    if(pick){hover=pick;hoverUntil=now+GRACE;}else if(!o.canHover||!has||now>=hoverUntil)hover=null;
    const show=hover??o.near,state=hover?'hover' as const:'enter' as const;
    if(show){const t=byId.get(show);if(t){get(t).hi.update(true,dt,reduced,state);fading.add(show);}}

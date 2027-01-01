@@ -284,7 +284,7 @@ export function mountStoreFronts(opts:{scene:T.Object3D;renderer:T.WebGLRenderer
     c.hide(el,hidden);}
    /* round4-Q8: the outline: the front in reach (its prompt) in gold, the one pointed at (desktop) in warm white (Town's building rule) */
    {const live=c.onFoot&&c.canEnter&&!storePanel.get()&&!storeDoor.inside;if(!outlines&&(live||near))outlines=createPlaceOutlines(scene,renderer.domElement,targets);
-    outlines?.update({near:near?targets[spots.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live,allow:t=>extraShown||mounts[targets.indexOf(t)].kind!=='kiosk'});}
+    outlines?.update({near:near?targets[spots.indexOf(near)].id:null,x:c.x,z:c.z,camera:c.camera,canHover:live,allow:t=>extraShown||mounts[targets.indexOf(t)].kind!=='kiosk',kind:t=>mounts[targets.indexOf(t)].kind==='kiosk'?'kiosk':'building'});}
    return near?{key:STORE_FOCUS_KEY,distance:Math.sqrt(best)}:null;
   },
   /** round4-Q8: the outline handle (probes: hover / built) */get outlines(){return outlines;},

@@ -34,7 +34,7 @@ const M=require('../lib/town/market/market.ts'),goods=require('../lib/town/marke
  assert.equal(sample({now:600+3600e3+150,mode:'walk',x:401.5,z:0,paused:false}),.15,'normal walking counts its 150 ms');
  const town=read('components/Town.tsx');
  assert(town.includes("!active||!!learning||!!lessonRef.current||fieldMenu.current||streetTraffic.rider.index>=0,"),'Town pauses fuel in lessons, field menus and truck beds');
- assert(/rideRef\.current==='jetpack'&&flight\.height>\.5,!fuelArmed,/.test(town),'climbing on the jetpack with input is charged as flying (after the opening hover)');}
+ assert(/rideRef\.current==='jetpack'&&overLand\(flight\.height\)>\.5,!fuelArmed,/.test(town),'climbing on the jetpack with input is charged as flying (after the opening hover)');}
 
 // 4. Refills: every Konbini item and every machine drink refuels; carbs and meals most, treats least; sports drink > water.
 {for(const f of food.FOOD_MENU)assert(F.foodFuel(f)>0,f.id);for(const d of drinks.DRINKS)assert(F.foodFuel(d)>0,d.id);
@@ -173,7 +173,7 @@ console.log('PASS fuel: fly > rides > walk, walking always works at 0, learning 
   assert.equal(smp({now:5450,mode:'bike',x:610,z:0,paused:false,driving:true}),F.MAX_SAMPLE_SECONDS,'max sample seconds');}
  // Wiring: Town passes the player's own input (joystick / move keys, take-off, a boost) as `driving`.
  const town=read('components/Town.tsx'),store=read('lib/town/fuelStore.ts');
- assert(/flight\.height>\.5,!fuelArmed,Math\.hypot\(driveX,driveZ\)>\.1\|\|rideRef\.current==='jetpack'&&\(flight\.takeoffTime<1\.05\|\|jetActions\.state\.phase==='dash'\|\|jetActions\.state\.phase==='charge'\|\|jetActions\.state\.phase==='blast'\)\)/.test(town),'Town passes driving = steering, or a jetpack take-off / boost');
+ assert(/overLand\(flight\.height\)>\.5,!fuelArmed,Math\.hypot\(driveX,driveZ\)>\.1\|\|rideRef\.current==='jetpack'&&\(flight\.takeoffTime<1\.05\|\|jetActions\.state\.phase==='dash'\|\|jetActions\.state\.phase==='charge'\|\|jetActions\.state\.phase==='blast'\)\)/.test(town),'Town passes driving = steering, or a jetpack take-off / boost');
  assert(/arrival=false,driving=true\):boolean/.test(store)&&/sampler\(\{now,mode,x,z,paused,airborne,arrival,driving\}\)/.test(store),'fuelTravel forwards driving');
  assert(/Standing still or hovering uses none/.test(F.FUEL_COPY.cost)&&!/hover[^.]*burn/i.test(JSON.stringify(F.FUEL_COPY)),'the copy says idling and hovering are free');
  console.log('fuel: idle never drains (foot, ball, rides, jetpack hover, decks), driving still does');}

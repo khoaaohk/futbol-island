@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {fieldPoint,type Venue} from './venues';
+import {fieldPoint,type Venue,venueFloor} from './venues';
 import {quizOutcomeStep,lessonPositions,type FieldSession} from './formatLessons';
 
 /**
@@ -29,7 +29,7 @@ export function createLearningView(){
   const outcome=quizOutcomeStep(session);
   const visualStep=outcome??session?.step;
   const next=[angle,venue.id,session?.lesson.id,session?.cameraMode,broadcast?'fixed':[visualStep,session?.quiz?session.question:'watch'].join('-'),camera.aspect.toFixed(3),mobile,viewport?.height,session?.quiz&&session.answer!==null].join(':');
-  if(key!==next){key=next;const points:T.Vector3[]=[];const floor=venue.elevation??0;
+  if(key!==next){key=next;const points:T.Vector3[]=[];const floor=venueFloor(venue);
    const step=visualStep===undefined?undefined:session?.lesson.steps[visualStep];
    const focus=step?.cameraFocusIds??step?.focusIds??step?.highlight?.flatMap(h=>h.ids)??[];
    if(session?.quiz&&!broadcast&&focus.length){

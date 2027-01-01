@@ -3,6 +3,7 @@
 import {DIVE_SPOTS,diveWreckIslandScale} from '../town/water/diveSpots';
 import {BIG_PLACES,NOOKS,type Mood} from './seaPlaces';
 import {ORIGIN} from './stretch';
+import {BAY} from './coveBay';
 export type SeaFind={id:string;x:number;z:number;up:number;near:number;title:string;line:string;credit?:string;/** Your hands take it. */ball:boolean;/** Shines and turns by itself (the others lie in their chest). */lost:boolean};
 export type ReefSpot={id:string;name:string;line:string;x:number;z:number;r:number;finds:readonly SeaFind[];relic:SeaFind;clam:SeaFind;chest:SeaFind};
 /** The six reefs beside Ball Crate Reef (which has its own models, stretch.ts). */
@@ -16,6 +17,7 @@ export const PLAINS:readonly {id:string;name:string;line:string;x:number;z:numbe
  {id:'eel-garden',name:'Eel Garden',x:386,z:444,r:22,line:'Every garden eel keeps to its own hole. Hold your place, and the team covers the whole pitch.'},
  {id:'nursery',name:'The Nursery',x:-46,z:348,r:30,line:'Young fish grow up in the shelter of sea grass. Football clubs call that an academy.'},
  {id:'sand-waves',name:'Sand Waves',x:186,z:-300,r:30,line:'Moving water builds these waves grain by grain. Practice works the same way.'},
+ ...(BAY?[{id:'south-cove',name:'South Cove',x:-32,z:168,r:44,line:'You saw these corals from above and knew the way. In football that is called scanning: look first, then play.'}]:[]),
 ];
 /** Names shown as you arrive, after those of the first stretch (stretch.ts NAMES). */
 export const SEA_NAMES:readonly {id:string;name:string;line:string;x:number;z:number;r:number;mood?:Mood;shade?:Mood}[]=[...REEFS.map(r=>({id:r.id,name:r.name,line:r.line,x:r.x,z:r.z,r:r.r})),...BIG_PLACES.map(p=>({id:p.id,name:p.name,line:p.line,x:p.x-ORIGIN.x,z:p.z-ORIGIN.z,r:p.r,mood:p.mood,shade:p.shade})),...PLAINS.map(p=>({...p,x:p.x-ORIGIN.x,z:p.z-ORIGIN.z}))];

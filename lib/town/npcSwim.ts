@@ -36,7 +36,7 @@ export function stepNpcSwim(s:NpcSwimState,dt:number,reduced:boolean,hold:boolea
  if(hold){s.crawl=false;s.t=0;}
  else{s.t+=dt;if(s.crawl&&s.t>=Math.PI*2*s.r/NPC_SWIM.speed){s.crawl=false;s.t=0;}else if(!s.crawl&&s.t>=NPC_SWIM.tread){s.crawl=true;s.t=0;}}
  if(s.crawl&&!reduced){s.a+=NPC_SWIM.speed/s.r*dt;place(s);}
- s.kind=s.crawl?'crawl':'tread';s.effort=s.crawl?.4:0;s.phase=reduced?0:s.phase+dt*(s.crawl?5:1.5);
+ s.kind=s.crawl?'crawl':'tread';s.effort=s.crawl?.4:0;s.phase=reduced?0:s.phase+dt*(s.crawl?4:1.5)/* one stroke of both arms carries about as far as the two hands pull */;
  s.bob=reduced?0:.035*Math.sin(s.clock*1.7);
  return s;
 }

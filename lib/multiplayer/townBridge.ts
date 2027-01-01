@@ -13,6 +13,7 @@ import { meRingOff } from './meRingFlag';
 import { POSE_EXT_LEN, encodeExt } from '../../multiplayer/protocol';
 import { localAnimOf } from './localAnim';
 import type { RemotePose } from './interp';
+import { wireLift } from './wireHeight';
 import type { LocalBump } from '../graphics/friendBump';
 import { beginSeatFrame, clearRemoteSeats, seatFriend } from '../town/stadiumSeatShare';
 import { clearSea, createFriendCore, elsewhere, SLEEP_SAMPLE_MS, hiddenFriends, mutedFriends, onFriendFilters } from './roomParty';
@@ -233,6 +234,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   type BallTrack = { x: number; y: number; z: number; vx: number; vz: number; ok: boolean; fast: boolean };
   const tracks = new Map<MemberId, BallTrack>();
   let trackDt = 0;
+  const liftBall = (b: { state: number; x: number; y: number; z: number }) => { if (b.state !== BallState.None) b.y += wireLift(b.x, b.z); }; // sampled anew each frame
   const track = (b: { state: number; x: number; y: number; z: number }, id: MemberId) => {
     let q = tracks.get(id);
     if (!q) { q = { x: 0, y: 0, z: 0, vx: 0, vz: 0, ok: false, fast: false }; tracks.set(id, q); }
@@ -258,8 +260,9 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   // Me while the island loop sleeps (Settings, map, a waiting quiz) or the page is leaving for a room: the frame loop is not running,
   // so the connection's own 5 s beat tick (no new timer) and pagehide send the Busy / Indoors pose. The connection's delta check sends
   // nothing when it did not change, and then the beat itself keeps the slot alive. (The loop also runs one frame after a menu opens.)
+  const wireY = (l: ReturnType<LocalPoseSource>) => l.zone === Zone.Indoors ? l.y : l.y - wireLift(l.x, l.z);
   function fill(nowMs: number, l: ReturnType<LocalPoseSource>): PoseBody {
-    fillLocalBody(st, l, body);
+    fillLocalBody(st, l, body, wireLift); // the wire speaks the old island's heights (wireHeight.ts)
     if (entryWarpDue(ew, nowMs)) body[7] |= 1;
     return body;
   }
@@ -268,9 +271,9 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   const extBuf: number[] = new Array(POSE_EXT_LEN).fill(0);
   let tailY = NaN, tailAt = 0, tailVy = 0;
   function tail(nowMs: number, l: ReturnType<LocalPoseSource>): number[] | null {
-    const dt = (nowMs - tailAt) / 1000;
-    if (tailY === tailY && dt > 0 && dt < 0.25) tailVy += ((l.y - tailY) / dt - tailVy) * Math.min(1, dt * 20); else tailVy = 0;
-    tailY = l.y; tailAt = nowMs;
+    const dt = (nowMs - tailAt) / 1000, y = wireY(l);
+    if (tailY === tailY && dt > 0 && dt < 0.25) tailVy += ((y - tailY) / dt - tailVy) * Math.min(1, dt * 20); else tailVy = 0;
+    tailY = y; tailAt = nowMs;
     if (!conn.anim || body[5] === Mode.Busy || body[6] === Zone.Indoors || l.seat || l.train || (body[7] & 1)) return null;
     const foot = body[5] === Mode.Walk || body[5] === Mode.Run || body[5] === Mode.Idle;
     return encodeExt(localAnimOf(l.facing, l.pitch ?? 0, l.vx ?? 0, tailVy, l.vz ?? 0, ctx.gaitPhase?.(), foot), extBuf);
@@ -294,7 +297,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
   // One sample adapter (no closure per frame): stadium seats first, then Island Line riders (drawn seated in their moving seat).
   /** Somebody deep in the big sea (the relay tells the depth): the island's water is not see-through that far down, and a swimmer at the top was somebody who was not there when you swam to them (owner, Dec 29 2026).
    *  So no body: their name stands over the spot and says that they dive; you see them when you dive. It goes as the water clears on your way down, for then their own body shows (lib/under/pals.ts). */
-  const adaptFriend = (id: MemberId, p: RemotePose) => { seatFriend(id, p); p.say = ''; p.sit = null; if ((p.sunk = p.zone === Zone.Sea && p.y < SEA_DEEP_Y / 10)) { p.y = SEA_TOP_Y / 10; p.mode = Mode.Dive; p.flags = 0; p.say = DIVING; p.fade *= 1 - clearSea.k; } else elsewhere.f?.(id, p); const code = p.train ?? -1; if (code >= 0) { const r = ctx.trainSeat?.(id, code, p) ?? 0; if (r === 1) { p.seated = true; p.fade = 1; } else if (r === 2 || r === 3) { p.seated = false; p.fade = 1; } else p.train = -1; p.roof = r === 3; } else p.roof = false; };
+  const adaptFriend = (id: MemberId, p: RemotePose) => { if (p.zone !== Zone.Indoors) p.y += wireLift(p.x, p.z); seatFriend(id, p); p.say = ''; p.sit = null; if ((p.sunk = p.zone === Zone.Sea && p.y < SEA_DEEP_Y / 10)) { p.y = SEA_TOP_Y / 10; p.mode = Mode.Dive; p.flags = 0; p.say = DIVING; p.fade *= 1 - clearSea.k; } else elsewhere.f?.(id, p); const code = p.train ?? -1; if (code >= 0) { const r = ctx.trainSeat?.(id, code, p) ?? 0; if (r === 1) { p.seated = true; p.fade = 1; } else if (r === 2 || r === 3) { p.seated = false; p.fade = 1; } else p.train = -1; p.roof = r === 3; } else p.roof = false; };
   const eachDrawnOne = (p: RemotePose, id: MemberId) => { if (drawnCb && p.zone !== Zone.Indoors && !drawnHid.has(id) && !(drawnWorld && isHiddenStranger(id))) drawnCb(id, p); };
 
   return {
@@ -338,7 +341,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
     },
     ball(state, x, y, z) {
       if (!core.live || conn.status !== 'live') return;
-      conn.sendBall(state, x, y, z, now());
+      conn.sendBall(state, x, y - wireLift(x, z), z, now());
     },
     ballVsFriends(x, y, z, vx, vz) {
       if (!core.live || conn.status !== 'live' || !(conn.caps & Cap.Hit) || !fastBall(vx, vz)) return false;
@@ -379,7 +382,7 @@ export function createPartyRuntime(ctx: { scene: THREE.Scene; viewGate: { addUni
       drawnLast = true;
       // Friends: sample the interpolators into preallocated poses (friends() lists the 'active' ones).
       beginSeatFrame(nowMs, core.you); core.sample(nowMs, adaptFriend); // stadium seats: seated friends snap onto (and take) their seat; train riders sit in their moving seat
-      if (core.balls.size) { trackDt = dt; core.balls.forEach(track); }
+      if (core.balls.size) { core.balls.forEach(liftBall); trackDt = dt; core.balls.forEach(track); }
       // Me: my own colour ring only while the party is live (a kid sees which colour they are).
       const l = ctx.local();
       if (jumpX === jumpX && islandJump(jumpX, jumpZ, l.x, l.z, dt)) armEntryWarp(ew);

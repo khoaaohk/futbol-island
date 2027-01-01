@@ -1,6 +1,7 @@
 // Collision boxes that do not match what is drawn (GROUND-FIX, Dec 22 2026; owner: "unable to walk through the parking spots", "like there is a
 // hidden object", "these signs should not be able to walk through"). The boxes come from world.ts and from the baked gameplay pack: this file
 // corrects both, so a fix ships without a bake and the next bake simply finds nothing left to correct.
+import {lateLift} from './elevation';
 import {comicOn} from '../graphics/comicLook';
 import {COLLIDER_FIXES_SYNC} from './pocketBridgesSync';
 import type {ColliderFixes} from './colliderFixes.data';
@@ -54,7 +55,7 @@ const terraceWall=(b:readonly number[])=>b[2]===170&&b[3]===170&&b[0]< -13000;
 function swap(list:Box[],swaps:ColliderFixes['swaps']){
  const at=new Map<number,ColliderFixes['swaps'][number][]>(),come:Box[]=[];for(const s of swaps){const k=s[0][0]*2e5+s[0][1],l=at.get(k);if(l)l.push(s);else at.set(k,[s]);}
  let n=0;for(const o of list){const s=o.pocket||o.trunk||o.noCam?undefined:at.get(key(o.x,o.z))?.find(([b])=>Math.abs(o.w*100-b[2])<.6&&Math.abs(o.d*100-b[3])<.6);
-  if(!s){list[n++]=o;if(terraceWall([o.x*100,0,Math.round(o.w*100),Math.round(o.d*100)]))o.height=WEST_WALL_TOP;}else for(const r of s[1]){const b=rowBox(r);if(s[2])delete b.noCam;if(terraceWall(s[0])){delete b.noCam;b.height=WEST_WALL_TOP;}if(o.train)b.train=true;come.push(b);}}
+  if(!s){list[n++]=o;if(terraceWall([o.x*100,0,Math.round(o.w*100),Math.round(o.d*100)]))o.height=WEST_WALL_TOP+lateLift(o.x,o.z);}else for(const r of s[1]){const b=rowBox(r);if(s[2])delete b.noCam;if(terraceWall(s[0])){delete b.noCam;b.height=WEST_WALL_TOP+lateLift(b.x,b.z);}if(o.train)b.train=true;come.push(b);}}
  list.length=n;for(const b of come)list.push(b);
 }
 /** Are the pocket fills in `list` these ones already (with those that come with the added boxes)? */
@@ -72,5 +73,5 @@ export function fixIsland(list:Box[],assets:readonly {kind?:string;x:number;z:nu
  const F=fills?.();if(F&&!hasFills(list,F)){let n=0;for(const o of list)if(!o.pocket)list[n++]=o;list.length=n;for(const b of F)list.push({x:b[0],z:b[1],w:b[2],d:b[3],pocket:true});}
  const by=new Map<number,Box[]>();for(const o of list){const k=key(o.x,o.z),l=by.get(k);if(l)l.push(o);else by.set(k,[o]);}
  for(const a of addedColliders(list))if(!by.get(key(a.x,a.z))?.some(o=>same(o,a.x,a.z,a.w,a.d))){list.push(a);const k=key(a.x,a.z),l=by.get(k);if(l)l.push(a);else by.set(k,[a]);}
- for(const [x,z,h] of data.tops)for(const o of by.get(key(x/100,z/100))??[])if(!o.pocket&&!o.trunk&&Math.abs(o.x*100-x)<1&&Math.abs(o.z*100-z)<1){delete o.noCam;o.height=h/100;}/* what the camera must stop at */
+ for(const [x,z,h] of data.tops)for(const o of by.get(key(x/100,z/100))??[])if(!o.pocket&&!o.trunk&&Math.abs(o.x*100-x)<1&&Math.abs(o.z*100-z)<1){delete o.noCam;o.height=h/100+lateLift(o.x,o.z);}/* what the camera must stop at */
 }

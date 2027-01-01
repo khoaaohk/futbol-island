@@ -10,13 +10,16 @@ import {playerBatch} from './playerBatch';
 import {createKnockoutBallTrails} from './knockoutBallTrails';
 import {createKnockoutHitEffects} from './knockoutHitEffects';
 import {createKnockoutTelegraphs} from './knockoutTelegraphs';
-import {createKnockout,KNOCKOUT_ROOF as roof,ARENA_QUEUES,MAX_LEVEL} from '../games/rooftopKnockout';
+import {createKnockout,KNOCKOUT_ROOF,ARENA_QUEUES,MAX_LEVEL} from '../games/rooftopKnockout';
 import {DEFAULT_CUSTOMIZATION} from '../town/customization';
 import {sideGameDress} from '../town/beanLooks';
 /** Oct 4 2026 polish (A6), controls: kick fires on press (not on release of the island's charged-shot hold) and is
  *  buffered for KICK_BUFFER s, so a press just before a ball reaches your feet or the cooldown ends still kicks.
  *  The second action button becomes a short dodge. Aim follows the stick (not the smoothed body turn) with a soft
  *  assist cone. Feel: a brief hit-stop on hits you are part of, knock-back, impact bursts and a knockout banner. */
+import {lateAlways} from '../town/elevation';
+/** The roof's top where it stands now (the raised town under it, ?shore=1). */
+const roof={...KNOCKOUT_ROOF,height:KNOCKOUT_ROOF.height+lateAlways(KNOCKOUT_ROOF.x,KNOCKOUT_ROOF.z)};
 export const KICK_BUFFER=.25,DODGE_BUFFER=.2,DODGE_FOLLOW=.22,DODGE_TIME=.18,DODGE_SPEED=9,DODGE_COOLDOWN=.9;
 export const HIT_STOP={hit:.06,meHit:.09,ko:.12};
 type Sound={ball(kind:'kick'|'bounce'|'receive'):void;impact():void;boost(direction?:'forward'|'up'):void;ui?(kind:string):void};

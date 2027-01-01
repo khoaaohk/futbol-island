@@ -4,7 +4,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
 // irregular tropical cay with its beach-soccer court. Built inside buildTown with the island's own helpers
 // (box/palm/house/sign…), so every mesh joins the existing 50 m spatial paint batches: no new materials beyond palette
 // colours, no animation, no per-frame work. Shapes come from coralCay.ts, which movement, flight and the maps also read.
-import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,football,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
+import {shore} from './shoreAll/gate';import {comicOn} from '../graphics/comicLook';import {fruitTrunk,seedAt,crate as kitCrate,football,railPost,KitBuilder,COMIC_PAINT} from './comicProps';import {facadesOn,landmarkFrontOn} from './comicFacadesDress';
 import {groundingOn,registerUpright,UPRIGHT_SINK} from './grounding';
 import {lampPost} from './lampPost';
 import * as T from 'three';
@@ -20,7 +20,7 @@ import {effectiveTier,LOWEST_TIER} from '../graphics/heatTier';
 import {ISLAND_SUN_POSITION} from '../graphics/islandLighting';
 import {inCafeClear} from './seasideCafe';
 import {LOUNGER,SET_LOUNGER,loungerBack,caySetSign,caySetNudge,CAY_SET_SEATS} from './beachLoungers';import {withScatterFootprint} from './scatterFootprint';
-import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD} from './loungerGeo';
+import {loungerPad,loungerBackGeo,towelGeo,LOUNGER_WOOD,FOOT_DEEP} from './loungerGeo';
 import {tintGroundMesh} from '../graphics/groundTint';
 import {surfOn} from './surfaceEdges';
 import {broadleafTreesOn,broadleafBush,putClump,spotHash,comicTreeKit,CAY_PAIR_LOBES,CAY_TRIO_LOBES} from './broadleafTrees';import {installComicTrees} from './comicTrees';installComicTrees();
@@ -138,11 +138,12 @@ export function* buildCoralCay__steps(t:CayTools){
  // Skirt, foam and shallows run on to that point (plus a few metres, tucked under the beach), and the shallows band
  // tapers its alpha to nothing over its first and last ~14 m, blending into the main-coast and cay-coast bands.
  const landIndex=(side:RoadSide)=>{let i=lastWater;while(i<last){const q=offsetPoint(P[i],side*(deck+2.6));if(onCay(q.x,q.z))break;i++;}return Math.min(last,i+3);};if(paceDue())yield;
+ const isles=shore(),isleTo=isles?isles.ISLE_TO:0;if(isles)isles.sandStrips(put,comicOn());/* ?shore=1: the road stands high, its land falls to the old beach (shoreAll/isleBanks.ts) */if(paceDue())yield;
  for(const side of [-1,1] as RoadSide[]){if(paceDue())yield;
   // It stops where the roundabout's west arm flares out (Oct 15 2026): beyond that its top edge (level with the pavement
   // at -.02) ran on under the flare's paving, two coplanar layers that flicker from the jetpack.
   const end=Math.min(landIndex(side),iW);
-  strip(firstWater,end,()=>side*deck,()=>side*(deck+2.4),-.02,-.5,'#bca987',false,12,comicOn()?'sand':undefined);/* comic: ground (owner Nov 29: the rim inked a line across the fishing view) */
+  strip(isles?isleTo:firstWater,end,()=>side*deck,()=>side*(deck+2.4),-.02,-.5,'#bca987',false,12,comicOn()?'sand':undefined);/* comic: ground (owner Nov 29: the rim inked a line across the fishing view) */
   // The foam line and the shallows tint here are drawn by the island-wide moving shoreline (lib/graphics/islandShore.ts).
  }if(paceDue())yield;
  // Centre dashes share a 6 m rhythm along the curve, turned to the road's heading.
@@ -162,8 +163,9 @@ export function* buildCoralCay__steps(t:CayTools){
  for(const side of [-1,1] as RoadSide[])for(const [a,b] of causewayRuns(p=>shoulderWidth(p.s,side)>0)){if(paceDue())yield;
   const w=(p:PathSample)=>shoulderWidth(p.s,side);
   // Sand top, then a wet-sand slope into the sea whose width tapers with the bank, so bank tips stay pointed and soft.
-  strip(a,b,()=>side*deck,p=>side*(deck+w(p)),-.09,-.09,'#f1d6a1',false,12,'sand');
-  strip(a,b,p=>side*(deck+w(p)),p=>side*(deck+w(p)+slopeOf(w(p))),-.09,-.47,'#dfc99e',false,12,comicOn()?'sand':undefined);
+  const a1=isles?Math.max(a,isleTo):a;
+  strip(a1,b,()=>side*deck,p=>side*(deck+w(p)),-.09,-.09,'#f1d6a1',false,12,'sand');
+  strip(a1,b,p=>side*(deck+w(p)),p=>side*(deck+w(p)+slopeOf(w(p))),-.09,-.47,'#dfc99e',false,12,comicOn()?'sand':undefined);
   // Palms and a few umbrellas on the widest banks; shells at the tide line.
   for(let i=a+3;i<=b-3;i+=4){if(paceDue())yield;const p=P[i],wi=w(p);if(wi<5.5)continue;
    if(i%13===0&&wi>8){const q=offsetPoint(p,side*(deck+wi*.5));umbrella(q.x,q.z,i);continue;}
@@ -182,7 +184,7 @@ export function* buildCoralCay__steps(t:CayTools){
    const spurEnd=SANDBARS.some(sb=>sb.side===side&&Math.abs(P[i].s-sb.spur.s)<sb.spur.half+3),out=spurEnd?-dir:dir;
    for(let k=0;k<2;k++){if(paceDue())yield;const q=offsetPoint(P[Math.max(0,Math.min(last,i+out*(1+k)))],side*(CAUSEWAY.railHalf+.45+k*.2)),rock=put(new T.IcosahedronGeometry(.32-k*.08,0),'#d2bc94',q.x,-.02+.12,q.z);rock.scale.y=.6;}}
   // Riprap boulders at the waterline where the flank meets the sea.
-  for(let i=a+1;i<b;i+=2){if(paceDue())yield;const r=.55+jitter(i,side)*.5,p=offsetPoint(P[i],side*(deck+1.4+jitter(i,side+7)*.6)),rock=put(new T.IcosahedronGeometry(r*.8,0),jitter(i,side+3)>.5?'#d2bc94':'#bca987',p.x,-.38,p.z);rock.scale.y=.55;rock.rotation.y=i;}
+  for(let i=a+1;i<b;i+=2){if(paceDue())yield;const r=.55+jitter(i,side)*.5,p=offsetPoint(P[i],side*(deck+1.4+jitter(i,side+7)*.6)),rock=put(new T.IcosahedronGeometry(r*.8,0),jitter(i,side+3)>.5?'#d2bc94':'#bca987',p.x,-.38,p.z);rock.scale.y=.55;rock.rotation.y=i;if(isles)rock.userData.raised=true;/* ?shore=1: they stay at the water. Carried up the steep bank their feet were drawn out into blades of 2 m (raise.ts) */}
  }if(paceDue())yield;
  // Warm lamps every 24 m, alternating sides on the sidewalk edge. Same pieces as the street lamps, so the shared lamp
  // lens material and the night pool batches light them.
@@ -322,7 +324,7 @@ export function* buildCoralCay__steps(t:CayTools){
    lBack=(w:number,h:number,len:number,c:string,x:number,y:number,z:number)=>{const g=loungerBackGeo(w,h,len);return g?put(g,c,x,y,z):box(w,h,len,c,x,y,z);},
    lTowel=(w:number,d:number,c:string,x:number,z:number)=>{const t=towelGeo(w,d);if(!t)return box(w,.015,d,c,x,.008,z);const m=put(t.g,c,x,t.y,z);m.castShadow=false;return m;};// Rail + beach props (owner 185): puffy cushions on rounded bases, padded backrests, puffy mats
   assets.push({kind:'beach-umbrella',x,z,w:.25,d:.25,visualW:4.2,visualD:4.2});
-  cylinder(.055,2.7,'#9d805b',x,1.35,z);const canopy=put(new T.ConeGeometry(2.1,.7,10),i%2?'#477c6a':'#bd7657',x,2.8,z);canopy.rotation.y=i*.4;
+  cylinder(.055,2.7+FOOT_DEEP,'#9d805b',x,1.35-FOOT_DEEP/2,z);const canopy=put(new T.ConeGeometry(2.1,.7,10),i%2?'#477c6a':'#bd7657',x,2.8,z);canopy.rotation.y=i*.4;
   const targets:Mesh[]=[];canopy.userData.umbrellaTargets=targets;obstacles.push(moved?withScatterFootprint({x,z,w:.25,d:.25},{dx:-nudge.dx,dz:-nudge.dz,w:.25,d:.25}):{x,z,w:.25,d:.25});
   // benches3 (Dec 6 2026): sets on the south sand that looked inland are mirrored (NS -1, beachLoungers.ts CAY_MIRRORED_SETS) like North
   // Beach; their lounger colliders keep the old footprint for the seeded scatter passes (scatterFootprint.ts).

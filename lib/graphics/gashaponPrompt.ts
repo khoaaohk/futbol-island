@@ -6,7 +6,7 @@
  * Round 4 (owner, Nov 9 2026):
  *  - Desktop hover: one shared green glow (lib/graphics/buildingGlow.ts 'vending', the vending machines' recipe) moved to the
  *    hovered machine; `hover(ray)` = 12 ray/box tests, only while the pointer is over the canvas. A hovered machine wants the
- *    slot as explicit intent (distance -1), so its button shows from anywhere and beats the Konbini behind it.
+ *    slot as explicit intent (distance -1), so its button beats the Konbini behind it (in reach and in sight only since Dec 31 2026: lib/town/reach.ts).
  *  - Opening zooms the camera onto the machine's glass first (like the vending machines, `focus`/`release`/`applyCamera`), then
  *    the panel opens on arrival; closing the panel zooms back out. Reduced motion: the camera cuts there and back (no travel).
  *
@@ -24,6 +24,7 @@ import * as T from 'three';
 import {islandGashaponMachines,GASHA_SIZE,type GashaponMachine} from '../gashapon/machines';
 import {GASHA_MESH,GASHA_CABINET_XZ,gashaFace,gashaStyleDims} from './gashaponMesh';
 import {createBuildingGlow} from './buildingGlow';
+import {boxReach,boxNear} from '../town/reach';
 import {createGashaponLive} from './gashaponLive';
 import {gashaponFace,gashaponFx,type FaceAnchors,type FacePoint} from '../gashapon/gashaponFace';
 
@@ -53,12 +54,12 @@ export function createGashaponPrompt(scene?:T.Object3D,statics?:GashaponStatics)
  const B=GASHA_HOVER_BOX;
  const spots=islandGashaponMachines().map(m=>{const D=gashaStyleDims(m),bw=D.w,bd=Math.max(D.d,B.d*Math.min(1,D.w/B.w)),bh=D.top+.05,c=Math.abs(Math.cos(m.yaw)),s=Math.abs(Math.sin(m.yaw)),hx=(c*bw+s*bd)/2,hz=(s*bw+c*bd)/2;
   return {m,fx:m.x+Math.sin(m.yaw)*.9,fz:m.z+Math.cos(m.yaw)*.9,scale:new T.Vector3(bw/B.w,bh/B.h,bd/B.d),box:new T.Box3(new T.Vector3(m.x-hx,m.y,m.z-hz),new T.Vector3(m.x+hx,m.y+bh,m.z+hz))};});
- const anchor=new T.Vector3(),hit=new T.Vector3(),R2=GASHAPON_REACH*GASHAPON_REACH;let near:GashaponMachine|null=null,shown:string|null=null;
+ const anchor=new T.Vector3(),R2=GASHAPON_REACH*GASHAPON_REACH;let near:GashaponMachine|null=null,shown:string|null=null;
  let hovered:GashaponMachine|null=null,hoverDistance=Infinity,hoverUntil=0,glowAt:string|null=null;
  const glowRoot=scene?new T.Group():null,glow=glowRoot?createBuildingGlow(glowRoot,B.w,B.d,B.h,'vending'):null;
  if(glowRoot){glowRoot.name='gashapon-selection';scene!.add(glowRoot);}
  const pick=(ray:T.Raycaster)=>{let best:GashaponMachine|null=null,bestD=Infinity;
-  for(const s of spots)if(ray.ray.intersectBox(s.box,hit)){const d=hit.distanceTo(ray.ray.origin);if(d<bestD){bestD=d;best=s.m;}}
+  for(const s of spots){const d=boxReach('machine',ray.ray,s.box);if(d<bestD){bestD=d;best=s.m;}}
   return {machine:best,distance:bestD};};
  // ---- Camera zoom onto the glass (the vending machines' shape: t 0→1 eased, then the panel; dir −1 backs out). ----
  let zoom:{m:GashaponMachine;t:number;dir:1|-1;onArrive?:()=>void;onDone?:()=>void}|null=null,arrived=false,lastReduced=false;
@@ -122,7 +123,7 @@ export function createGashaponPrompt(scene?:T.Object3D,statics?:GashaponStatics)
    else if(!ray||now>=hoverUntil){hovered=null;hoverDistance=Infinity;}
    return hovered;},
   /** The pointer sits on the Gashapon button: keep its machine hovered (the canvas gets no pointer moves meanwhile). */
-  holdHover(id:string|undefined,now=0){const s=id?spots.find(x=>x.m.id===id):undefined;if(s){hovered=s.m;hoverUntil=now+HOVER_GRACE;}return hovered;},
+  holdHover(id:string|undefined,now=0){const s=id?spots.find(x=>x.m.id===id):undefined;if(s&&boxNear('machine',s.box)){hovered=s.m;hoverUntil=now+HOVER_GRACE;}else if(s){hovered=null;hoverDistance=Infinity;}/* walked out of reach (lib/town/reach.ts) */return hovered;},
   /** The machine a tap/click ray hits (nearest box), or null. */
   pick(ray:T.Raycaster){return pick(ray).machine;},
   /** The camera is moving (in or out): the island holds still, like a vending zoom. */

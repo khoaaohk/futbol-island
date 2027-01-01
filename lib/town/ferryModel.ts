@@ -38,7 +38,9 @@ export function buildFerryGeometry(soft=softOn()){
  let smoothN:(v:V3)=>V3|null=()=>null;
  /** A quad wound so its normal points away from `inside`. */
  const quad=(a:V3,b:V3,d:V3,e:V3,color:string,inside:V3,f=0)=>{
-  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2],nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],vx=d[0]-a[0],vy=d[1]-a[1],vz=d[2]-a[2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
+  // a quad that runs to a point (the deck's first piece at the nose: a and b in one place) takes its normal from the other triangle, or it is wound by chance and looks the wrong way
+  if(nx*nx+ny*ny+nz*nz<1e-12){const wx=e[0]-a[0],wy=e[1]-a[1],wz=e[2]-a[2];nx=vy*wz-vz*wy;ny=vz*wx-vx*wz;nz=vx*wy-vy*wx;}
   const out=nx*(a[0]-inside[0])+ny*(a[1]-inside[1])+nz*(a[2]-inside[2])>=0;
   if(out){tri(a,b,d,color,f);tri(a,d,e,color,f);}else{tri(a,d,b,color,f);tri(a,e,d,color,f);}};
  /** One triangle wound away from `inside`. */
@@ -88,7 +90,7 @@ export function buildFerryGeometry(soft=softOn()){
  {const zs=STATIONS.filter(z=>z<=-8.4);for(const s of [-1,1])for(let i=0;i+1<zs.length;i++){const za=zs[i],zb=zs[i+1],xa=s*(ferryHalfBeam(za)-.08),xb=s*(ferryHalfBeam(zb)-.08);
    const ha=D+.35+.75*Math.pow(Math.max(0,(-8.4-za)/(-8.4-S.noseZ)),1.4),hb=D+.35+.75*Math.pow(Math.max(0,(-8.4-zb)/(-8.4-S.noseZ)),1.4);
    const out=(x:number)=>x+s*.08;
-   quad([out(xa),D,za],[out(xb),D,zb],[out(xb),hb,zb],[out(xa),ha,za],HULL,[0,D,za]);quad([xa,D,za],[xb,D,zb],[xb,hb,zb],[xa,ha,za],HULL,[s*9,D,za]);
+   quad([out(xa),D,za],[out(xb),D,zb],[out(xb),hb,zb],[out(xa),ha,za],HULL,[0,D,zb+1]/* not at za: at the nose that is the panel's own corner, and it was wound by chance */);quad([xa,D,za],[xb,D,zb],[xb,hb,zb],[xa,ha,za],HULL,[s*9,D,za]);
    quad([xa,ha,za],[xb,hb,zb],[out(xb),hb+.04,zb],[out(xa),ha+.04,za],CAP,[s*0,ha-3,za]);}
   // a coiled line and a bollard on the foredeck
   box(-.2,.2,D,D+.35,-9.6,-9.2,POST);box(-.28,.28,D+.35,D+.42,-9.68,-9.12,POST);}

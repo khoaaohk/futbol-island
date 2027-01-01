@@ -22,7 +22,7 @@ export const SWIM_MOTION={
  surge:{amp:.08},
  /** The stroke clock (rad/s of the pose phase): treading, the slowest crawl (a light stick) → the full stick, Swim fast; under water
   *  × `under` (a slower, longer kick). */
- stroke:{tread:2.2,min:3.4,max:6.2,fast:9,under:.72},
+ stroke:{tread:2.2,min:3.4,max:7.2,fast:10,under:.72}/* Dec 31 2026: 6.2 / 9 → 7.2 / 10: the hands keep up better with the water going by */,
  /** The gentle bob at the surface (m): `amp` at rest over `period` s, × (1 − `move`) at full speed, plus a small heave with each stroke. */
  bob:{amp:.035,period:2.6,move:.55,heave:.012},
  /** Under the water (the open-water duck-dive) the drag of a let-go stick is × `glide` (a kick carries further). */
@@ -78,7 +78,7 @@ export function swimVelocity(v:{x:number;z:number},ix:number,iz:number,want:numb
  v.x=Math.sin(nh)*ns;v.z=Math.cos(nh)*ns;return ns;
 }
 
-/** The stroke surge multiplier (mean ≈ 1 over a stroke): a pulse as each arm pulls (twice per 2π of the stroke clock), × effort. */
+/** The stroke surge multiplier (mean ≈ 1 over a stroke): a pulse as each arm pulls (twice per 2π of the stroke clock: at π/2 the hand is half way through its pull, swimPose.ts CRAWL), × effort. */
 export function strokeSurge(phase:number,effort:number){
  // |sin|³ averages 4/(3π) ≈ 0.4244 over a cycle; centred and scaled so the pull peaks at +amp and the recovery dips a little.
  const s=Math.abs(Math.sin(phase)),p=s*s*s;return 1+SWIM_MOTION.surge.amp*clamp(effort,0,1)*(p-.4244)/.5756;

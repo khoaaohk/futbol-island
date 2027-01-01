@@ -56,7 +56,7 @@ ok('globe.ts: the distance fade rides the same dither uniform (max with the see-
 });
 ok('no data while far: globeFar.ts fetches nothing, imports neither the globe chunk nor its data / atlas; mount.ts makes it with the land, updates it from the roof hook',()=>{
  assert.doesNotMatch(FS,/fetch\(|\/api\/globe|import\(/);const imps=[...FS.matchAll(/from '([^']+)'/g)].map(m=>m[1]);
- assert.deepEqual(imps.sort(),['./globeView','./landMask','./placement','three'].sort());
+ assert.deepEqual(imps.sort(),['../../../graphics/nightLight'/* one flag, no data */,'./globeView','./landMask','./placement','three'].sort());
  const M=code(src('lib/town/stadium2/mount.ts'));assert.match(M,/import \{mountGlobeFar,type GlobeFar\} from '\.\/globe\/globeFar';/);
  /* made on the game's first frame by the roof hook (every frame from the start, whatever the deferred bowl is doing); never in a bake */
  assert.match(M,/roofUpdate\(dt,px,py,pz,cx,cy,cz,reduced\);\(far\?\?=mountGlobeFar\(town\.parent\?\?town\)\)\.update\(cx,cy,cz,STADIUM_NIGHT\.value\);/);

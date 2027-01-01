@@ -41,8 +41,10 @@ const T=read('components/Town.tsx'),css=read('app/globals.css'),sit=read('lib/to
 
 // ---- M1: prompts for ground things need the player near the ground ----
 {assert(/const flightNear=\(bounds:T\.Box3\)=>canEnter&&rideRef\.current==='jetpack'&&flight\.height<bounds\.min\.y\+3&&/.test(T),'Enter / outline from the air: within 3 m of the building base (was max.y+40)');
- assert(/const doorFoot=canEnter&&rideRef\.current!=='jetpack'&&!rooftop\.state\.falling&&Math\.abs\(groundY\)<1,nearEntrance=/.test(T)&&/nearShop=doorFoot&&/.test(T)&&/konbiniNear=\(door:KonbiniDoor\)=>doorFoot&&/.test(T),'door / shop / Konbini Enter on foot only');
+ assert(/const doorFoot=canEnter&&rideRef\.current!=='jetpack'&&!rooftop\.state\.falling&&Math\.abs\(overLand\(groundY\)\)<1,nearEntrance=/.test(T)&&/nearShop=doorFoot&&/.test(T)&&/konbiniNear=\(door:KonbiniDoor\)=>doorFoot&&/.test(T),'door / shop / Konbini Enter on foot only');
  const V=read('lib/graphics/vendingMachines.ts');assert(!/o\.flying|flightHeight/.test(V),'drink machines: no fly-in branch');
+ assert(/hitsReboundTarget\(x,y,z,wallUp\(\)\)/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/town/jobs/jobScene.ts'),'utf8')),'the practice wall target counts from the raised town ground');
+ assert(/x:156,z:-29\.5,w:26,d:\.35,top:2\.4\+lateLift\(156,-29\.5\)/.test(require('fs').readFileSync(require('path').join(__dirname,'../lib/town/world.ts'),'utf8')),'the practice wall the ball meets stands on the raised ground');
  assert(/const ok=dist<3\.2&&Math\.abs\(o\.groundY-m\.y\)<1\.2;/.test(V),'drink machine near only at its own level');
  assert(/trainWant=trainRide\.want\([^;]*canBoardFrom\(rideRef\.current\)/.test(T),'Board: not from the jetpack (canBoardFrom)');}
 console.log('z1-seat-air-gates: ok');

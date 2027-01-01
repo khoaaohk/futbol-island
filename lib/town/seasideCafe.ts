@@ -14,7 +14,7 @@
  * butterflies (graphics/cafeButterflies.ts), Town's swim rules, the map and tests/seaside-cafe.cjs read these same numbers.
  * Registers the deck's over-water part as a landable deck (walkable ground) on import, like eastPier.ts.
  */
-import {registerLandableDeck,swimWall} from './landableDecks';
+import {registerLandableDeck,swimWall} from './landableDecks';import {cove} from './shoreHills/gate';
 import type {NpcDefinition} from './npcDialogues';
 import type {IslandNewsFeed,IslandNewsItem} from './islandNews';
 import {SUMMIT_CENTER} from './summitIsle';
@@ -82,7 +82,7 @@ export const onCafeDeck=(x:number,z:number)=>CAFE_DECKS.some(d=>inBox(d,x,z));
 export const onCafeLadder=(x:number,z:number,pad=0)=>inBox(CAFE_LADDER,x,z,pad);
 /** Swim rule: true inside a post (radius + a swimmer's .3 m). */
 export function cafeSwimBlocked(x:number,z:number){
- if(swimWall.f?.(x,z))return true;
+ if(swimWall.f?.(x,z)||swimWall.g?.(x,z)||cove()?.swimWallAt(x,z)/* the headland's rock (?cove=1) */)return true;
  if(x<712||x>721||z<-108||z>-94)return false;
  for(const p of CAFE_POSTS)if((x-p.x)**2+(z-p.z)**2<(CAFE_POST_R+.3)**2)return true;
  return false;

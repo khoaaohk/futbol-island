@@ -135,7 +135,7 @@ ok('7. vehicles: one mesh, one material, one shadow caster each; the light body 
  console.log('     ',JSON.stringify({vehicles:meshes,triangles,full,shadowCasters:casters,materials:materials.size,lampInstances:heads.length*3}));
  assert.equal(meshes,11);assert.equal(casters,11,'was 44');assert(triangles<=4500/* soft sweep Nov 27 2026: 14-sided wheels + rounded pickup bed, measured 4,446 (was 3,580 cap, ~3,474 rounded) */,'all eleven from afar (and in the shadow pass) stay under the count of the bodies before them');
  const styles=new Set(V.CAR_STYLES);assert(styles.size>=6,'six looks');const counts=[...styles].map(s=>V.buildVehicleGeometry(s,'#bb6857').userData.far[1]/3);assert(new Set(counts).size>=5,'the styles are different shapes');
- const lamp=a.signals.lamps.mesh;assert(lamp.isInstancedMesh&&!lamp.castShadow&&lamp.material.type==='MeshBasicMaterial','unlit, no shadow');assert(V.triangleCount(lamp.geometry.toNonIndexed())<=14,'a lamp is a 14-triangle round disc (soft sweep, Nov 27 2026; was a 4-triangle hexagon, before that a 40-triangle cylinder)');
+ const lamp=a.signals.lamps.mesh;assert(lamp.isInstancedMesh&&!lamp.castShadow&&lamp.material.type==='MeshBasicMaterial','unlit, no shadow');assert(V.triangleCount(lamp.geometry.toNonIndexed())<=30,'a lens with its shine is 30 triangles (Dec 30 2026: was a 14-triangle disc; its ring and visor gave up 30 for it, lib/graphics/signalVisor.ts)');
  // The wheel and lamp uniforms move; nothing else is uploaded per frame.
  const car=a.cars[0],spin0=car.look.wheel.x;for(let i=0;i<200;i++)a.update(1/60,{x:car.group.position.x+30,y:40,z:car.group.position.z},{vx:0,vz:0,reduced:false,onCrash(){}});assert.notEqual(car.look.wheel.x,spin0,'wheels turn');
  a.setTimeOfDay('night');assert(a.cars.every(c=>c.look.lamp.x>1),'headlamps on at night');a.setTimeOfDay('day');assert(a.cars.every(c=>c.look.lamp.x===0),'off by day (Dec 28 2026: was a faint .12)');a.dispose();
@@ -160,7 +160,7 @@ ok('8. feel: the body leans OUT of a bend and dips under braking, on wheels that
 });
 ok('9. lamps: full colour (no tone mapping), darker unlit lamps at night, and they follow a kicked signal head with no extra draw',()=>{
  const {traffic:a,S}=fixture(island),lamps=a.signals.lamps,mesh=lamps.mesh,over={x:60,y:40,z:-40},c=new T.Color();
- assert(mesh.material.toneMapped===false&&mesh.material.fog===false&&!mesh.material.transparent,'unlit, opaque, no tone mapping, no fog');
+ assert(mesh.material.toneMapped===false&&mesh.material.fog===false&&!mesh.material.depthWrite&&mesh.renderOrder>0,'unlit, no tone mapping, no fog, drawn last and leaving no depth');
  for(let i=0;i<30;i++)a.update(1/60,over,still);const k=a.signals.headNode.findIndex((n,i)=>n>=0&&lamps.shown[i]===S.RED);assert(k>=0);
  mesh.getColorAt(k*3,c);const litRed=c.r;mesh.getColorAt(k*3+2,c);const dimDay=c.g;assert(litRed>.9,'a lit lamp is at full strength');
  a.setTimeOfDay('night');for(let i=0;i<30;i++)a.update(1/60,over,still);mesh.getColorAt(k*3,c);assert(c.r===litRed);mesh.getColorAt(k*3+2,c);assert(c.g<dimDay*.6,'unlit lamps go darker at night, so the lit one stands out');

@@ -5,7 +5,7 @@
 // Nov 17 2026 (docs/graphics/island-graphics-plan-nov17.md S1): the sink is no longer a pool of six ring meshes lying on the water
 // (ballEffects.ts) but the ocean shader's own rings (swimFx.ts: SWIM_FX.rings uniforms, world space so a moving swimmer leaves
 // them behind), and the V of two stretched rings behind Swim fast is replaced by swimFx's wake. `stretch` and `angle` stay 1 / 0.
-export const SWIM_RIPPLE={tread:.8,float:1.6,lite:2,still:2.4,reach:1.6} as const;
+export const SWIM_RIPPLE={tread:.8,float:1.6,lite:2,still:2.4,reach:1.1,/** where a hand enters: ahead of the swimmer, to the side (m) */ahead:.85,side:.32} as const;
 /** 0 = full (waterFxOn), 1 = lite (heat tier 2+/slow: one slow ripple), 2 = reduced motion (a static faint ring). */
 export type SwimRippleMode=0|1|2;
 export type SwimRippleSink={spawn:(x:number,z:number,maxR:number,life:number,opacity:number,stretch:number,angle:number,still:number)=>void};
@@ -23,7 +23,7 @@ export function createSwimRipples(sink:SwimRippleSink){
    if(s.kind==='crawl'){
     const idx=Math.floor(s.phase/Math.PI);
     if(idx!==last){const first=last<0;last=idx;if(!first){const side=idx%2?1:-1;/* the entering hand, ahead of the shoulder */
-     sink.spawn(s.x+fx*.5+rx*.42*side,s.z+fz*.5+rz*.42*side,SWIM_RIPPLE.reach*(.7+.3*s.effort),1.05,.35*(.55+.45*s.effort),1,0,0);}}
+     sink.spawn(s.x+fx*SWIM_RIPPLE.ahead+rx*SWIM_RIPPLE.side*side,s.z+fz*SWIM_RIPPLE.ahead+rz*SWIM_RIPPLE.side*side,SWIM_RIPPLE.reach*(.7+.3*s.effort),.8,.35*(.55+.45*s.effort),1,0,0);}}
     tread=0;return;
    }
    last=-1;

@@ -1,7 +1,7 @@
 import {teachingPresentation} from './teachingPresentation';
 import * as T from 'three';
 import {trimTeachingRoute,remainingPassRoute} from './teachingRoutes';
-import {fieldPoint,type Venue} from './venues';
+import {fieldPoint,type Venue,venueFloor} from './venues';
 import {createTeachingGround,teachingAreaContains,uploadPrefix,type TeachingHitArea} from './teachingGround';
 import {quizOutcomeStep,quizAnswerRevealed,lessonVisualFrame,lessonPositions,type FieldSession,type Point,type CuePoint} from './formatLessons';
 
@@ -49,7 +49,7 @@ export function createLessonCues(scene:T.Scene){
   const clearEnd=!session.quiz&&session.progress>=1;
   let routeBudget=2;
   const key=session.step+':'+frame.index;if(routeLesson!==session.lesson||routeKey!==key){routeLesson=session.lesson;routeKey=key;routeSamples=Array.from({length:17},(_,i)=>lessonPositions(session.lesson,session.step,frame.start+(frame.end-frame.start)*i/16));}
-  const {positions:poses}=lessonPositions(session.lesson,session.step,session.progress),y=(v.elevation??0)+.23;hitPlane.constant=-y;
+  const {positions:poses}=lessonPositions(session.lesson,session.step,session.progress),y=venueFloor(v)+.23;hitPlane.constant=-y;
   if(camera instanceof T.PerspectiveCamera){const center=new T.Vector3(v.x,y,v.z),right=new T.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();const a=center.clone().project(camera),b=center.clone().add(right).project(camera),pixels=Math.hypot((b.x-a.x)*camera.aspect,b.y-a.y)*viewportHeight/2;if(pixels>.01)ground.setWidthScale(1.8/(pixels*.16));}
   const point=(p:CuePoint|undefined):T.Vector3|null=>{if(!p)return null;const at='id'in p?poses.get(p.id):p;if(!at)return null;const w=fieldPoint(v,{x:at.x+('id'in p?p.dx??0:0),y:at.y+('id'in p?p.dy??0:0)});return new T.Vector3(w.x,y,w.z);};
   const start=routeSamples[0],end=routeSamples[16],ballNow=point(lessonPositions(session.lesson,session.step,session.progress).ball)!,ballFrom=point(start.ball)!,ballTo=point(end.ball)!;
@@ -121,8 +121,8 @@ export function createLessonCues(scene:T.Scene){
    }
    // Labels are screen affordances: separate adjacent callouts and keep bodies visible.
    const width=viewportHeight*camera.aspect,placed:{x:number;y:number;w:number;h:number}[]=[];
-   const actors=[...poses.values()].map(p=>{const at=point(p)!;at.y=(v.elevation??0)+1.2;at.project(camera);return {x:(at.x+1)*width/2,y:(1-at.y)*viewportHeight/2};});
-   const roles=(session.quiz&&session.answer===null?[...session.lesson.offense,...session.lesson.defense].filter(actor=>new RegExp('\\b'+actor.label+'\\b').test(question?.q??'')):[]).flatMap(actor=>{const p=poses.get(actor.id);if(!p)return [];const at=point(p)!;at.y=(v.elevation??0)+2.65;at.project(camera);return [{x:(at.x+1)*width/2,y:(1-at.y)*viewportHeight/2-14,w:Math.min(96,Math.max(32,actor.label.length*6+14)),h:18}];});
+   const actors=[...poses.values()].map(p=>{const at=point(p)!;at.y=venueFloor(v)+1.2;at.project(camera);return {x:(at.x+1)*width/2,y:(1-at.y)*viewportHeight/2};});
+   const roles=(session.quiz&&session.answer===null?[...session.lesson.offense,...session.lesson.defense].filter(actor=>new RegExp('\\b'+actor.label+'\\b').test(question?.q??'')):[]).flatMap(actor=>{const p=poses.get(actor.id);if(!p)return [];const at=point(p)!;at.y=venueFloor(v)+2.65;at.project(camera);return [{x:(at.x+1)*width/2,y:(1-at.y)*viewportHeight/2-14,w:Math.min(96,Math.max(32,actor.label.length*6+14)),h:18}];});
    const visible=labels.filter(s=>s.visible).sort((a,b)=>Number(b.userData.answer!==undefined)-Number(a.userData.answer!==undefined));
    for(const sprite of visible){const original=sprite.position.clone(),projected=original.clone().project(camera),target=sprite.userData.answer!==undefined,w=target?32:Math.min(220,Math.max(60,String(sprite.userData.text).length*8+20)),h=target?32:28;
     const origin={x:(projected.x+1)*width/2,y:(1-projected.y)*viewportHeight/2};let best={x:origin.x,y:origin.y},score=Infinity;

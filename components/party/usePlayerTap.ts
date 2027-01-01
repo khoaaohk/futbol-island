@@ -63,7 +63,7 @@ export const playerCard = {
 
 /** A tap (viewport px) on `canvas`: opens the card when it lands on a drawn remote player. True = handled (the caller stops there).
  *  `objectDepth` (Konbini only, Nov 12 2026): the camera-space depth of the shelf the same tap hits; the player must stand nearer. */
-export function tapPlayer(clientX: number, clientY: number, canvas: HTMLElement, source: TapSource | null | undefined, wave: () => boolean, room = false, objectDepth?: number, host?: HTMLElement): boolean {
+export function tapPlayer(clientX: number, clientY: number, canvas: HTMLElement, source: TapSource | null | undefined, wave: () => boolean, room = false, objectDepth?: number, host?: HTMLElement, allow?: (s: TapSpot, camera: T.Camera) => boolean): boolean {
   if (!publicWorldEnabled() || !source) return false;
   const s = partyStore.get();
   if (s.kind === null || s.status !== 'live') return false;
@@ -73,6 +73,7 @@ export function tapPlayer(clientX: number, clientY: number, canvas: HTMLElement,
   const r = canvas.getBoundingClientRect(), project = projector(camera, r.width, r.height);
   const id = pickRemote(clientX - r.left, clientY - r.top, spots, project);
   if (id === null || id === s.you) return false;
+  if (allow && !allow(spots.find((p) => p.id === id)!, camera)) return false; // behind a hill or a house (Town: lib/town/reach.ts)
   if (!s.members.some((m) => m.id === id)) return false;
   if (objectDepth !== undefined) { // Konbini: only when they stand in front of the shelf at the tapped point of their body
     const sp = spots.find((p) => p.id === id)!, fy = project(sp.x, sp.y, sp.z).y, hy = project(sp.x, sp.y + BODY_H * Math.min(1, sp.k), sp.z).y;

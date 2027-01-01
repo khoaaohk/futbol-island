@@ -72,7 +72,7 @@ function roleOf(m,info){const fr=info?info.frames:[],inWorld=fr.length&&fr[0].en
  if(inWorld&&!fr[0].startsWith('mat@')&&m.vertexColors&&em==='ffd294'&&!m.map)return 'windowPaint';
  if(em==='d3ac72')return 'gardenBedPaint';
  return null;}
-const ROLE_COUNT={windowPaint:1,lampLens:1,gardenBedPaint:1/* 2 until Dec 23 2026: the comic beds' plants carry their greens in the vertices, one white paint for all */,arcadeNeonGlass:1,arcadeNeonGlow:1};
+const ROLE_COUNT={windowPaint:1,lampLens:1,gardenBedPaint:0/* Dec 30 2026: the comic beds' plants wear the town's shared paint (an own copy of it lost their greens: white lumps); only the classic look's plain balls have their own */,arcadeNeonGlass:1,arcadeNeonGlow:1};
 /** Leftover classification: LIVE objects keep a small runtime constructor (they change after the build). */
 const LIVE_RULES=[
  [/^train-tunnel$/,'trainTube','buildTrainWorld(...).tubeRoot (group train-tunnel: tube, plug, 20 catenary meshes sharing one 98k-vertex geometry)','tubeRoot is shown near the portals by train.update, boreDepth() reads it, catenary spans by catC/catSpan: P2b splits a tube + catenary constructor out of buildTrainWorld, fed by the track tables (no other builder)'],
@@ -156,7 +156,7 @@ function assemble(r,cap,look){
  // 5. handles
  let lampSites=null;scene.traverse(o=>{if(o.userData&&Array.isArray(o.userData.lampSites))lampSites=o.userData.lampSites;});
  if(!lampSites)throw new Error('snap: no lampSites');const tail=lampSites.slice(-4),want=[];for(const x of [81.5,90.5])for(const z of [-61.4,-56.6])want.push({x,z,ground:.085,poolWidth:13,poolDepth:10});
- if(JSON.stringify(tail)!==JSON.stringify(want))throw new Error('snap: lampSites tail is not the world.ts:2558 literal');
+ if(process.env.FI_SHORE==='1')tail.forEach((l,i)=>{/* the raised town: the page lifts these four itself */if(l.ground>=want[i].ground&&l.ground<want[i].ground+8)want[i].ground=l.ground;});if(JSON.stringify(tail)!==JSON.stringify(want))throw new Error('snap: lampSites tail is not the world.ts:2558 literal');
  const TA={Float32Array:'f32',Float64Array:'f64',Uint32Array:'u32',Uint16Array:'u16',Uint8Array:'u8',Int32Array:'i32',Int16Array:'i16',Int8Array:'i8'};
  /** plain JSON; typed arrays as {$ta, b64} (lib/town/snapData.ts decodeSnapValue); functions / Object3D / materials refused */
  const plain=(v,p='')=>{if(v===null||v===undefined)return null;const ty=typeof v;if(ty==='number'||ty==='string'||ty==='boolean')return v;if(ty==='function')throw new Error('snap: handle has a function at '+p);

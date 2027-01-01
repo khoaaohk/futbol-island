@@ -15,7 +15,7 @@
 // s(x, z) and landing rule l(x, z). The boxes the same roof had before (its volume, strips of no-landing, stepped canopy strips) end at the
 // eave, so nothing invisible is left on the slope. Everything goes through rooftopTravel's surface(), so feet, rides, the landing marker, the
 // ball and the camera's ground agree.
-import type {RoofJumpPlan} from './rooftopJump';
+import type {RoofJumpPlan} from './rooftopJump';import {stadiumUp} from './shoreAll/gate';
 import type {TravelMode} from './travelModes';
 import {createFeet,type Feet} from './footSlope';
 
@@ -92,9 +92,9 @@ export function installRoofPlanes(rt:RoofRider,world:{roofObstacles?:RoofBox[];c
    for(const [a,b] of [[FEET,FEET],[FEET,-FEET],[-FEET,FEET],[-FEET,-FEET]])if(!(Math.abs(rt.surface(x+a,z+b,y+.3)-y)<.45))return false;
    return !rt.hooks.at(x,z,y,CLEAR);};
   rt.L.push(o);put(p);}
- for(const [x,z,w,d,y] of STAIR_CAPS)if(Math.abs(rt.surface(x,z-d/2-1,y)-y)<.1){rt.L.push({x,z,w,d,height:y,overhead:true});/* overhead: nobody on the stairs below it is lifted */
+ for(const [x,z,w,d,y0] of STAIR_CAPS){const y=y0+stadiumUp();if(Math.abs(rt.surface(x,z-d/2-1,y)-y)<.1){rt.L.push({x,z,w,d,height:y,overhead:true});/* overhead: nobody on the stairs below it is lifted */
   for(const b of world.roofObstacles??[]){const o=Math.max(Math.abs(b.x-x)-w/2,Math.abs(b.z-z)-d/2);if(b.top!==undefined&&b.floor!==undefined&&o>0&&o<.2&&b.w<=w&&b.d<=d&&b.floor<y&&b.top>y)b.top=y;}
-  const s2=(globalThis as {__fiStadium2Land?:{S2RT:{caps?:boolean}}}).__fiStadium2Land?.S2RT;if(s2)s2.caps=true;/* stadium2/flight.ts: landings on it are allowed from now on */}
+  const s2=(globalThis as {__fiStadium2Land?:{S2RT:{caps?:boolean}}}).__fiStadium2Land?.S2RT;if(s2)s2.caps=true;/* stadium2/flight.ts: landings on it are allowed from now on */}}
  /** The highest slanted roof here that is at most `over` above and `under` below height h. */
  const find=(x:number,z:number,h:number,over=.3,under=.3)=>{let best:RoofPiece|null=null,top=h-under;for(const p of cells.get(cell(at(x),at(z)))??[]){const y=p.f(x,z);if(y>=top&&y<=h+over){top=y;best=p;}}return best;};
  // the drawn floor under any point near the rider; and the ball's (walkBall.ts samples 0.2 m round it and takes the highest: less that, plus

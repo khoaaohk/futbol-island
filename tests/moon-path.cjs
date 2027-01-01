@@ -46,6 +46,6 @@ ok('no shimmer: a light is wider than a phone\'s point at every distance, and it
 ok('the clock starts again after an hour without a jump',()=>{for(let j=0;j<60;j++){F.set({uWaterTime:0});const a=way(3,20+j*.3,.01);F.set({uWaterTime:W.WATER_WRAP});assert(Math.abs(way(3,20+j*.3,.01)-a)<1e-6);}F.set({uWaterTime:3});});
 ok('only at night: by day and at sunset the light on the water is what it was, letter for letter',()=>{const z=h=>tone.seaColours(h)[12].z,G=load('lib/graphics/moonPath.ts');assert(z('day')<=9&&z('sunset')<=9&&z('night')>9);
  const sha=s=>require('node:crypto').createHash('sha1').update(s).digest('hex').slice(0,12);let rest=ocean;for(const t of [G.MOON_GLSL,G.MOON_SEA]){assert.equal(rest.split(t).length,2);rest=rest.replace(t,'');}assert(G.MOON_SEA.startsWith('if(uSf[12].z>9.)'));assert(G.MOON_STRIP.startsWith('if(uSf[12].z>9.&&uSunGlitter>0.)'));
- const i=rest.indexOf('float sp=0.;'),j=rest.indexOf('cap=smoothstep(.34',i);assert.equal(sha(rest.slice(i,j).replace(/\/\*[\s\S]*?\*\//g,'')),'d3b985319a36');});
+ const i=rest.indexOf('float sp=0.;'),j=rest.indexOf('cap=smoothstep(.34',i);assert.equal(sha(rest.slice(i,j).replace(/\/\*[\s\S]*?\*\//g,'')),'45c4be2a7675'/* Jan 1 2027: the day's fine ripple alone changed (a printed grid of sparks from the air); sunset and night as before */);});
 ok('hot, slow, saving or with motion off: no way at all, as before',()=>{assert(/if\(uSunGlitter>0\.\)\{if\(uSf\[12\]\.z>9\.\)/.test(ocean.replace(/\/\*[\s\S]*?\*\//g,'')));});
 console.log(failed?failed+' failed':'all passed');process.exit(failed?1:0);

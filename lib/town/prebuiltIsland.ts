@@ -3,9 +3,9 @@ import {comicOn,urlSearch} from '../graphics/comicLook';import {playTapped,packP
 import {beacon} from '../loadBeacon';import {flFast,FAST_PACKS_AHEAD} from '../fastload';
 import {prebuiltWanted,prebuiltDecision,prebuiltSlowWhy,pbAllActive,setPrebuiltPath,recordPrebuiltFailure,onPrebuiltWaitCap} from '../prebuiltPath';import {countStability} from '../analytics/stabilityEvents';
 import {lagOn} from '../lagSwitches';import {updateWatch} from '../buildUpdate';import {machineTris} from './machineTris';
-import {packWeld,packSteps,yieldTask,fetchIslandFile,fetchIslandIndex,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
+import {cove} from './shoreHills/gate';import {palmsCast} from './shoreHills/palmCast';import {shore} from './shoreAll/gate';import {packWeld,packSteps,yieldTask,fetchIslandFile,fetchIslandIndex,type LoadOptions,islandSupport,resolveIslandBase,loadManifest,streamPacks,resilientPacks,gunzipExact,cachedPackBytes,choosePackPath,pruneIslandCaches,prefetchMeter,prefetchIsland,holdPrefetch,releasePrefetch,abortPrefetch,type ConnInfo,PrebuiltUnavailable,type IslandManifest,type Pack,type PackStream,wholeManifest,type PackChunk} from './islandPacks';
 import {beginAreaResidency,CALM_MS,areaPolicy,areaViewer,areaStats,packDistance,KEEP_R,FILL_R,type AreaSlotApi} from './areaResidency';/* stadium-fix1: not from './areaPacks' (keeps it concatenated into areaResidency) */
-import {chunkToGeometry} from './islandPacksThree';
+import {chunkToGeometry} from './islandPacksThree';import {gardenOn,raiseBoards} from './garden/gate';
 import {snapWanted,startSnapLoad} from './snapLoad';import {dlAfterCritical,dlMark} from './dlArea';
 import {applyChunkMeta,CHUNK_PREFIX,type ChunkMetaV1} from './prebuiltMeta';
 import type {WorldDataV1} from './prebuiltData';import {townBakeCheck,townBakeOn,setTownBake,setShoreFieldFile} from './townBake';import {uploadOverride,releaseUploadOverride} from '../graphics/uploadBudget';
@@ -254,7 +254,7 @@ const placeholder=(m:ChunkMetaV1,pos?:T.BufferAttribute|null)=>{const g=new T.Bu
  g.boundingSphere=new T.Sphere(new T.Vector3(m.sphere[0],m.sphere[1],m.sphere[2]),m.sphere[3]);g.boundingBox=new T.Box3(new T.Vector3(m.box[0],m.box[1],m.box[2]),new T.Vector3(m.box[3],m.box[4],m.box[5]));return g;};
 /** The empty slot: name, userData and flags as applyChunkMeta sets them (the hooks are bound when the geometry arrives). */
 function slotMeta(mesh:T.Mesh,m:ChunkMetaV1){mesh.name=CHUNK_PREFIX+m.key;mesh.userData.mergeIndex=m.i;mesh.userData.pieces={starts:m.pieces.starts,kinds:m.pieces.kinds};if(m.shadowCount!==undefined)mesh.userData.shadowCount=m.shadowCount;
- mesh.castShadow=m.cast;mesh.receiveShadow=m.recv;mesh.matrixAutoUpdate=m.flags.mAuto;mesh.matrixWorldAutoUpdate=m.flags.mwAuto;mesh.visible=m.flags.vis;mesh.frustumCulled=m.flags.fc;mesh.renderOrder=m.flags.ro;}
+ mesh.castShadow=m.cast||palmsCast(m.pieces.kinds,m.shadowCount);mesh.receiveShadow=m.recv;mesh.matrixAutoUpdate=m.flags.mAuto;mesh.matrixWorldAutoUpdate=m.flags.mwAuto;mesh.visible=m.flags.vis;mesh.frustumCulled=m.flags.fc;mesh.renderOrder=m.flags.ro;}
 /**
  * chunk-merge in image mode: one mesh per baked chunk (mergeIndex order), material found by stable chunk key, added to `scene`.
  * Throws PrebuiltFallback when a chunk's key has no material on this device (the bake does not fit this build).
@@ -263,7 +263,7 @@ export function prebuiltSlots(scene:T.Scene,materialByKey:ReadonlyMap<string,T.M
  // flipfix (verify B1): never throw without failing first: a throw that leaves the phase 'ready' made islandWarm rebuild into the same throw
  if(phase!=='ready'||!meta.length){fail('not-ready');throw new PrebuiltFallback('not-ready');}
  // A chunk whose batch did not form on the device (its pieces come only from a step image mode skips) takes its material by key.
- const have=new Set(meta.map(m=>m.key)),/* folded (world.ts, Dec 29 2026): the bake put this no-shadow batch behind its casting twin; here the twin did not form, so the batch kept its own key: nothing is missing */folded=(k:string)=>k.endsWith(':false')&&have.has(k.slice(0,-5)+'true'),extra=[...materialByKey.keys()].filter(k=>!have.has(k)&&!folded(k)),mat=(m:ChunkMetaV1)=>materialByKey.get(m.key)??materialByMatKey.get(m.mat);
+ const have=new Set(meta.map(m=>m.key)),mats=new Set(meta.map(m=>m.key.split(':').slice(2,m.key.endsWith(':cd')?-2:-1).join(':'))),/* folded (world.ts, Dec 29 2026): the bake put this no-shadow batch behind its casting twin; here the twin did not form, so the batch kept its own key: nothing is missing */folded=(k:string)=>k.endsWith(':false')&&have.has(k.slice(0,-5)+'true')||shore()!==null&&mats.has(k.split(':').slice(2,-1).join(':'))/* ?shore=1: a stone or a tuft at a plant's foot (grounding.ts). The page measures that foot from the plant's box, its points are freed, so a few lie in another cell than in the bake, and on the bare west coast such a cell has no batch to join. What is drawn is the bake's */,extra=[...materialByKey.keys()].filter(k=>!have.has(k)&&!folded(k)),mat=(m:ChunkMetaV1)=>materialByKey.get(m.key)??materialByMatKey.get(m.mat);
  const missing=meta.filter(m=>!mat(m));
  if(missing.length||extra.length){try{console.warn('[prebuilt] keys: missing',missing.map(m=>m.key).slice(0,3),'extra',extra.slice(0,3));}catch{}beacon(`pb:keys missing${missing.length} extra${extra.length}`);fail('keys');throw new PrebuiltFallback('keys');}
  if(materialByKey.size!==meta.length)beacon(`pb:keys by-material ${meta.length-materialByKey.size}`);
@@ -337,11 +337,13 @@ function showSlot(s:Slot){const k=s.mesh.userData[AREA_MASK];if(typeof k==='numb
 const arrBytesOf=(c:PackChunk)=>{let n=c.index?.array.byteLength??0;for(const k in c.attributes)n+=c.attributes[k].array.byteLength;return n;};
 /** One chunk into its slot (the stream's per-chunk body; phase 2 uses it too). Returns the new geometry. */
 function fillSlot(s:Slot,c:PackChunk,sp:{addChunk(m:T.Mesh):boolean}|null,fp:{addChunk(m:T.Mesh):void}|null):T.BufferGeometry{
- const g=chunkToGeometry(c,s.meta),old=s.mesh.geometry;
+ let g=chunkToGeometry(c,s.meta),meta=s.meta;const old=s.mesh.geometry;
+ if(gardenOn()){const p=c.attributes.position;if(p)raiseBoards(g.getAttribute('position') as T.BufferAttribute|undefined,c.box,p.array,T.DataUtils,(x,z)=>shore()?.townLift(x,z)??0);}/* ?garden=1: the name boards over its gate and the greenhouse's door hang higher */
+ {const C=shore()?null/* ?shore=1: its own bake holds all of it */:cove();if(C){s.mesh.updateMatrixWorld(true);const r=C.liftChunk(T,g,s.mesh.matrixWorld,meta);if(r){g=r.geometry;meta=r.meta;}}}/* ?cove=1: the pieces of the south beach follow its bank, before anybody holds on to their lists */
  // area-load: move the data into the slot's kept position attribute object (see placeholder)
  const kept=old.userData.areaPos as T.BufferAttribute|undefined,np=g.getAttribute('position') as T.BufferAttribute|undefined;
  if(kept&&np&&!(np as unknown as {isInterleavedBufferAttribute?:boolean}).isInterleavedBufferAttribute){kept.array=np.array;(kept as {count:number}).count=np.count;kept.itemSize=np.itemSize;kept.normalized=np.normalized;kept.needsUpdate=true;g.setAttribute('position',kept);}
- s.mesh.geometry=g;applyChunkMeta(s.mesh,s.meta);old.dispose();showSlot(s);
+ s.mesh.geometry=g;applyChunkMeta(s.mesh,meta);old.dispose();showSlot(s);
  if(!g.getAttribute('uv')){const m=s.mesh.material as T.Material&{defaultAttributeValues?:Record<string,number[]>};m.defaultAttributeValues??={};m.defaultAttributeValues.uv??=[0,0];}// the uv the bake dropped (all zero)
  // prop reactions / gashapon swap read only the POSITION of these chunks (on the device createPropReactions keepCpu's just that
  // attribute and the rest is freed: measured Nov 30, whole-geometry keep held 103 MB vs 6 MB); the arcade neon rewrite reads all.

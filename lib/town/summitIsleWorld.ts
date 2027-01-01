@@ -10,6 +10,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
 import * as T from 'three';import {memOn} from '../memSwitches';
 import {hutWall,thatchRoof,hutDoor,hutTrim,onDrum} from './thatchHut';import {WALLS} from './walls';
 import {PALM_CROWNS} from './palmCrown';
+import {cove} from './shoreHills/gate';
 import {softOn,softLow,puffGeo,type SoftOpts} from '../graphics/softBox';
 import {broadleafTreesOn,broadleafTree} from './broadleafTrees';
 import {depthLowTier} from './townDepth';
@@ -19,7 +20,7 @@ import {trunkCollider,bushCollider,type Obstacle} from './simulation';
 import {INTERIOR_GRASS_COLOR} from './shoreline';
 import {surfOn} from './surfaceEdges';
 import {applyGroundTint} from '../graphics/groundTint';import {fruitTrunk} from './comicProps';import {comicOn,comicDevFlag} from '../graphics/comicLook';import {installComicTrees} from './comicTrees';import {summitHillMaterial,summitHillPaint,summitHillRibbons,summitDomeCrown,summitDomeLobe,summitShrubSoup,dressSummitHill} from './comicSummit';installComicTrees();
-import {stripePlan,stripedSlabGeometry} from '../graphics/pitchStripes';import {PITCH_GREEN} from './pitchPaint';
+import {stripePlan,stripedSlabGeometry,TURF_PLAIN} from '../graphics/pitchStripes';import {pitchTurf} from '../graphics/comicGround';import {PITCH_GREEN} from './pitchPaint';
 import {untaggedProp,type PropTagger} from '../graphics/propReactions';
 import {ORCHARD_OFF,planOrchard,orchardParts,orchardRig,roundTreeRig,palmRig,type TreeRig,type OrchardForm} from './summitOrchard';
 import type {FruitKind} from './summitForage';
@@ -71,17 +72,19 @@ class Piece{
  tree:number[]=[];tid=0;
  /** Comic look (comicSummit.ts, the trail edge): per vertex [across m (+ = downhill side), half width m] on the trail ribbons, 0 elsewhere. */
  trail:number[]=[];
+ /** The pitch: where each corner reads the grass picture (pitchStripes.ts turfUv), two numbers a corner. */
+ turf:number[]|null=null;
  constructor(public ox:number,public oz:number){Piece.made?.push(this);}
  /** mem_scratch (lib/memSwitches.ts): the pieces of the build in progress, emptied when it returns. */
  static made:Piece[]|null=null;
  /** Drop the vertex lists once the build is over (their geometry has its own typed arrays). */
- release(){this.pos=[];this.nor=[];this.colr=[];this.idx=[];this.tree=[];this.trail=[];}
+ release(){this.pos=[];this.nor=[];this.colr=[];this.idx=[];this.tree=[];this.trail=[];this.turf=null;}
  vertex(x:number,y:number,z:number,c:T.Color,n:[number,number,number]=[0,1,0],tr?:readonly [number,number]){this.pos.push(x-this.ox,y,z-this.oz);this.nor.push(...n);this.colr.push(c.r,c.g,c.b);this.tree.push(this.tid);this.trail.push(tr?tr[0]:0,tr?tr[1]:0);return this.pos.length/3-1;}
  tri(a:number,b:number,c:number){this.idx.push(a,b,c);}
  /** A quad strip (a, b) × (c, d) facing up. */
  quad(a:number,b:number,c:number,d:number){this.idx.push(a,c,b,b,c,d);}
  geometry(){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(this.pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(this.nor,3));g.setAttribute('color',new T.Float32BufferAttribute(this.colr,3));
-  if(this.tree.some(t=>t>0))g.setAttribute('aTree',new T.Float32BufferAttribute(this.tree,1));if(this.trail.some(t=>t!==0))g.setAttribute('aTrail',new T.Float32BufferAttribute(this.trail,2));g.setIndex(this.idx);g.computeBoundingSphere();return g;}
+  if(this.tree.some(t=>t>0))g.setAttribute('aTree',new T.Float32BufferAttribute(this.tree,1));if(this.trail.some(t=>t!==0))g.setAttribute('aTrail',new T.Float32BufferAttribute(this.trail,2));if(this.turf)g.setAttribute('uv',new T.Float32BufferAttribute(this.turf,2));g.setIndex(this.idx);g.computeBoundingSphere();return g;}
 }
 
 /** Every tree and palm the build bakes (refilled by each build): Summit Isle's fruit trees are picked from these
@@ -144,7 +147,7 @@ function* buildSummitIsleNow__steps(t:SummitTools){
  // Comic look (comicSummit.ts, the hillside pass): the SLOPES are drawn with their own copy of the ground material that marks its pixels
  // as hill ground (alpha 0.25 in the look's target; comicLook.ts): a fold in front of a fold is not inked (thin dark lines crossed the
  // hill from the train). Same shader otherwise, same draws; the pitch, the lines and the sand keep the plain mark. Look off: groundMat.
- let hillMat=groundMat;if(paceDue())yield;
+ let hillMat=groundMat,pitchMat=groundMat;if(paceDue())yield;
  if(HILL)hillMat=summitHillMaterial();if(paceDue())yield;
  const ground=(piece:Piece,name:string,mat:T.Material=groundMat)=>{if(!piece.idx.length)return;const m=new T.Mesh(piece.geometry(),mat);m.name=name;m.position.set(piece.ox,0,piece.oz);m.castShadow=false;m.receiveShadow=true;town.add(m);};if(paceDue())yield;
  const V=(x:number,y:number,z:number)=>new T.Vector3(x,y,z);if(paceDue())yield;
@@ -352,10 +355,10 @@ function* buildSummitIsleNow__steps(t:SummitTools){
  // ---- Pitch and lines: one piece on the terrace (the terrace's flat itself is part of the terrain mesh). The pitch's long axis
  // runs east–west, so the striped slab (built along z) is turned a quarter turn.
  {const top=new Piece(SUMMIT_PITCH.x,SUMMIT_PITCH.z),H=PITCH_HEIGHT;
-  const PI=SUMMIT_PITCH,plan=stripePlan(PI.length),slab=stripedSlabGeometry(PI.width+PI.runoff*2,.14,PI.length+PI.runoff*2,plan,PI.width,PI.length);
+  const PI=SUMMIT_PITCH,plan=stripePlan(PI.length),mown=pitchTurf(),slab=stripedSlabGeometry(PI.width+PI.runoff*2,.14,PI.length+PI.runoff*2,plan,PI.width,PI.length,undefined,mown);
   const sp=slab.getAttribute('position'),sn=slab.getAttribute('normal'),sc=slab.getAttribute('color'),base=top.pos.length/3,turf=col(PITCH_GREEN);
   for(let i=0;i<sp.count;i++)top.vertex(PI.x+sp.getZ(i),H-DROP+.055+sp.getY(i),PI.z-sp.getX(i),turf.clone().multiplyScalar(sc.getX(i)),[sn.getZ(i),sn.getY(i),-sn.getX(i)]);
-  const si=slab.index!;for(let i=0;i<si.count;i++)top.idx.push(base+si.getX(i));slab.dispose();
+  const si=slab.index!;for(let i=0;i<si.count;i++)top.idx.push(base+si.getX(i));const turfAt=mown?Array.from(slab.getAttribute('uv').array):null;slab.dispose();
   // White lines (20 cm, as on the island's other pitches: 10 cm vanished from the lookout), 12 mm over the turf: touchlines, goal lines, halfway, centre circle and spot, small-sided areas.
   const ly=H-DROP+.055+.07+.012,w=.2;
   const seg=(x0:number,z0:number,x1:number,z1:number)=>{const dx=x1-x0,dz=z1-z0,l=Math.hypot(dx,dz)||1,nx=-dz/l*w/2,nz=dx/l*w/2;const a=top.vertex(x0+nx,ly,z0+nz,LINE),b=top.vertex(x0-nx,ly,z0-nz,LINE),c=top.vertex(x1+nx,ly,z1+nz,LINE),d=top.vertex(x1-nx,ly,z1-nz,LINE);
@@ -370,7 +373,9 @@ function* buildSummitIsleNow__steps(t:SummitTools){
    else{arc(gx,PI.z-gw,r,Math.PI*1.5,Math.PI*2,10);arc(gx,PI.z+gw,r,0,Math.PI*.5,10);}
    seg(gx-side*r,PI.z-gw,gx-side*r,PI.z+gw);
    arc(gx-side*6,PI.z,.12,0,Math.PI*2,6);}
-  ground(top,'summit-isle-pitch');
+  // Dec 30 2026: the pitch's own paint (groundTint.ts `pitch`: mown grass) in place of the island's ground paint: the same one piece and draw; the white lines stand on a plain spot of the picture.
+  if(turfAt){while(turfAt.length<top.pos.length/3*2)turfAt.push(TURF_PLAIN[0],TURF_PLAIN[1]);top.turf=turfAt;pitchMat=applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.94}),'pitch');pitchMat.name='summit-isle-pitch';}
+  ground(top,'summit-isle-pitch',pitchMat);
   surfaceAreas.push({kind:'pitch',x:PI.x,z:PI.z,w:PI.length+PI.runoff*2,d:PI.width+PI.runoff*2});}if(paceDue())yield;
 
  // ---- Baked props (heat): trees, palms, rocks, the fence, goals, nets, masts and the lookout are baked into ONE vertex-coloured
@@ -433,7 +438,7 @@ function* buildSummitIsleNow__steps(t:SummitTools){
   const TM=at(x+Math.cos(yaw)*lean*h/2,y+h/2,z+Math.sin(yaw)*lean*h/2,Math.sin(yaw)*lean,0,-Math.cos(yaw)*lean),TIP=new T.Vector3(0,h/2,0).applyMatrix4(TM);
   const tx=TIP.x,tz=TIP.z,ty=TIP.y,art=comicOn()?WALLS.m:null;PALM_CROWNS.push({x,z,where:'summit',gap:0});
   // Comic look: the island's palm (palmArt.ts), its crown at 2.6 m; no near and far here, so the plain crown stays
-  if(art)art.palmPieces({x,z,height:ty-y,full:false,size:.8,lean:Math.hypot(tx-x,tz-z),knob:false,put:(g,c,px,py,pz,o)=>{if(o.lod!==2)bakeShaded(piece,g,c,o.tint,at(x+Math.cos(yaw)*px,y+py,z+Math.sin(yaw)*px,0,-yaw,0));}});
+  if(art)(cove()?.WEST?.palm??art.palmPieces)({x,z,height:ty-y,full:false,size:.8,lean:Math.hypot(tx-x,tz-z),knob:false,put:(g,c,px,py,pz,o)=>{if(o.lod!==2)bakeShaded(piece,g,c,o.tint,at(x+Math.cos(yaw)*px,y+py,z+Math.sin(yaw)*px,0,-yaw,0));}});
   else{bake(piece,new T.CylinderGeometry(.11,.21,h,6),'#9d805b',TM);for(let k=0;k<6;k++){const a=k/6*Math.PI*2+i;bakeBox(piece,2.6,.06,.5,k%2?'#5b895e':'#3f7a4f',tx+Math.cos(a)*1.15,ty-.25,tz+Math.sin(a)*1.15,0,-a,-.42);}}
   bake(piece,new T.IcosahedronGeometry(.28,0),'#7a5a3a',at(tx,ty-.14,tz));// the knob covers the trunk's tip
   piece.tid=0;
@@ -625,7 +630,7 @@ function* buildSummitIsleNow__steps(t:SummitTools){
  {const s=SUMMIT_LANDMARKS.sandbarLanding,y=yAt(s.x+5,s.z+3);prop('sign',()=>{box(5.6,.7,.12,'#294f43',s.x+5,y+2.1,s.z+3);for(const dx of [-2.6,2.6])cylinder(.07,2.4,'#9d805b',s.x+5+dx,y+1.2,s.z+3);bothFaces(sign('SUMMIT ISLE',5.3,.55,s.x+5,y+2.1,s.z+2.92,'#294f43','#f4cc7c',Math.PI),.16);});
   for(const dx of [-2.6,2.6])obstacles.push({x:s.x+5+dx,z:s.z+3,w:.2,d:.2});}if(paceDue())yield;
  {const p=SANDBAR_PATH[3];prop('sign',()=>{box(3.4,.6,.12,'#294f43',p.x+6.5,1.5,p.z);cylinder(.055,1.8,'#9d805b',p.x+6.5,.8,p.z);bothFaces(sign('TO SUMMIT ISLE',3.2,.5,p.x+6.5,1.5,p.z-.08,'#294f43','#f4cc7c',Math.PI),.16);});obstacles.push({x:p.x+6.5,z:p.z,w:.2,d:.2});}if(paceDue())yield;
- return {lampSites,materials:hillMat===groundMat?[groundMat,propMat]:[groundMat,hillMat,propMat]};
+ return {lampSites,materials:[...new Set([groundMat,hillMat,pitchMat,propMat])]};
 }
 /** title-smooth: the same build in one call (other callers, tests); the warm uses buildSummitIsleNow__steps. */
 export function buildSummitIsleNow(...a:Parameters<typeof buildSummitIsleNow__steps>){return drainSteps(buildSummitIsleNow__steps(...a));}

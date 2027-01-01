@@ -22,7 +22,7 @@ import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {seedAt,glowSpot,streetBench,fingerpost,type Kit,type BenchKind} from './comicProps';
 import * as K from './comicPark';
 import {DUSK_LIT} from '../graphics/machineNightGlow';
-import {elevBuild,regionLift} from './elevation';
+import {elevBuild,regionLift} from './elevation';import {shore} from './shoreAll/gate';
 import {pondEdge,PARK_POND,POND_Y} from './westParkLayout';
 import {summitGround,SUMMIT_VISUAL_DROP,TERRACE,SUMMIT_PATHS} from './summitIsle';
 import type {BeachTools} from './comicBeachDress';
@@ -271,7 +271,8 @@ export function dressPark(t:BeachTools,d:ParkDef,sign:{material:T.Material}|null
   for(const q of p.signs??[]){const [qx,qz]=at(q.x,q.z),r=K.PARK_ATLAS[q.r],A=K.PARK_ATLAS,g=new T.PlaneGeometry(q.w,q.h),uv=g.getAttribute('uv') as T.BufferAttribute;
    for(let i=0;i<uv.count;i++)uv.setXY(i,(r[0]+uv.getX(i)*r[2])/A.w,1-(r[1]+(1-uv.getY(i))*r[3])/A.h);
    qt.note(quads.length);quads.push(g.applyMatrix4(new T.Matrix4().compose(new T.Vector3(qx,up+y+q.y,qz),new T.Quaternion().setFromEuler(new T.Euler(q.tilt??0,yaw+(q.yaw??0),0,'YXZ')),new T.Vector3(1,1,1))));}};
- for(const row of d.rows)if(PARK_TIER[row[0]]<=density&&!(S2_PARK&&d.id===LILY_POND.id&&S2_PARK_DROP.has(row[0]))){rows++;dressReact(t,PARK_REACT[row[0]],()=>drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0])));}
+ /* ?shore=1: a shrub whose leaves lay over the hostel's path, a step aside (tests/shore-clear-roads.cjs) */const clear=shore()&&d.id==='cay-sands'?d.rows.map(r=>r[0]==='shrub'&&r[1]===589.6?['shrub',588.5,...r.slice(2)] as unknown as typeof r:r):d.rows;
+ for(const row of clear)if(PARK_TIER[row[0]]<=density&&!(S2_PARK&&d.id===LILY_POND.id&&S2_PARK_DROP.has(row[0]))){rows++;dressReact(t,PARK_REACT[row[0]],()=>drop(parkProp(row),row[1],d.ground?d.ground(row[1],row[2]):PARK_ON_WATER.has(row[0])?POND_Y:PARK_LAWN_Y,row[2],row[3]??0,PARK_FAR_FADE.has(row[0]),PARK_NO_SHADOW.has(row[0])));}
  let signs:T.Mesh|null=null;
  if(quads.length&&sign){const geo=mergeGeometries(quads)!;quads.forEach(q=>q.dispose());signs=new T.Mesh(geo,sign.material);signs.name=`comic-park-signs-${d.id}`;signs.userData.skipRoofObstacle=true;signs.castShadow=false;qt.apply(signs);t.town.add(signs);}
  return {id:d.id,density,rows,pieces,triangles,solids,spots,quads:quads.length,signs};}

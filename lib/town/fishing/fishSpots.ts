@@ -5,6 +5,7 @@
  * (it fills them); only the catch code reads them, and it imports fishCatalog.ts. fishCatalog.ts re-exports everything here.
  */
 import {STADIUM_NAME} from '../../stadium/dripfc';/* Dec 14 2026: the stadium's name (the switch) */
+import {cove} from '../shoreHills/gate';
 import {DEEP_SEA_BOATS} from './deepSeaBoatData';
 /** lag_stadium2 (Dec 10 2026, stadium-land): West Cove and North Point stand on the new west coast (stadium2Land.ts S2_SEA). */
 import {EAST_PIER_FISHING} from '../eastPier';
@@ -100,7 +101,7 @@ export const DEEP_BITE_DELAY=8;
 // water, clear of rocks, piers and the sandbar). castPoint (fishingCore.ts) now casts to the buoy's own distance (capped
 // by what is actually open water), so this is the one lever that makes the live cast land farther too.
 /** stadium-merge2: lag_stadium2 moves four spots with the new coast (stadium2Land.s2Ids, lazy); off = this table. */
-function s2Spots<T extends {id:string}>(l:T[]):T[]{const L=(globalThis as {__fiStadium2Land?:import('../stadium2Gate').S2Land|null}).__fiStadium2Land;return L?L.s2Ids(l):l;}
+function s2Spots<T extends {id:string}>(l:T[]):T[]{const L=(globalThis as {__fiStadium2Land?:import('../stadium2Gate').S2Land|null}).__fiStadium2Land;if(!L)return l;const o=L.s2Ids(l),W=cove()?.WEST;return W?o.map(e=>e.id==='north-point'?{...e,...W.moved.northPoint}:e):o;/* ?shore=1: the west cliffs stand where North Point's cast was */}
 export const FISH_SPOTS:(FishSpot&{id:SpotId})[]=s2Spots([
  // Nov 23 2026 (Island Line): the south coast moved ~20 m out for the beach outside the rails, so the two south spots stand on that
  // beach at the water's edge now (were on the boardwalk edge at z 212.6, buoys z 241.5 / 239.3, now sand).

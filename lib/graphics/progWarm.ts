@@ -3,8 +3,8 @@ import {createPlayer} from './player';import {defaultBeanLookFor,DEFAULT_CASUAL_
 import {createCharacterArrival} from './characterArrival';import {createJetExhaust} from './jetExhaust';
 import {createRideTrail} from './rideTrail';import {createFlightTrail} from './flightTrail';
 import {createForceFields} from './forceField';import {createManholeCovers} from './manholeCovers';
-import {createTeachingGround} from '../town/teachingGround';import {bindFarFade} from './farFade';import {applyGroundTint} from './groundTint';import {buildVehicleGeometry,createVehicleMaterial,CAR_STYLES} from './trafficVehicles';
-import {comicWarmScenes,comicOn} from './comicLook';import {softLineGeometry,softLines} from './softLines';
+import {createTeachingGround} from '../town/teachingGround';import {bindFarFade} from './farFade';import {applyGroundTint,comicSandGlsl,SAND_TILE,COMIC_GROUND,BEACH_WET} from './groundTint';import {comicGrassToneGlsl,comicTileUv,comicTileBias,comicGroundTile} from './comicGround';import {cove} from '../town/shoreHills/gate';import {buildVehicleGeometry,createVehicleMaterial,CAR_STYLES} from './trafficVehicles';
+import {comicWarmScenes,comicOn} from './comicLook';import {softLineGeometry,softLines} from './softLines';import {pitchTurf} from './comicGround';
 import {bootMark} from '@/lib/boot/perfMarks';
 
 /**
@@ -36,6 +36,9 @@ import {bootMark} from '@/lib/boot/perfMarks';
 export const SLICE_MS=8,GAP_MS=60,DONE_WAIT_MS=8000;
 export type ProgCtx={scene:T.Scene};
 export type ProgRecipe={id:string;/** the first picture draws it, and only Town makes it: in front on the title */first?:true;make:(c:ProgCtx)=>T.Object3D[]};
+/** ?cove=1 and ?shore=1: the ground of the new shore and the rock of the west cliffs (with their plants and the wind) are one program, the first thing in the picture there. */
+function coveSkin():T.Object3D[]{const C=cove();if(!C)return [];const g=new T.BoxGeometry(),n=g.getAttribute('position').count,put=(k:string,s:number)=>g.setAttribute(k,new T.BufferAttribute(new Float32Array(n*s),s));put('color',3);put('aMix',4);put('aShore',1);
+ const m=new T.Mesh(g,C.skinMaterial(T,{applyGroundTint,comicSandGlsl,SAND_TILE,COMIC_GROUND,BEACH_WET,comicGrassToneGlsl,comicTileUv,comicTileBias,comicGroundTile}));m.castShadow=m.receiveShadow=true;return [m];}
 /** Town's own object kinds whose programs the first frames need (link gate + frame 0 on fastload-2). Each recipe uses the real factory. */
 export const PROG_RECIPES:readonly ProgRecipe[]=[
  {id:'bean-rig',make:()=>{const rig=createPlayer('warm-prog','home',true,true);rig.setBeanLook(defaultBeanLookFor('warm-prog'),DEFAULT_CASUAL_OUTFIT);/* dressed like every rig (tests/bean-looks.cjs): the bean programs Town's dressed player links */return [rig.root];}},// BeanMaterial x4 kinds + their depth materials
@@ -56,8 +59,8 @@ export const PROG_RECIPES:readonly ProgRecipe[]=[
  // the far-fade batches (customDepthMaterial 'far-fade-depth'); only their depth twins are new (the main programs are the island's)
  {id:'casters',make:()=>{const g=new T.BoxGeometry(),a=new T.Mesh(g,new T.MeshStandardMaterial()),b=new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true}));bindFarFade(b);a.castShadow=b.castShadow=true;return [a,b];}},
  // short card (Dec 27 2026): the last things the loading card waited for: asked for only when the island was built. The land base, the lawn and (Dec 29 2026: 1.06 s of card in five first visits of eight) the soft pitch lines (fields.ts), a street car and the signals' lamps (streetTraffic.ts)
- {id:'ground',make:()=>{const g=new T.BoxGeometry();g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2));return [new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}),'land')),new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#608870',roughness:.94}),'grass')),...(comicOn()?[new T.Mesh(softLineGeometry([0,0,1,0],0,1),softLines(new T.MeshStandardMaterial({roughness:.94})))]:[])];},first:true},
- {id:'street',make:()=>{const car=new T.Mesh(buildVehicleGeometry(CAR_STYLES[0],'#bb6857'),createVehicleMaterial().material),lamps=new T.InstancedMesh(new T.CircleGeometry(.2,3),new T.MeshBasicMaterial({toneMapped:false,fog:false}),1);car.castShadow=car.receiveShadow=true;lamps.setColorAt(0,new T.Color());return [car,lamps];},first:true},
+ {id:'ground',make:()=>{const g=new T.BoxGeometry();g.setAttribute('aEdge',new T.BufferAttribute(new Float32Array(g.getAttribute('position').count*2),2));return [new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#f1d6a1',roughness:1}),'land')),new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({color:'#608870',roughness:.94}),'grass')),...(comicOn()?[new T.Mesh(softLineGeometry([0,0,1,0],0,1),softLines(new T.MeshStandardMaterial({roughness:.94})))]:[]),...(pitchTurf()?[new T.Mesh(g,applyGroundTint(new T.MeshStandardMaterial({roughness:.94,vertexColors:true}),'pitch'))]:[]),...coveSkin()];},first:true},
+ {id:'street',make:()=>{const car=new T.Mesh(buildVehicleGeometry(CAR_STYLES[0],'#bb6857'),createVehicleMaterial().material),lens=new T.CircleGeometry(.2,3),lamps=new T.InstancedMesh(lens,new T.MeshBasicMaterial({toneMapped:false,fog:false,vertexColors:true,transparent:true,depthWrite:false,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor})/* trafficSignalLamps.ts */,1);lens.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(20),4));lens.deleteAttribute('normal');lens.deleteAttribute('uv');car.castShadow=car.receiveShadow=true;lamps.setColorAt(0,new T.Color());return [car,lamps];},first:true},
 ];
 export {DEPTH_SIDE,depthKey,depthTwins,applyDepthState} from './depthTwins';import {depthTwins,applyDepthState} from './depthTwins';
 

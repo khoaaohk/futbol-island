@@ -278,7 +278,7 @@ function buildBoards(obstacles:Obstacle[]|null){
   face(U-w/2,U+w/2,Vv-.02,yc-h/2,yc+h/2,0,1,vt,vb,true);face(U-w/2,U+w/2,Vv+.02,yc-h/2,yc+h/2,0,1,vt,vb,false);
   for(const tw of [true,false])face(U-.05,U+.05,Vv+(tw?-.03:.03),top,yc-h/2,.5,.5,dark,dark,tw);// the post (dark strip of the canvas)
   const g2=new T.BufferGeometry();g2.setAttribute('position',new T.Float32BufferAttribute(pos,3));g2.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g2.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g2.computeBoundingSphere();
-  const m=new T.Mesh(g2,mat);m.name='train-board-'+st.id;m.matrixAutoUpdate=false;m.visible=false;
+  const m=new T.Mesh(g2,mat);m.name='train-board-'+st.id;/* the legs of the printed timetable and of the posters behind it (railComic.ts noticeBoard): the hole before the player takes each with its half of the board, never the board alone (viewHole.ts) */if(big&&/^(north|west|south|summit|cay)$/.test(st.id)/* the two newer stops have none */)m.userData.legs=([[-7.4,1.5,1.61],[12.9,1.36,2.18]] as const).flatMap(([u,wide,tall])=>[-1,1].map(e=>{const q=P(u+e*(wide/2+.05),(st.id==='south'?8.1:5.45)-.22,top);return {x:q.x,y:q.y,z:q.z,h:tall,r:wide/2-.22/* + SHADE.wide: its half of the board, not the telescope beside it */};}));m.matrixAutoUpdate=false;m.visible=false;
   {const pp=P(U,Vv,0);obstacles?.push({x:pp.x,z:pp.z,w:.3,d:.3,train:true} as Obstacle);}
   return {mesh:m,x:c.x,z:c.z,text:'',stop:TRAIN_STOPS.findIndex(s=>s.station===st),to:'',l1:'',l2:'',o1:'',o2:'',flip:-1};});
  for(const b of meshes)b.to=TRAIN_STOPS[(b.stop+1)%TRAIN_STOPS.length].station.name;

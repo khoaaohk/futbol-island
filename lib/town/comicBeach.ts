@@ -221,7 +221,7 @@ export function deckChair(seed:number):Kit{const b=kb(),[c1,c2]=pick([[K.red,K.w
  const pos:number[]=[],row=(u:number):[number,number]=>[.97-.47*u-Math.sin(u*Math.PI)*.2,-.41+.86*u];
  for(let i=0;i<4;i++){const [y0,z0]=row(i/4),[y1,z1]=row((i+1)/4);for(let k=0;k<4;k++){const x0=-w/2+.03+k*(w-.06)/4,x1=x0+(w-.06)/4;pos.push(x0,y0,z0,x1,y0,z0,x1,y1,z1,x0,y0,z0,x1,y1,z1,x0,y1,z1);}}
  const stripe=(x:number)=>Math.floor((x+w/2)/((w-.06)/4)-.02)%2?c1:c2;b.add(tris(pos.slice()),stripe).add(tris(pos.slice(),[0,-1,0]),stripe,0,-.004,0);return b.done();}
-export const LIFEGUARD={plank:{w:1.0,h:.24,y:1.52,z:.6}} as const;
+export const LIFEGUARD={plank:{w:1.0,h:.24,y:1.52,z:.85}/* on the ladder's front: its rails ran over the letters */} as const;
 /** A lifeguard's tower chair ("the keeper's chair": the lifeguard watches the whole beach like a goalkeeper watches the pitch):
  *  splayed white timber legs, braces, a ladder at the front, a bench with arm rests, a striped sun roof, a pennant with a ball
  *  dot, a lifebuoy and a rescue float on the sides. The name plank's lettering is the caller's sign quad (LIFEGUARD.plank). */

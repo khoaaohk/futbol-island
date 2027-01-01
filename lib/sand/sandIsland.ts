@@ -12,12 +12,14 @@
  */
 import * as T from 'three';
 import {SAND_SPOTS,SAND_REACH,PREVIEW,type PreviewField,previewSteps,forgetCastles,spotToWorld,type SandSpot} from './sandSpots';
+import type {BeachGreen} from '../town/shoreAll/beachGreen';
 import type {SandSlot,SandPorts,SandPromptArgs} from '../town/sandLazy';
 import {retryImport} from '../retryImport';
 import {conductor} from '../conductor';
 import {towerSize} from './sandSim';
 import {islandSunOffset} from '../graphics/comicLook';
 import {watchSand} from '../analytics/sandEvents';
+import {shore} from '../town/shoreAll/gate';
 
 /** The same a little at a time, so that a castle that comes near never holds up a frame (coral-cay's moat was 50 ms in one piece). null = not wanted any more. */
 const frame=()=>new Promise<void>(f=>{if(document.hidden)setTimeout(f,16);else requestAnimationFrame(()=>f());});
@@ -62,6 +64,8 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
   void retryImport(()=>import('./sandPreview')).then(async V=>{if(!mine())return;const f=await soon(previewSteps(s),mine);if(!f||!mine())return;const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,g=await V.previewSoon(s,f,islandSunOffset(),phone?V.PREVIEW_PHONE:V.PREVIEW_WIDE,mine,conductor.on?()=>turn(4):undefined);if(!g)return;const m=new T.Mesh(g,mat??=V.previewMaterial());m.name='sand-castle-'+s.id;m.matrixAutoUpdate=false;V.previewMatrix(s,m.matrix);m.receiveShadow=true;V.shadowWithoutNet(m);const obs=previewObstacles(s,f,V.hasBucket(f));if(!s.bar)obs.push(...V.goalObstacles(s));m.userData.obs=obs;
     await warm(m);if(!mine()){m.geometry.dispose();return;}making.delete(s.id);m.visible=openId!==s.id;ports.scene.add(m);m.updateMatrixWorld(true);previews.set(s.id,m);block(m.userData.obs as Ob[]);dressUp(s,m);})
    .catch(e=>{/* its token stays: not tried again and again */console.error('sand castle preview failed',e);});};
+ /* ?shore=1: the green goes on along the whole beach below the Lily Pond (town/shoreAll/beachGreen.ts): made once, when its castle first comes near, and kept */let green:BeachGreen|null=null,greenAsked=false;
+ const growGreen=()=>{greenAsked=true;void retryImport(()=>import('../town/shoreAll/beachGreen')).then(async G=>{const phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches,b=await G.beachGreen(phone,g=>soon(g,()=>!gone));if(!b)return;b.tick(ports.camera.position);await compiled(b.group);if(gone){b.dispose();return;}green=b;ports.scene.add(b.group);b.group.updateMatrixWorld(true);}).catch(()=>{/* the bare sand */});};
  /* the code of the building view: fetched once, when someone first stands at a castle (nothing is made or drawn yet) */
  const parts=()=>Promise.all([retryImport(()=>import('./sandRoom')),retryImport(()=>import('../../components/sand/SandHud')),import('react'),import('react-dom/client'),WIDE?retryImport(()=>import('./sandEnginePhysics')):null]);let asked=false;
  async function enter(spot:SandSpot){if(opening||inside||gone)return;opening=true;if(button)button.textContent='Opening…';
@@ -77,8 +81,8 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
  forgetCastles();(globalThis as {__fiSandCam?:typeof SAND_CAM}).__fiSandCam=SAND_CAM;
  slot.u=(c:SandPromptArgs)=>{can=c.canEnter;
   if(inside||slot.i/* inside the surf or the big sea, and coming up: the crossing has no beat to spare for a castle */)return null;const t=performance.now();
-  if(t>=next){next=t+CHECK_MS;near=null;nearD=Infinity;
-   for(const s of SPOTS){const d=Math.hypot(s.x-c.x,s.z-c.z);if(d<PREVIEW_NEAR)ensure(s);const m=previews.get(s.id);if(m)m.castShadow=d<SHADOW_NEAR;if(d<nearD){nearD=d;near=d<SAND_REACH?s:null;}}
+  if(t>=next){next=t+CHECK_MS;near=null;nearD=Infinity;green?.tick(c.camera.position);
+   for(const s of SPOTS){const d=Math.hypot(s.x-c.x,s.z-c.z);if(d<PREVIEW_NEAR){ensure(s);if(!greenAsked&&s.id==='pond-beach'&&shore())growGreen();}const m=previews.get(s.id);if(m)m.castShadow=d<SHADOW_NEAR;if(d<nearD){nearD=d;near=d<SAND_REACH?s:null;}}
    if(near&&!asked){asked=true;void parts().catch(()=>{/* asked for again at the tap */});}}
   /* SAND-14: on the slim bar the sea starts 2 m from the castle: who stands in it there may build too */const spot=near&&(c.onFoot||near.bar&&c.wading)&&c.canEnter?near:null,key=spot?'sand:'+spot.id:null;
   if(!button&&spot){const host=c.ui<HTMLElement>('[data-cafe-go]')?.parentElement;if(host){button=document.createElement('button');button.type='button';button.className='store-enter-prompt';button.setAttribute('data-sand-go','');button.textContent='Build';button.hidden=true;
@@ -90,5 +94,5 @@ export function mountSand(ports:SandPorts,slot:SandSlot):()=>void{
   return spot&&key?{key,distance:nearD}:null;};
  // probes / tests: open a spot without walking (the pill does the same)
  (window as unknown as {__sandIsland?:unknown}).__sandIsland={spots:SPOTS,open:(id:string)=>{const s=SPOTS.find(x=>x.id===id);return s?enter(s):Promise.resolve();},get inside(){return inside;},previews};
- return()=>{gone=true;endCount();slot.u=null;button?.remove();for(const id of [...previews.keys()])drop(id);mat?.dispose();dressMat?.dispose();groundMat?.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
+ return()=>{gone=true;endCount();slot.u=null;button?.remove();green?.dispose();for(const id of [...previews.keys()])drop(id);mat?.dispose();dressMat?.dispose();groundMat?.dispose();delete (window as unknown as {__sandIsland?:unknown}).__sandIsland;};
 }

@@ -58,12 +58,24 @@ const N=5+3+3+10+8;
 const P_Y=0,P_Z=1,P_PITCH=2,P_X=3,P_ROLL=4,T_X=5,T_Y=6,T_Z=7,H_X=8,H_Y=9,H_Z=10,LEG=11,ARM=21;
 const KIND={tread:0,crawl:1,float:2,entry:3,hold:4} as const,ENTRY={feet:0,belly:1,clean:2} as const;
 const TAU=Math.PI*2;
+/** The front crawl's arm (Dec 31 2026, the owner: "it looks like it's going backwards": the arms ran a crawl played in reverse). `a` is
+ *  the arm's own clock: at 0 the hand enters the water ahead, to `exit` it pulls down and back under the body to the hip, then the
+ *  elbow leads it out and it swings forward over the water. The shoulder goes round and round, always the same way: a little slower
+ *  ahead (the reach), quicker past the hip. Tests: tests/swim-forward.cjs. */
+export const CRAWL={entry:-2.68,ease:.35,exit:2.8,/** flutter kicks per stroke of both arms */kick:3} as const;
+/** An angle on the circle, −π..π. */
+const wrap=(a:number)=>a-TAU*Math.round(a/TAU);
+/** `a` led towards `goal` by k (0..1) as directions, not as numbers: an arm that goes all the way round has no seam to jump at. */
+export const mixTurn=(a:number,goal:number,k:number)=>{if(k<=0)return a;if(k>=1)return goal;const d=a-goal;return goal+Math.atan2((1-k)*Math.sin(d),(1-k)*Math.cos(d)+k);};
+/** The most a shoulder turns (rad/s): above the quickest stroke, below a snap. */
+const ARM_RATE=16;
 
 export function createSwimPoser(j:SwimJoints){
  const held=new Float32Array(N),target=new Float32Array(N);
  // held = target + offset: the offset (where the body was minus the new shape) decays at SWIM_SETTLE, so a new shape blends in
  // over ~.25 s while the stroke itself plays at full amplitude with no lag.
  const offset=new Float32Array(N);
+ /** how far each shoulder still has to turn while the stroke fades out: it keeps its way round (the short way may change side while the walk moves) */const way=[0,0];
  let active=false,fade=0,key=-1,tread=0,roll=0;
  /** Read the joints the gait just posed, so the first swim frame blends from the walk instead of snapping. */
  const capture=()=>{
@@ -84,7 +96,7 @@ export function createSwimPoser(j:SwimJoints){
   for(let i=0;i<2;i++){const l=j.legs[i],o=LEG+i*5;if(l.hip.rotation.order!=='XYZ')l.hip.rotation.reorder('XYZ');
    mix(l.hip.rotation,'x',held[o]);mix(l.hip.rotation,'y',held[o+2]);mix(l.hip.rotation,'z',held[o+1]);mix(l.knee.rotation,'x',held[o+3]);mix(l.knee.rotation,'y',0);mix(l.knee.rotation,'z',0);mix(l.ankle.rotation,'x',held[o+4]);mix(l.ankle.rotation,'y',0);mix(l.ankle.rotation,'z',0);
    const a=j.arms[i],q=ARM+i*4;if(a.shoulder.rotation.order!=='XYZ')a.shoulder.rotation.reorder('XYZ');
-   mix(a.shoulder.rotation,'x',held[q]);mix(a.shoulder.rotation,'y',held[q+2]);mix(a.shoulder.rotation,'z',held[q+1]);mix(a.elbow.rotation,'x',held[q+3]);mix(a.elbow.rotation,'y',0);mix(a.hand.rotation,'x',0);mix(a.hand.rotation,'y',0);mix(a.hand.rotation,'z',0);}
+   {const d=wrap(held[q]-a.shoulder.rotation.x);a.shoulder.rotation.x+=(way[i]=w<1?way[i]+wrap(d-way[i]):d)*w;}mix(a.shoulder.rotation,'y',held[q+2]);mix(a.shoulder.rotation,'z',held[q+1]);mix(a.elbow.rotation,'x',held[q+3]);mix(a.elbow.rotation,'y',0);mix(a.hand.rotation,'x',0);mix(a.hand.rotation,'y',0);mix(a.hand.rotation,'z',0);}
  };
  /** Fill `target` for the pose. `rollTurn` is the smoothed lean into a turn (rad). */
  const shape=(s:SwimRigPose,reduced:boolean,rollTurn:number)=>{
@@ -108,33 +120,33 @@ export function createSwimPoser(j:SwimJoints){
     // Sculling: sw = +1 at the in-sweep (hand in front of the chest), -1 at the out-sweep.
     const q=ARM+i*4;target[q]=-.35;target[q+1]=side*(1.25+.1*Math.sin(2*a+.8));target[q+2]=-side*(.25+.5*sw);target[q+3]=-.95-.3*sw;}
   }else if(s.kind==='crawl'){
-   // A head-up crawl (user, Oct 15 2026: "have the face pop up"; "move side to side more when swimming"): the hips at the line,
-   // the back out of the water, alternating arm recovery over the water, a flutter kick. The body rolls about the swim axis
-   // with the stroke, the recovering arm's shoulder lifting: hips ±.17 rad (~10°), shoulders ±.37 (~21°; hips + torso); the
-   // whole body sways ±3.5 cm; a breath to the right every second stroke (the face turns .6 rad, the head otherwise counters the
-   // roll so the face stays forward and clear). Swim fast: flatter, quicker (the clock), the roll and sway 20 % smaller.
-   // Under water (a dive): the body levels out (pitch toward 1.5), pitched further head-down / head-up by `tilt` on the way, the
-   // head in line with the body, no breath; the same arms and flutter kick, so the stroke reads through the clear water.
-   const fast=s.fast,e=s.effort,rs=1-.2*fast,rec1=-Math.sin(ph),uw=s.under??0;
-   target[P_Y]=WATER_LINE+.02-.04*fast;target[P_Z]=.08;target[P_PITCH]=1.0+.12*fast+(1.5-1.0-.12*fast)*uw+(s.tilt??0);
-   target[P_X]=.035*rs*Math.cos(ph);target[P_ROLL]=.17*rs*rec1;
-   target[T_X]=.1-.04*fast;target[T_Y]=.2*rs*rec1;target[T_Z]=rollTurn;
-   const breathe=reduced?0:Math.pow(Math.max(0,Math.sin(ph-.3)*-1),3)*(1-uw),bodyRoll=target[P_ROLL]+target[T_Y];
-   target[H_X]=(-1.45-.12*fast+.08*breathe)*(1-uw)-.45*uw;target[H_Y]=.6*breathe;target[H_Z]=-bodyRoll*(1-.5*breathe);
-   for(let i=0;i<2;i++){const side=i===0?-1:1,o=LEG+i*5,k=Math.sin(ph*1.5+i*Math.PI);
-    target[o]=.12+.28*k*(.5+.5*e);target[o+1]=side*.06;target[o+3]=.2+.22*Math.max(0,-k);target[o+4]=-.35;
-    const q=ARM+i*4,a=ph+i*Math.PI,rec=Math.max(0,Math.sin(a));
-    target[q]=-1.45-1.3*Math.cos(a);target[q+1]=side*(.3+.4*rec);target[q+3]=-.35-.7*rec;}
+   // A head-up front crawl (user, Oct 15 2026: "have the face pop up"; "move side to side more when swimming"): the body flat at the
+   // line, one hand entering ahead while the other leaves at the hip (crawlArm below), a small quick flutter kick at the surface.
+   // The body rolls about the swim axis toward the pulling arm, the recovering arm's shoulder lifting: hips ±.2 rad, shoulders
+   // ±.42 (hips + torso); the whole body sways ±3.5 cm; a breath to the side of the lifted arm once per two strokes (the face turns
+   // .6 rad, the head otherwise counters the roll so the face stays forward and clear). Swim fast: flatter, quicker (the clock),
+   // the roll and sway 20 % smaller. Under water (a dive): the body levels out (pitch toward 1.5), pitched further head-down /
+   // head-up by `tilt` on the way, the head in line with the body, no breath; the same arms and kick.
+   const fast=s.fast,e=s.effort,rs=1-.2*fast,rec1=Math.sin(ph),uw=s.under??0,pitch=1.4+.04*fast;/* audit Dec 31 2026: was 1.24 + .1, the trunk stood 27 deg out of the water; now 14 */
+   target[P_Y]=WATER_LINE+.03;target[P_Z]=.08;target[P_PITCH]=pitch+(1.5-pitch)*uw+(s.tilt??0);
+   target[P_X]=.035*rs*Math.cos(ph);target[P_ROLL]=.2*rs*rec1;
+   target[T_X]=-.09*(1-uw);/* the back a little arched: the legs flat; the face comes up by the neck (player.ts beanGaze) */target[T_Y]=.22*rs*rec1;target[T_Z]=rollTurn;
+   const breathe=reduced?0:Math.pow(Math.max(0,Math.sin(ph-.3)),3)*(1-uw),bodyRoll=target[P_ROLL]+target[T_Y];
+   target[H_X]=(-1.55-.1*fast+.08*breathe)*(1-uw)-.45*uw;target[H_Y]=.6*breathe;target[H_Z]=-bodyRoll*(1-.5*breathe);
+   for(let i=0;i<2;i++){const side=i===0?-1:1,o=LEG+i*5,k=Math.sin(ph*CRAWL.kick+i*Math.PI);
+    target[o]=.11-.21*(1-uw)+.18*k*(.55+.45*e);target[o+1]=side*.06;target[o+3]=.14+.2*Math.max(0,-k);target[o+4]=-.45;
+    const q=ARM+i*4,a=ph+i*Math.PI,sn=Math.sin(a),pull=Math.max(0,sn),rec=Math.max(0,-sn);
+    target[q]=wrap(CRAWL.entry+a-CRAWL.ease*sn);target[q+1]=side*(.2-.1*pull+.6*rec);target[q+3]=-.12-.25*pull-1.45*Math.max(0,-Math.sin(a+.2));}
    {const gl=Math.max(0,Math.min(1,s.glide??0))*(1-uw);
     if(gl>0)for(let i=0;i<2;i++){const side=i===0?-1:1,q=ARM+i*4,o=LEG+i*5;
      // The glide: arms stretched ahead, hands close (shoulder well forward, elbows straight), the kick easing toward a lazy flutter.
-     target[q]+=(-2.8-target[q])*gl;target[q+1]+=(side*.14-target[q+1])*gl;target[q+3]+=(-.08-target[q+3])*gl;
-     target[o]=.12+(target[o]-.12)*(1-.65*gl);target[o+3]+=(.12-target[o+3])*gl*.6;}
+     target[q]=mixTurn(target[q],-2.8,gl);target[q+1]+=(side*.14-target[q+1])*gl;target[q+3]+=(-.08-target[q+3])*gl;
+     target[o]=-.08+(target[o]+.08)*(1-.65*gl);/* both legs in the water, not over it */target[o+3]+=(.12-target[o+3])*gl*.6;}
     if(gl>0){target[P_ROLL]*=1-.7*gl;target[T_Y]*=1-.7*gl;}}
    if(uw>.5){// Explore life (Oct 22 2026): under water the body undulates a little with the kick; coasting (the stick let go) the arms
     // sweep back along the body into a streamlined glide and the kick slows (the crawl's arms only turn over while really swimming).
-    const g=uw*Math.max(0,1-e*2.2);target[P_PITCH]+=reduced?0:.05*uw*e*Math.sin(ph*1.5);
-    for(let i=0;i<2;i++){const side=i===0?-1:1,q=ARM+i*4,o=LEG+i*5;target[q]+=(.15-target[q])*g;target[q+1]+=(side*.14-target[q+1])*g;target[q+3]+=(-.1-target[q+3])*g;
+    const g0=Math.max(0,Math.min(1,(uw*(1-e*2.2)-.2)/.55)),g=g0*g0*(3-2*g0);/* no half measures: an arm either swims or trails */target[P_PITCH]+=reduced?0:.05*uw*e*Math.sin(ph*1.5);
+    for(let i=0;i<2;i++){const side=i===0?-1:1,q=ARM+i*4,o=LEG+i*5;target[q]=mixTurn(target[q],.15,g);target[q+1]+=(side*.14-target[q+1])*g;target[q+3]+=(-.1-target[q+3])*g;
      target[o]=.12+(target[o]-.12)*(1-.6*g);}}
   }else if(s.kind==='hold'){
    // Hanging on to a manta or the whale shark (water P1b, lib/town/water/animalRides.ts): prone along the animal's back, the head
@@ -162,9 +174,9 @@ export function createSwimPoser(j:SwimJoints){
   }
   // Explore delight: the wave / high five take over one arm (the other keeps its stroke), blended by their amounts.
   const wv=Math.max(0,Math.min(1,s.wave??0)),fv=Math.max(0,Math.min(1,s.five??0));
-  if(wv>0||fv>0){const q=ARM+4,swing=reduced?0:Math.sin((s.emoteT??0)*11),mixT=(i:number,v:number,k:number)=>{target[i]+=(v-target[i])*k;};
-   mixT(q,-2.5,wv);mixT(q+1,.95+.35*swing,wv);mixT(q+2,0,wv);mixT(q+3,-.75,wv);
-   mixT(q,-2.95,fv);mixT(q+1,.3,fv);mixT(q+2,0,fv);mixT(q+3,-.08,fv);
+  if(wv>0||fv>0){const q=ARM+4,swing=reduced?0:Math.sin((s.emoteT??0)*11),mixT=(i:number,v:number,k:number)=>{target[i]+=(v-target[i])*k;},arm=(v:number,k:number)=>{if(s.kind==='crawl')target[q]=mixTurn(target[q],v,k);else mixT(q,v,k);};
+   arm(-2.5,wv);mixT(q+1,.95+.35*swing,wv);mixT(q+2,0,wv);mixT(q+3,-.75,wv);
+   arm(-2.95,fv);mixT(q+1,.3,fv);mixT(q+2,0,fv);mixT(q+3,-.08,fv);
    target[H_X]+=(-.2)*Math.max(wv,fv);}
   // Natural swimming (Oct 27 2026): the surface bob on the everyday shapes, the bank rolls the pelvis into the turn (crawl).
   if(s.kind==='tread'||s.kind==='crawl'){target[P_Y]+=reduced?0:s.bob??0;if(s.kind==='crawl')target[P_ROLL]+=bank*.6;}
@@ -187,8 +199,10 @@ export function createSwimPoser(j:SwimJoints){
     shape(swim!,reduced,roll);
     // A new shape (kind, Swim fast, entry style): restart the blend from wherever the body is now.
     const nk=KIND[swim!.kind]*8+(swim!.fast>.5?4:0)+ENTRY[swim!.entry];
-    if(nk!==key){key=nk;for(let i=0;i<N;i++)offset[i]=held[i]-target[i];}
+    if(nk!==key){key=nk;for(let i=0;i<N;i++)offset[i]=held[i]-target[i];offset[ARM]=wrap(offset[ARM]);offset[ARM+4]=wrap(offset[ARM+4]);}
+    const a0=held[ARM],a1=held[ARM+4],most=ARM_RATE*dt;
     for(let i=0;i<N;i++){offset[i]*=1-k;held[i]=target[i]+offset[i];}
+    held[ARM]=wrap(a0+Math.max(-most,Math.min(most,wrap(held[ARM]-a0))));held[ARM+4]=wrap(a1+Math.max(-most,Math.min(most,wrap(held[ARM+4]-a1))));
     fade=1;write(want);
    }else if(active){
     fade=reduced?0:Math.max(0,fade-dt/SWIM_FADE);

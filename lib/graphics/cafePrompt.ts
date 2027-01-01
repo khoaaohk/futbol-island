@@ -12,6 +12,7 @@
  */
 import * as T from 'three';
 import {createBuildingGlow} from './buildingGlow';
+import {boxReach} from '../town/reach';
 import {CAFE,CAFE_PROMPT} from '../town/seasideCafe';
 
 const HOVER_GRACE=600,FRONT={x:CAFE.x,z:CAFE.front+3.75};
@@ -24,12 +25,12 @@ export const CAFE_VISIT_OPEN=false;
 export function createCafePrompt(scene?:T.Object3D){
  const boxes=[new T.Box3(new T.Vector3(CAFE.x-C2(CAFE.w),0,CAFE.z-C2(CAFE.d)-.6),new T.Vector3(CAFE.x+C2(CAFE.w),CAFE.floor+CAFE.wallH+CAFE.upperH+CAFE.roofRise+.4,CAFE.front+.2)),
   new T.Box3(new T.Vector3(700,0,CAFE.front),new T.Vector3(713.8,CAFE.floor+2.9,-88)),new T.Box3(new T.Vector3(712,0,-106),new T.Vector3(719,CAFE.floor+1.2,-95.5))];
- const hit=new T.Vector3(),anchor=new T.Vector3(),H2=CAFE_PROMPT.hover**2,R2=CAFE_PROMPT.reach**2;
+ const anchor=new T.Vector3(),H2=CAFE_PROMPT.hover**2,R2=CAFE_PROMPT.reach**2;
  let hovered=false,hoverUntil=0,near=false,px=0,pz=0;
  const glowRoot=scene?new T.Group():null,glow=glowRoot?createBuildingGlow(glowRoot,CAFE.w,CAFE.d,CAFE.floor+CAFE.wallH,'cafe'):null;
  if(glowRoot){glowRoot.name='cafe-selection';glowRoot.position.set(CAFE.x,0,CAFE.z);scene!.add(glowRoot);glowRoot.updateMatrixWorld(true);}
  const inRange=()=>(px-CAFE.x)**2+(pz-CAFE.z)**2<H2;
- const pick=(ray:T.Raycaster)=>CAFE_VISIT_OPEN&&inRange()&&boxes.some(b=>ray.ray.intersectBox(b,hit)!==null);
+ const pick=(ray:T.Raycaster)=>CAFE_VISIT_OPEN&&inRange()&&boxes.some(b=>boxReach('cafe',ray.ray,b)<Infinity);
  return {
   get hovered(){return hovered;},
   get near(){return near;},

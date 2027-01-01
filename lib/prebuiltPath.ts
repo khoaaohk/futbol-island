@@ -140,7 +140,7 @@ export function prebuiltSlowWhy():string|null{return lastInputs?.slow??null;}
 export function prebuiltDecision():PbDecision{
  if(decided)return decided;
  if(typeof window==='undefined')return {on:false,why:'classic'};
- const l=local(),q=search();let fail:PbFailRecord|null=null,died=false,deadMark='';
+ const l=local(),q=search();/* ?shore=1 has a bake of its own (scripts/bake-island.cjs FI_SHORE; islandPacks.ts resolveIslandBase): without it that page builds its island itself */let fail:PbFailRecord|null=null,died=false,deadMark='';
  try{fail=parseFailRecord(l?.getItem(PB_FAIL_KEY));}catch{fail=null;}
  try{const d=l?.getItem(PB_LOADING_KEY);if(d!==null&&d!==undefined){died=markIsDeath(d,BUILD,tabId(),Date.now());
   // another tab's fresh mark is left for that tab (it is still loading); ours, a stale one or another build's is consumed

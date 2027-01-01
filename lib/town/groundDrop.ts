@@ -5,7 +5,7 @@
 // It is kept on a 0.25 m lattice, computed where somebody walks and read back from there (four array reads and a blend a call): so it is smooth
 // in space, the same for everybody on a spot, and nobody moves while standing. Beside a higher layer (a path in the lawn) a lattice point
 // takes the higher one: a boot never sinks into the path's edge, the step down lies on the lawn, a quarter to half a metre long.
-import {VENUES,fieldSurfaceHeight} from './venues';
+import {VENUES,fieldSurfaceHeight} from './venues';import {shore} from './shoreAll/gate';
 import {DRAWN,depthLift,groundAt} from './townDepth';
 import {INTERIOR_GRASS,SHORE_SAND} from './shoreline';
 import {CAY_LAWN,ROUNDABOUT,SANDBARS,causewayFrame,onCourtBeach} from './coralCay';
@@ -51,10 +51,10 @@ function shapes(world:{surfaceAreas:readonly Area[];roads:readonly Area[]}){
   const h=summitMeshHeight(x,z);if(!(h>-1e3))return SAND;const walk=fieldSurfaceHeight(x,z);
   if(summitTrailDistance(x,z)<TRAIL_HALF){const e=TRAIL_REACH,g=Math.hypot(summitGround(x+e,z)-summitGround(x-e,z),summitGround(x,z+e)-summitGround(x,z-e))/2;return walk-(Math.max(h,summitGround(x,z)-SUMMIT_VISUAL_DROP)+g+TRAIL_LIFT);}
   return walk-h;};
- return (x:number,z:number)=>{
+ const isles=shore();return (x:number,z:number)=>{
   for(let i=0;i<VENUES.length;i++){const v=VENUES[i];if(Math.abs(x-v.x)<=v.width/2+3&&Math.abs(z-v.z)<=v.length/2+3)return 0;}/* pitches are drawn at the height they are walked at */
   if(x>=SUMMIT_BOX.minX-4&&x<=SUMMIT_BOX.maxX+4&&z>=SUMMIT_BOX.minZ-4)return summit(x,z);
-  if(x>235&&x<512&&z<-80){const f=causewayFrame(x,z),d=Math.abs(f.d);if(d<4.1)return -DRAWN.asphalt;if(d<7.1)return -DRAWN.pave;if(x>330&&x<470&&d<60)return d<16?BANK:BANK_LOW;if(x>=470&&x<505&&d<14)return BANK_CAY;}
+  if(x>235&&x<512&&z<-80){const f=causewayFrame(x,z),d=Math.abs(f.d);if(d<4.1)return -DRAWN.asphalt;if(d<7.1)return -DRAWN.pave;if(isles&&isles.islesLift(x,z)>.3)return isles.onGreen(x,z)?.015:BANK;/* ?shore=1: grass on the raised road's banks and the islets */if(x>330&&x<470&&d<60)return d<16?BANK:BANK_LOW;if(x>=470&&x<505&&d<14)return BANK_CAY;}
   if(x<330){if(x>200&&road(x,z))return -DRAWN.asphalt;const g=groundAt(x,z);
    if(g&&g.y!==DRAWN.path)return depthLift(x,z)-g.y;if(path(x,z))return x<-130?PATH_WEST:g?depthLift(x,z)+PATH:PATH;const l=turf(lawn(x,z),EDGE_MAIN,EDGE_MAIN_OUT);return l===l?l:beach(x,z)<0?BEACH:SAND;}
   const rx=x-ROUNDABOUT.x,rz=z-ROUNDABOUT.z,r=rx*rx+rz*rz;if(r<ROUNDABOUT.roadOuter**2&&r>ROUNDABOUT.roadInner**2)return RING;if(path(x,z))return PATH;if(onCourtBeach(x,z))return COURT;const l=turf(cayLawn(x,z),RIM_CAY,RIM_CAY_OUT);if(l===l)return l;for(let i=0;i<bars.length;i++)if(bars[i](x,z)<0)return BAR;return SAND;};

@@ -53,7 +53,7 @@ export type StadiumSoundHost={ctx:()=>AudioContext|null;master:()=>AudioNode|nul
  changed:()=>void;/** resume a context the idle timer suspended (never while idle-faded or hidden) */wake:()=>void;bind?:(s:StadiumSoundLink)=>void};
 /** One frame's input (Town fills one object, no allocation). h = height above the ground (flight or a stand); rx/rz = the camera's
  *  right vector on the ground (pans); lite = heat tier 2+ or Battery saver. */
-export type StadiumSoundFrame={x:number;z:number;h:number;rx:number;rz:number;lite:boolean;mood:Readonly<StadiumMood>|null;
+export type StadiumSoundFrame={/** its walls hold the noise in (throughWalls) */walls?:boolean;x:number;z:number;h:number;rx:number;rz:number;lite:boolean;mood:Readonly<StadiumMood>|null;
  /** The stadium match's sim while awake (matchSim's touch ring: tackles, interceptions, saves, kicks, receptions), for the reactions. */
  sim?:StadiumTouches|null};
 export type StadiumTouches={readonly touches:readonly {readonly serial:number;readonly kind:string;readonly team:string;readonly height:number;readonly other:string|null}[];readonly touchSerial:number;
@@ -115,6 +115,9 @@ export const musicFadeFor=(presence:number)=>Math.min(1,presence/STADIUM_SOUND.p
 /** The raw presence at distance d: 1 in the bowl, easing to plazaLevel at plazaD, to 0 at edgeD. */
 export function presenceAt(d:number){const S=STADIUM_SOUND;if(!(d>S.fullD))return 1;if(d>=S.edgeD)return 0;
  if(d<=S.plazaD)return 1-(1-S.plazaLevel)*smooth((d-S.fullD)/(S.plazaD-S.fullD));return S.plazaLevel*(1-smooth((d-S.plazaD)/(S.edgeD-S.plazaD)));}
+/** ?shore=1 (Khoa, Dec 31 2026, on the cliffs west of it: "the stadium noise should be lower and should hear the waves and ocean more"): how much of its noise gets out through the walls, on top of the presence:
+ *  all of it inside, a third from thirty metres on. The music's fade keeps to the presence. */
+export const throughWalls=(d:number)=>1-.68*smooth((d-STADIUM_SOUND.fullD)/27);
 /** Hysteresis: the held level moves only when the raw one is a dead band away (then to the nearest quantum); the ends snap. */
 export function presenceStep(prev:number,raw:number){const S=STADIUM_SOUND;if(raw>=1)return 1;if(raw<=0)return 0;
  return Math.abs(raw-prev)>=S.deadband?Math.min(.95,Math.max(S.quantum,Math.round(raw/S.quantum)/Math.round(1/S.quantum))):prev;}
@@ -669,7 +672,7 @@ export function createStadiumSound(host:StadiumSoundHost){
   if(m){if(m.sinceGoal<lastGoal&&live)goal(G,zone);else if(m.sinceNearMiss<lastMiss&&live&&m.sinceGoal>1){react(G,'ooh',1.1);react(G,'aah',.7,0,1.15);debug.oohs++;swellOpen=false;}lastGoal=m.sinceGoal;lastMiss=m.sinceNearMiss;}
   referee(G,f,live);
   if(live)reactions(G,f,m!,e,step);else{lastExc=0;swellOpen=false;touchSeen=-1;}
-  to(P_OUT,G.out.gain,presence*M.out*(lite?M.lite:1));
+  to(P_OUT,G.out.gain,presence*M.out*(lite?M.lite:1)*(f.walls?Math.round(throughWalls(bowlDistance(f.x,f.z,f.h))*20)/20:1));
   // The bed: the real crowd's hum (lower and duller between matches), else the synthesised murmur.
   to(P_MUR,G.gMur.gain,G.realBed?(live?M.bed*(.8+.35*e):M.bedQuiet):M.murmur*(live?.7+.5*e:.45));
   if(c.currentTime>holdUntil){const R=G.realRoar;to(P_ROAR,G.gRoar.gain,live?(R?M.roarRec:M.roar)*(.06+.94*e*e):0,.5);to(P_ROARF,G.fRoar.frequency,R?1500+6000*e:900+2600*e,.5);to(P_RUM,G.gRum.gain,M.rumble*zone*(live?.3+.7*e:.12),.6);}

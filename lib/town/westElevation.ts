@@ -16,6 +16,7 @@
 import {INTERIOR_GRASS} from './shoreline';
 import {TRACK} from './trainTrack';
 import {PARK_POND,POND_RIM,pondQ,WEST_STAIR_TRAIL} from './westParkLayout';
+import {stadiumUp} from './shoreAll/gate';
 import {createRegion,registerRegion,elevationOn,smooth,insidePolygon,ringDistance,padDistance,boxDistance,type Pad,type Region} from './elevation';
 
 export const WEST={terrace:4.2,clear:7.5,railBand:24,pondClear:1,pondBand:20,town:-72/* west of Old Town's last row of buildings (x -71..-57): they stay on the flat */,ramp:55} as const;
@@ -87,7 +88,10 @@ export function nearWestWall(x:number,z:number,r=0,crown=0){
 }
 export const WEST_REGION:Region=registerRegion({...grid,ground:westGround,slope:(x,z)=>Math.hypot(westGround(x+1,z)-westGround(x-1,z),westGround(x,z+1)-westGround(x,z-1))/2,peak:()=>elevationOn()?WEST.terrace:0});
 /** The stadium's base: every absolute height in the bowl (stands, roofs, rails, lights, the pitch) stands this much higher. */
-export const STADIUM_BASE=elevationOn()?WEST.terrace:0;
+export const STADIUM_BASE=elevationOn()?WEST.terrace+stadiumUp():0;
+/** The same while the island is being BUILT: it stands on today's terrace and goes up with the town at the end (?shore=1, shoreAll/raise.ts). Only for what
+ *  the builder puts into the town or a record before that; everybody else takes STADIUM_BASE. The same number without the switch. */
+export const STADIUM_BUILD=elevationOn()?WEST.terrace:0;
 /** The terrace's outline as a closed polyline, one point about every `step` m, clockwise seen from above (x east, z south). */
 /** The terrace's outline as a closed polyline (arcs every `step` m; the straights are single edges), clockwise seen from above
  *  (x east, z south: the outside is on the right of travel), with each inset stair's notch cut in. */

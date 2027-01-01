@@ -1,0 +1,6 @@
+// The raised shores' leaves (?shore=1): the paint they ask for is made without a stop, on top of all that the island's paint is patched with (walls, wind, cloth) and lit alike on both sides. No other node test runs a shader's patches: a change of the paint stopped the island's first picture unseen (Dec 31 2026).
+const assert=require('node:assert/strict'),path=require('node:path'),base=path.join(__dirname,'..');
+(async()=>{const {scene,T}=await require(base+'/scripts/island-world-load.cjs').loadIslandWorld(base,{search:'?look=comic&lag_stadium2=1&shore=1'});let n=0;
+ scene.traverse(o=>{const m=o.material;if(!m||Array.isArray(m)||m.name!=='two-sided-leaves')return;n++;const lib=T.ShaderLib.standard,sh={uniforms:T.UniformsUtils.clone(lib.uniforms),vertexShader:lib.vertexShader,fragmentShader:lib.fragmentShader};m.onBeforeCompile(sh,{capabilities:{}});
+  assert.ok(!/gl_FrontFacing\s*\?/.test(sh.fragmentShader),o.name);assert.equal(typeof m.customProgramCacheKey(),'string');assert.ok(o.matrixWorld.equals(new T.Matrix4()),o.name+' does not lie in the world as it is');});
+ assert.ok(n>=3,'only '+n+' meshes ask for this paint');console.log('palm-paint ok:',n,'meshes');process.exit(0);})().catch(e=>{console.error(e);process.exit(1);});

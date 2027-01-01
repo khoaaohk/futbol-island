@@ -1,0 +1,15 @@
+// a shape check without a browser: draws the packed arrays with a plain z-buffer, one sun, no shadows. sketch.cjs <packdir> <out.ppm> <today,ball> <eyes,comma>
+const fs=require('fs');const [,,dir,out,ds,es]=process.argv,W=880,H=520;
+const EYES={d225:[-505,24,-20,-385,20,-50,42],e225:[-420,20,130,-355,20,40,42],f430:[-700,40,60,-287,20,-53,24],sea:[-520,42,-75,-287,24,-53,45],far:[-640,30,-90,-287,24,-53,30],gate:[-132,13,-22,-205,23,-54,60],jet:[-420,44,-190,-310,24,-85,55],south:[-287,33,150,-287,27,0,50],corner:[-395,34,75,-345,26,20,60],wall:[-384,10.5,-22,-368,14,-46,65],under:[-377,9.4,-30,-369,17,-38,75],cgate:[-385,10,62,-356,21,34,62],roof:[-352,37.5,30,-380,35,58,60],shops:[-188,10.5,-10,-205,14,-28,65]};
+const f32=b=>{const q=Buffer.from(b,'base64');return new Float32Array(q.buffer.slice(q.byteOffset,q.byteOffset+q.length));};
+const sun=[-.62,.45,.64],sl=Math.hypot(...sun);
+function draw(o,e){const [ex,ey,ez,lx,ly,lz,fov]=EYES[e],img=Buffer.alloc(W*H*3),Z=new Float32Array(W*H).fill(1e9);for(let i=0;i<W*H;i++){const y=(i/W|0)/H;img[i*3]=230;img[i*3+1]=150+y*40;img[i*3+2]=160-y*40;}
+ let f=[lx-ex,ly-ey,lz-ez],l=Math.hypot(...f);f=f.map(v=>v/l);let r=[-f[2],0,f[0]];l=Math.hypot(...r);r=r.map(v=>v/l);const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]],k=H/2/Math.tan(fov*Math.PI/360);
+ const g=v=>Math.round(255*Math.min(1,Math.max(0,v))**(1/2.2));
+ for(const m of Object.values(o)){const D=Math.hypot(ex+287.5,ez+53.5),tier=process.env.TIER||(D<230?'near':D<430?'mid':'far'),near=tier==='near',mid=tier==='mid'&&m.mid,T0=near?m.start*3:mid?m.soft*3:0,T1=near?m.n*3:mid?m.mid*3:m.near*3,P=f32(m.pos),N=f32(m.nor),C=f32(m.col);for(let t=T0;t<T1;t+=9){const s=[];let bad=false;for(let i=0;i<3;i++){const x=P[t+i*3]-ex,y=P[t+i*3+1]-ey,z=P[t+i*3+2]-ez,d=x*f[0]+y*f[1]+z*f[2];if(d<1){bad=true;break;}s.push([W/2+(x*r[0]+z*r[2])/d*k,H/2-(x*u[0]+y*u[1]+z*u[2])/d*k,d]);}if(bad)continue;
+  const [a,b,c]=s,A=(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);if(A>=0)continue;/* back face */const nd=Math.max(0,(N[t]*sun[0]+N[t+1]*sun[1]+N[t+2]*sun[2])/sl),L=.5+.7*nd;
+  const x0=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0]))),x1=Math.min(W-1,Math.floor(Math.max(a[0],b[0],c[0]))),y0=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1]))),y1=Math.min(H-1,Math.floor(Math.max(a[1],b[1],c[1])));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){const w0=((b[0]-x)*(c[1]-y)-(b[1]-y)*(c[0]-x))/A,w1=((c[0]-x)*(a[1]-y)-(c[1]-y)*(a[0]-x))/A,w2=1-w0-w1;if(w0<0||w1<0||w2<0)continue;const z=1/(w0/a[2]+w1/b[2]+w2/c[2]),i=y*W+x;if(z<Z[i]){Z[i]=z;for(let q=0;q<3;q++)img[i*3+q]=g((w0*C[t+q]+w1*C[t+3+q]+w2*C[t+6+q])*L);}}}}
+ return img;}
+const D=ds.split(','),E=es.split(','),big=Buffer.alloc(W*D.length*H*E.length*3);D.forEach((d,i)=>{const o=JSON.parse(fs.readFileSync(dir+'/face-'+d+'.json','utf8'));E.forEach((e,j)=>{const m=draw(o,e);for(let y=0;y<H;y++)m.copy(big,((j*H+y)*W*D.length+i*W)*3,y*W*3,(y+1)*W*3);});});
+fs.writeFileSync(out,Buffer.concat([Buffer.from(`P6\n${W*D.length} ${H*E.length}\n255\n`),big]));

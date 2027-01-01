@@ -54,7 +54,7 @@ const input=(o)=>({x:rim.x,z:rim.z,speed:0,onGround:true,ballX:0,ballY:9,ballZ:0
 const town=read('components/Town.tsx');
 assert(/data-pond-net=""[^>]*onClick=\{\(\)=>pondNetActions\.current\(\)\}>Net it</.test(town),'the Net it button');
 assert(/pondNetActions\.current=\(\)=>\{const k=pondLife\.nearFly\(location\.x,location\.z,POND_NET\.range\);if\(k<0\|\|!pondLife\.netFly\(k\)\)return;netPondDragonfly\(\)/.test(town),'nets the nearest and records it');
-assert(/if\(pondNetWant\)cands\.push\(\{kind:'enter',key:pondNetWant\.key/.test(town)&&/calm:rideRef\.current==='walk'&&groundY<\.05&&Math\.hypot\(velocity\.x,velocity\.z\)<POND_NET\.calmSpeed/.test(town),'one prompt at a time; calm = slow on foot');
+assert(/if\(pondNetWant\)cands\.push\(\{kind:'enter',key:pondNetWant\.key/.test(town)&&/calm:rideRef\.current==='walk'&&overLand\(groundY\)<\.05&&Math\.hypot\(velocity\.x,velocity\.z\)<POND_NET\.calmSpeed/.test(town),'one prompt at a time; calm = slow on foot');
 assert(/POND_BUG_CAUGHT,pond\)/.test(read('components/IslandJobs.tsx')),'the toast listens');
 assert(/POND_DRAGONFLY_WHERE/.test(read('components/BugBook.tsx')),'the dragonfly page says where to find one at the pond');
 console.log('PASS pond bugs: the pond dragonflies are the Midfield Dragonfly (20 bugs, 28 pages unchanged), netted on foot when calm, recorded like a shift catch, let go and back, lite mode none');

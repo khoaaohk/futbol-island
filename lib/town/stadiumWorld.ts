@@ -11,7 +11,7 @@ import * as T from 'three';
 import type {Obstacle} from './simulation';
 import {tintGroundMesh,applyGroundTint} from '../graphics/groundTint';
 import {patchStadiumNight,patchLampGlow,STADIUM_NIGHT_GAIN} from './stadiumNight';
-import {shadeHex,STRIPE_LIGHT,STRIPE_DARK} from '../graphics/pitchStripes';import {PITCH_GREEN} from './pitchPaint';
+import {shadeHex,STRIPE_LIGHT,STRIPE_DARK,stripedSlabGeometry} from '../graphics/pitchStripes';import {pitchTurf} from '../graphics/comicGround';import {PITCH_GREEN} from './pitchPaint';
 import {roofLampAlongs,roofLampPart,noGlow} from './stadiumLights';
 import {goalGeometry} from './fields';
 import {GOAL_DEPTH} from './goalCollisions';
@@ -228,8 +228,10 @@ export function* buildStadium__steps(t:StadiumTools):Generator<unknown,{stats:St
  tintGroundMesh(box(PITCH_RING.w,.02,PITCH_RING.d,'#c9b892',S.x,-.095,S.z),'path').castShadow=false;// the pitch-level ring round the boards
  tintGroundMesh(box(20,.02,STADIUM_GATE.halfWidth*2,'#c9b892',S.x+50,-.065,S.z),'path').castShadow=false;// the gate's walk in
  // The turf: the pitches' own green in clean mown bands (Dec 28 2026; it wore the lawn's brush strokes and read as one olive field), on a material of its own with the night fill (stadiumNight.ts): one batch.
- {const dark=shadeHex(PITCH_GREEN,STRIPE_DARK),turf=box(W+8,.05,L+8,dark,S.x,-.085,S.z);turf.material=patchStadiumNight(new T.MeshStandardMaterial({color:dark,roughness:.85}),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}if(paceDue())yield;
- for(let i=0;i<10;i+=2)box(W,.008,L/10,shadeHex(PITCH_GREEN,STRIPE_LIGHT),S.x,STADIUM2?-.049:-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;if(paceDue())yield;
+ // Dec 30 2026: with the mown grass paint (groundTint.ts `pitch`) the ten bands are the turf's own corners, one layer in its one batch; the five light bands no longer lie on top as boxes of the bowl's paint.
+ if(pitchTurf()){const turf=put(stripedSlabGeometry(W+8,.05,L+8,{bands:10,bandLength:L/10,lanes:0,runoff:STRIPE_DARK},W,L,undefined,true),PITCH_GREEN,S.x,-.085,S.z);turf.castShadow=false;turf.material=patchStadiumNight(applyGroundTint(new T.MeshStandardMaterial({color:PITCH_GREEN,vertexColors:true,roughness:.94}),'pitch'),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}
+ else{const dark=shadeHex(PITCH_GREEN,STRIPE_DARK),turf=box(W+8,.05,L+8,dark,S.x,-.085,S.z);turf.material=patchStadiumNight(new T.MeshStandardMaterial({color:dark,roughness:.85}),STADIUM_NIGHT_GAIN.turf);t.materials?.push(turf.material);}if(paceDue())yield;
+ if(!pitchTurf())for(let i=0;i<10;i+=2)box(W,.008,L/10,shadeHex(PITCH_GREEN,STRIPE_LIGHT),S.x,STADIUM2?-.049:-.04,S.z-L/2+(i+.5)*L/10).castShadow=false;if(paceDue())yield;
  const white='#f4f1e6',ln=.12,ly=-.026,netPts:number[]=[],netRuns:{start:number;count:number;x:number;z:number}[]=[];
  const lineBox=(w:number,d:number,x:number,z:number)=>{box(w,.008,d,white,x,ly,z).castShadow=false;};
  for(const sx of [-1,1])lineBox(ln,STADIUM2?L+.3:L,S.x+sx*W/2,S.z);

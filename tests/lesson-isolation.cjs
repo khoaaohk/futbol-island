@@ -112,7 +112,7 @@ if(look==='comic')await ok('wiring: Town runs it in both looks, plans every less
  const src=fs.readFileSync(path.join(base,'components/Town.tsx'),'utf8');
  assert.match(src,/const lessonIsolation=createLessonIsolation\(scene,renderer\);/);
  assert.doesNotMatch(src,/comicOn\(\)\?createLessonIsolation/,'not gated to the comic look any more');
- assert.ok(src.includes("if(learning){const v=venueById(learning);if(v&&lessonIsolation.id!==learning){const match=scene.getObjectByName('match-'+learning);lessonIsolation.enter(learning,{x:v.x,z:v.z,width:v.width,length:v.length,floor:v.elevation??0},new Set([...fields.roots.values(),...fields.surrounds.values(),...(match?[match]:[])]),fields.surrounds.get(learning)??null);}"),'plans once per lesson pitch, keeps the pitch roots, the tiles and the lesson\'s match root');
+ assert.ok(src.includes("if(learning){const v=venueById(learning);if(v&&lessonIsolation.id!==learning){const match=scene.getObjectByName('match-'+learning);lessonIsolation.enter(learning,{x:v.x,z:v.z,width:v.width,length:v.length,floor:venueFloor(v)},new Set([...fields.roots.values(),...fields.surrounds.values(),...(match?[match]:[])]),fields.surrounds.get(learning)??null);}"),'plans once per lesson pitch, keeps the pitch roots, the tiles and the lesson\'s match root');
  assert.ok(src.includes("}else{lessonIsolation.exit();if(!lessonIsolation.warmed&&(fieldMenu.current||settingsRef.current))lessonIsolation.warm();"),'exits after; warms under a menu');
  assert.match(src,/disposers\.add\(\(\)=>lessonIsolation\.dispose\(\)\)/);
  assert.match(fs.readFileSync(path.join(base,'lib/town/lessonCues.ts'),'utf8'),/root\.name='lesson-cues';[^;]*root\.userData\.lessonKeep=true;/,'the lesson cues (dynamic geometry, stale bounds) are kept');

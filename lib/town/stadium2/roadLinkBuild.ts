@@ -4,6 +4,7 @@
 // programs); the lamps are the town's 'town' lampPost (lens = the shared LAMP_LENS paint: its night glow) with a comic glow spot each
 // (the island's ONE glow-spot instanced draw: +0 draws), as the stadium plaza's lamps. Static: nothing per frame.
 import * as T from 'three';
+import {shore} from '../shoreAll/gate';
 import {RL,RL_PIECES,RL_MARKS,RL_LAMPS,RL_TOWN_FOOT,RL_HALT_PATH,RL_HALT_LINE,rlHaltHalf,type Pt} from './roadLink';
 import {VERGE,DRAWN} from '../townDepth';
 import {lampPost} from '../lampPost';
@@ -11,7 +12,7 @@ import {glowSpot} from '../comicProps';
 import {LAMP_POOL} from './nightOutside';
 import type {Obstacle} from '../simulation';
 import {TRAIN_STATIONS,trackAt,leftNormal} from '../trainTrack';
-import {onGrass} from '../westParkLayout';
+import {onGrass,parkPathLines,segDistance,TRAIL_WIDTH} from '../westParkLayout';
 import {SAND_COLOR} from '../../graphics/groundTint';
 import type {PropTagger} from '../../graphics/propReactions';
 
@@ -31,6 +32,12 @@ export const rlAsphaltEdge=(x:number,z:number)=>(z>-167&&z<-149&&x>-51.5)||(x>-5
 export const RL_MAX_EDGE=1.5;/* skirts: one quad a 1.5 m */
 /** How far a skirt hangs under an exposed edge (the lawn is drawn 0.112 under the ground line). */
 const SKIRT=.16;
+/** ?shore=1: metres the side of a pavement runs out over the footpath that meets it, a small paved ramp, no cut edge. */
+export const RL_FOOT_RAMP=.6;
+/** How far it runs out at x, z: only where the footpath lies over its end, nothing at the path's edge and beyond. All along the pavement (Dec 31 2026) it came out of the lawn wherever that lies
+ *  lower, and the pavement's edge jumped in crooked corners. */
+let feet:(readonly (readonly [number,number])[])[]|null=null;
+export const footRamp=(x:number,z:number)=>{if(!shore())return 0;feet??=[...parkPathLines(),RL_HALT_LINE];let d=Infinity;for(const l of feet)d=Math.min(d,segDistance(x,z,l));return RL_FOOT_RAMP*smooth((TRAIL_WIDTH/2-.3-d)/1.2);};
 /** Z2 (AUDIT-3 #4, owner family 197: the Kick-about Sands halt path a straight hard-edged strip over the sand; a dark trapezoid in front of
  *  the platform that reads as a shadow with no object): on the SAND the halt path's sides feather to the sand's colour over `edge` m past the
  *  grass line (a middle row of vertices keeps the trodden middle in the gravel tone; no rim faces there: the rim is the hard line), and a
@@ -38,7 +45,7 @@ const SKIRT=.16;
  *  one: a halt has no house, so the shade lay on bare sand as a dark box with an X): the house's footprint + `margin`, from under the
  *  platform's back edge, its east side under the path, its three open sides feathered to the sand over `rim` m and eased down to the sand.
  *  Same paint (per-vertex tint, world.ts bakePiece vertexTint): +0 materials / draws. */
-export const RL_HALT_SAND={edge:2,margin:.35,rim:1,pad:.002,drop:-.095} as const;
+export const RL_HALT_SAND={edge:2,margin:.35,rim:1,pad:.002,drop:-.095,/* ?shore=1 */broken:-.06} as const;
 type P2=[number,number];
 /** The forecourt's outline (world x, z): `inner` (gravel) and `outer` (feathered edge) rings, corners in the halt's (u, v) frame:
  *  u along the line from the platform's centre (house u -+ 4.3), v off the line (platform back 5.45, house to 10.35). East = toward the path. */
@@ -99,11 +106,11 @@ export function buildRoadLink(t:RLTools):RLStats{
    /* its two sides over the town's carriageway, closed down to the foot's level (no see-through wedge from the side): edges 1 and 3 run
       from the mouth (TL) to the foot */for(let k=0;k<4;k++){let a=v[k],b=v[(k+1)%4];if((Math.abs(a[1]-RL.TL)<1e-6)===(Math.abs(b[1]-RL.TL)<1e-6))continue;if(Math.abs(b[1]-RL.TL)<1e-6)[a,b]=[b,a];const d=[a[0],b[1],a[2]];o.tri(a,b,d);o.tri(a,d,b);n+=2;}
   }else for(const [a,b,c] of rlTriangles(pc.poly,(x,z)=>Y(x,z,pc.town)/* round5-polish: town-level pieces are draped too (the verge's crest + fall under the stub showed as a green strip at z 72-73.5 between the corner vertices) */,pc.layer==='asphalt'?rlAsphaltEdge:RL_TINT_EDGE)){up(o,[a[0],Y(a[0],a[1],pc.town),a[1]],[b[0],Y(b[0],b[1],pc.town),b[1]],[c[0],Y(c[0],c[1],pc.town),c[1]]);n++;}
-  if(pc.skirt){const ccw=area(pc.poly)>0,sk=t.soup(t.C.skirt,cz,ns);for(let i=0;i<pc.poly.length;i++){if(!pc.skirt[i])continue;const a=pc.poly[i],b=pc.poly[(i+1)%pc.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/RL_MAX_EDGE));
+  if(pc.skirt){const ccw=area(pc.poly)>0,sk=t.soup(shore()?t.C.pave:t.C.skirt,cz,ns);for(let i=0;i<pc.poly.length;i++){if(!pc.skirt[i])continue;const a=pc.poly[i],b=pc.poly[(i+1)%pc.poly.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]),m=Math.max(1,Math.ceil(L/RL_MAX_EDGE));
    /* inward normal (2D): left of a->b on a CCW polygon in (x, z) */const nx=(ccw?-1:1)*(b[1]-a[1])/(L||1),nz=(ccw?1:-1)*(b[0]-a[0])/(L||1);
    for(let k=0;k<m;k++){const p=[a[0]+(b[0]-a[0])*k/m,a[1]+(b[1]-a[1])*k/m],q=[a[0]+(b[0]-a[0])*(k+1)/m,a[1]+(b[1]-a[1])*(k+1)/m],yp=Y(p[0],p[1],pc.town),yq=Y(q[0],q[1],pc.town);
     const inside=[(p[0]+q[0])/2+nx*.5,(yp+yq)/2,(p[1]+q[1])/2+nz*.5];/* the face turns away from the piece: outward */
-    const A=[p[0],yp,p[1]],B=[q[0],yq,q[1]],Cc=[q[0],t.g(q[0],q[1])-SKIRT,q[1]],D=[p[0],t.g(p[0],p[1])-SKIRT,p[1]];
+    const op=footRamp(p[0],p[1]),oq=footRamp(q[0],q[1]),A=[p[0],yp,p[1]],B=[q[0],yq,q[1]],Cc=[q[0]-nx*oq,t.g(q[0],q[1])-SKIRT,q[1]-nz*oq],D=[p[0]-nx*op,t.g(p[0],p[1])-SKIRT,p[1]-nz*op];
     const ux=B[0]-A[0],uy=B[1]-A[1],uz=B[2]-A[2],vx=D[0]-A[0],vy=D[1]-A[1],vz=D[2]-A[2],fx=uy*vz-uz*vy,fy=uz*vx-ux*vz,fz=ux*vy-uy*vx,dot=fx*(A[0]-inside[0])+fy*(A[1]-inside[1])+fz*(A[2]-inside[2]);
     if(dot>=0){sk.tri(A,B,Cc);sk.tri(A,Cc,D);}else{sk.tri(A,Cc,B);sk.tri(A,D,Cc);}n+=2;}}}
   count(pc.layer==='asphalt'?'linkAsphalt':'linkPave',n);
@@ -116,18 +123,19 @@ export function buildRoadLink(t:RLTools):RLStats{
   const g0=P.findIndex(p=>!onGrass(p[0],p[1])),run=S.map(s=>g0<0?-1e9:s-S[g0]),sm=(a:number,b:number,x:number)=>{const q=Math.max(0,Math.min(1,(x-a)/(b-a)));return q*q*(3-2*q);},kE=run.map(r=>sm(-1,Z.edge,r));
   const upT=(o:ReturnType<RLTools['soup']>,a:number[],b:number[],c:number[],ta:number[],tb:number[],tc:number[])=>{const ny=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]);if(ny>=0)o.tri(a,b,c,RL_UP,[ta,tb,tc]);else o.tri(a,c,b,RL_UP,[ta,tc,tb]);};
   const side=P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(n-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz)||1,h=rlHaltHalf(S[i],L);return [[p[0]-dz/l*h,p[1]+dx/l*h],[p[0]+dz/l*h,p[1]-dx/l*h]] as [Pt,Pt];});
-  let k=0;for(let i=1;i<n;i++){const cz=(P[i][1]+P[i-1][1])/2,o=t.soup(H.c,cz,true),rim=t.soup(H.rim,cz,true),[a0,a1]=side[i-1],[b0,b1]=side[i];
+  let k=0;const own=!!shore();/* ?shore=1: the trail itself runs on to the platform and the forecourt comes apart at its rim (sandTrails.ts, shoreAll/pathEnds.ts) */for(let i=1;i<n;i++){const cz=(P[i][1]+P[i-1][1])/2,o=t.soup(H.c,cz,true),rim=t.soup(H.rim,cz,true),[a0,a1]=side[i-1],[b0,b1]=side[i];
    const V=(q:Pt)=>[q[0],yy(q[0],q[1]),q[1]];
-   if(kE[i-1]>0||kE[i]>0){/* Z2: feathered (sand): edges -> sand, the middle row stays gravel */const ma=P[i-1],mb=P[i],tA=tint(kE[i-1]),tB=tint(kE[i]);
+   if(own){/* the area below is all that is left */}else if(kE[i-1]>0||kE[i]>0){/* Z2: feathered (sand): edges -> sand, the middle row stays gravel */const ma=P[i-1],mb=P[i],tA=tint(kE[i-1]),tB=tint(kE[i]);
     upT(o,V(a0),V(b0),V(mb),tA,tB,ONE);upT(o,V(a0),V(mb),V(ma),tA,ONE,ONE);upT(o,V(ma),V(mb),V(b1),ONE,ONE,tB);upT(o,V(ma),V(b1),V(a1),ONE,tB,tA);k+=4;}
    else{up(o,V(a0),V(b0),V(b1),RL_UP);up(o,V(a0),V(b1),V(a1),RL_UP);k+=2;}
-   /* the rim faces down both long edges (outward), from the strip's edge to 0.16 under the ground; Z2: none where the edges are sand */if(Math.min(kE[i-1],kE[i])<.5)for(const [p,q,sg] of [[a0,b0,1],[a1,b1,-1]] as const){const A=V(p),B=V(q),C=[q[0],t.g(q[0],q[1])-SKIRT,q[1]],D=[p[0],t.g(p[0],p[1])-SKIRT,p[1]];
+   /* the rim faces down both long edges (outward), from the strip's edge to 0.16 under the ground; Z2: none where the edges are sand */if(!own&&Math.min(kE[i-1],kE[i])<.5)for(const [p,q,sg] of [[a0,b0,1],[a1,b1,-1]] as const){const A=V(p),B=V(q),C=[q[0],t.g(q[0],q[1])-SKIRT,q[1]],D=[p[0],t.g(p[0],p[1])-SKIRT,p[1]];
     const ex=q[0]-p[0],ez=q[1]-p[1],nx=-ez*sg,nz=ex*sg/* outward (left of the walking direction for side 0) */,fx=(B[1]-A[1])*(D[2]-A[2])-(B[2]-A[2])*(D[1]-A[1]),fz=(B[0]-A[0])*(D[1]-A[1])-(B[1]-A[1])*(D[0]-A[0]);
     if(fx*nx+fz*nz>=0){rim.tri(A,B,C);rim.tri(A,C,D);}else{rim.tri(A,C,B);rim.tri(A,D,C);}k+=2;}
    const xs=[a0[0],a1[0],b0[0],b1[0]],zs=[a0[1],a1[1],b0[1],b1[1]];t.surfaceAreas.push({kind:'paving',x:(Math.min(...xs)+Math.max(...xs))/2,z:(Math.min(...zs)+Math.max(...zs))/2,w:Math.max(...xs)-Math.min(...xs),d:Math.max(...zs)-Math.min(...zs)});}
   count('haltPath',k);
   /* Z2: the forecourt: inner gravel at the path's level (+2 mm: over the path where they meet), its open sides eased down to the sand in the sand's colour */
-  const pad=rlHaltPad();if(pad){const {inner:I,outer:O}=pad,cz=(I[0][1]+I[2][1])/2,o=t.soup(H.c,cz,true),Vi=(q:P2)=>[q[0],yy(q[0],q[1])+Z.pad,q[1]],Vo=(q:P2)=>[q[0],t.g(q[0],q[1])+Z.drop,q[1]],TS=tint(1);
+  const pad=rlHaltPad();if(pad&&own){/* ?shore=1: part of the trail (sandTrails.ts softRibbon) */}
+  else if(pad){const {inner:I,outer:O}=pad,cz=(I[0][1]+I[2][1])/2,o=t.soup(H.c,cz,true),Vi=(q:P2)=>[q[0],yy(q[0],q[1])+Z.pad,q[1]],Vo=(q:P2)=>[q[0],t.g(q[0],q[1])+Z.drop,q[1]],TS=tint(1);
    upT(o,Vi(I[0]),Vi(I[1]),Vi(I[2]),ONE,ONE,ONE);upT(o,Vi(I[0]),Vi(I[2]),Vi(I[3]),ONE,ONE,ONE);
    upT(o,Vi(I[3]),Vi(I[2]),Vo(O[2]),ONE,ONE,TS);upT(o,Vi(I[3]),Vo(O[2]),Vo(O[3]),ONE,TS,TS);/* the back */
    upT(o,Vi(I[1]),Vo(O[1]),Vo(O[2]),ONE,TS,TS);upT(o,Vi(I[1]),Vo(O[2]),Vi(I[2]),ONE,TS,ONE);/* the far end */count('haltPad',6);

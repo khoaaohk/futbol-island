@@ -13,7 +13,7 @@ import {paceDue,drainSteps} from '../fastload';/* title-smooth: pace yields insi
  * (lib/graphics/gashaponLive.ts) and folded back when you leave.
  */
 import * as T from 'three';
-import {groundLift} from './elevation';
+import {groundLift,heldBack} from './elevation';
 import {footToGround} from './elevationDrape';
 import type {Obstacle} from './simulation';
 import {islandGashaponMachines} from '../gashapon/machines';
@@ -27,7 +27,7 @@ export type GashaponWorldTools={
 };
 export function* buildGashaponProps__steps(t:GashaponWorldTools){
  const glass=gashaponGlassMaterial();if(paceDue())yield;t.materials.push(glass);if(paceDue())yield;
- const b=gashaponBases(),machines=islandGashaponMachines();if(paceDue())yield;
+ const b=gashaponBases(),machines=islandGashaponMachines().map(m=>{const back=heldBack(m.x,m.z);return back?{...m,y:m.y-back}:m;})/* ?shore=1 */;if(paceDue())yield;
  machines.forEach((m,i)=>{
   for(const piece of gashaponPieces(m,i,b)){
    if(piece.glass){const mesh=new T.Mesh(piece.geometry,glass);mesh.position.set(m.x,m.y,m.z);mesh.rotation.y=m.yaw;mesh.castShadow=false;mesh.receiveShadow=false;mesh.name='gashapon-glass';mesh.userData.gashaponId=m.id;t.town.add(mesh);continue;}

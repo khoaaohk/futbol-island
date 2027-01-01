@@ -14,7 +14,7 @@ const day = sun(light.ISLAND_DAY), sunset = sun(light.ISLAND_SUNSET), night = su
 function facade(kind, material) {
   const s = {...T.ShaderLib[kind], uniforms:{}};
   art.patchWalls(material).onBeforeCompile(s);
-  assert.deepEqual(Object.keys(s.uniforms).sort(), ['uWallGrain','uWallTile']);
+  assert.deepEqual(Object.keys(s.uniforms).sort(), ['uHole','uHoleK','uShadeA','uShadeB','uShadeR','uWallGrain','uWallTile'],'the wall words, the see-through hole (holeShare) and the shade rules, nothing else');
   const body = s.fragmentShader.split('}else if(vWall.y>-5.){')[1].split('\n}\n#endif')[0];
   assert.doesNotMatch(body, /totalEmissiveRadiance\s*[-+*/]?=/, 'glass cannot turn on the lamps');
   assert.equal(body.match(/texture2D\(/g).length, 1, 'only the plaster reads the grain tile');

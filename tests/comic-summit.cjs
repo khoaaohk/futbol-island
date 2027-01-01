@@ -19,7 +19,7 @@ const base=path.resolve(__dirname,'..');
  // 1. no new draw; the slopes carry the hill material
  assert.equal(cm.length,pm.length,`same Summit meshes (${pm.length}) in both looks: the pass adds no draw call`);
  assert.ok(cm.filter(m=>m.material.name==='summit-isle-hill').length>=6,'the slope sectors use the hill material');
- assert.equal(cm.filter(m=>m.material.name==='summit-isle-ground').length,1,'the pitch keeps the plain ground material (one batch)');
+ {const pitch=cm.filter(m=>m.material.name==='summit-isle-pitch');assert.equal(pitch.length,1,'the pitch: one piece, one draw, lines included');assert.equal(pitch[0].material.customProgramCacheKey(),'ground-tint-pitch','in the pitches\' own mown grass paint (Dec 30 2026)');assert.equal(cm.filter(m=>m.material.name==='summit-isle-ground').length,0,'nothing else wears the plain ground paint');}
  // 2. rigged trees unchanged
  // (before this pass the comic look already planned one orchard tree fewer: the toposcope's collider stands where (617.0, 97.8) grew, and the
  // orchard's sizes / forms follow its sequence. So: every comic tree site is a shipped site, 129 of the shipped 130, nothing new.)

@@ -11,7 +11,7 @@
 // (_recovery-nov20/stadium/LAYOUT-CONTRACT.md) sets centre / footprint / baseY; until then these are the plan's Concept B numbers.
 
 import {S2_STADIUM,S2_FORECOURT,S2_ALLOWED,inS2Allowed} from '../stadium2Land';
-import {STADIUM_OLD} from '../westParkLayout';
+import {STADIUM_OLD} from '../westParkLayout';import {stadiumUp} from '../shoreAll/gate';/* ?shore=1: the whole bowl stands higher */
 import {s2SkyboxCut,s2SkyboxWalk} from './skybox';/* stadium-skybox: called inside functions only (a cycle with skybox.ts, safe) */
 import {s2RoofGardenRails} from './standsParts';/* ROUND3 R1: the rooftop garden's walk rails (called inside s2Decks only: a cycle with standsParts.ts, safe) */
 import {S2N} from './night';/* night-n4: the floodlight banks' places (pure, import-free) */
@@ -32,7 +32,7 @@ export const S2_PARAMS={
  /** world centre of the pitch (Concept B: ~40 m west of today's (-205, -30)) */
  centre:{x:S2_STADIUM.x as number,z:S2_STADIUM.z as number},
  /** world height of the stadium's ground (the new land's level; today's west terrace is 4.2 m: the contract confirms) */
- baseY:4.2,
+ get baseY(){return 4.2+stadiumUp();},
  /** Concept B: about 165 x 205 m outside */
  footprint:{halfX:S2_STADIUM.bowlW/2,halfZ:S2_STADIUM.bowlL/2},
  pitch:{w:63,l:100},

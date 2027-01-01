@@ -71,7 +71,7 @@ if(arg('check')){
   const b=read('scripts/bake-island.cjs'),w=read('scripts/bake-island-build.cjs');
   assert.match(b,/if\(S2BAKE\)require\('\.\/bake-s2-jail\.cjs'\)\.install\(path\.join\(base,'public\/island'\),look\)/);
   assert.match(b,/if\(stableOn&&!S2BAKE\)S\.pruneShared\(root\)/);
-  assert.match(b,/d\.startsWith\(look\+\(S2BAKE\?'s2':''\)\+'-'\)/);
+  assert.match(b,/d\.startsWith\(look\+S2TAG\+'-'\)/);
   assert.ok(b.indexOf("require('./bake-s2-jail.cjs')")<b.indexOf('P.writePacks('),'jail before the first write');
   assert.match(w,/STADIUM2 BAKE CHANGED THE DEFAULT BAKE/);assert.match(w,/if\(process\.env\.FI_BAKE_S2!=='1'\)return;/);});
  const plain=(p,ctx={})=>{const m={exports:{}};const c={module:m,exports:m.exports,URLSearchParams,Math,Map,Set,WeakMap,Promise,TextDecoder,Uint8Array,ArrayBuffer,setTimeout,clearTimeout,AbortController,Error,JSON,require:()=>({}),...ctx};c.globalThis=c;

@@ -20,7 +20,7 @@ async function sandbox(search,hooks={}){
  const ctx=new Proxy({measureText:t=>({width:t.length*20}),createLinearGradient:()=>gradient,createRadialGradient:()=>gradient},{get:(o,k)=>o[k]??(()=>{})});
  const localStorage={getItem:k=>storage.get(k)??null,setItem:(k,v)=>storage.set(k,String(v)),removeItem:k=>storage.delete(k)};
  const win=search===null?{addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})}:{location:{search},addEventListener(){},removeEventListener(){},dispatchEvent(){},matchMedia:()=>({matches:false})};
- const context=vm.createContext({process:{env:{}}/* town-bake: modules Town loads after the world (scripts/bake-town.cjs) read process.env */,console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
+ const context=vm.createContext({atob,process:{env:{}}/* town-bake: modules Town loads after the world (scripts/bake-town.cjs) read process.env */,console,Math:M,Set,Map,WeakMap,Date,JSON,Promise,queueMicrotask,performance,structuredClone,Float32Array,Uint8Array,Uint16Array,Uint32Array,Int32Array,Int16Array,Int8Array,Array,Object,Number,String,Error,Symbol,URLSearchParams,
   window:win,CustomEvent:class{constructor(t,o){this.type=t;this.detail=o&&o.detail;}},Event:class{constructor(t){this.type=t;}},navigator:{locks:{request:(_k,fn)=>Promise.resolve().then(fn)}},crypto:{randomUUID:()=>'id-'+M.random().toString(36).slice(2)},localStorage,document:{createElement:()=>{const c={width:0,height:0,getContext:()=>ctx};if(hooks.decoders){/* snap-load: the snapshot bake records each canvas's creation order and its fills (rect / text, with the fill style and font at the call) for the device's standalone sign drawer; reads go to the same shared stub, so nothing a builder measures changes */c.__seq=canvasSeq++;c.__ops=[];const rec=new Proxy(ctx,{get:(o,k)=>k==='fillText'?(t,...a)=>{c.__ops.push(['text',String(t),o.fillStyle,o.font,...a]);}:k==='fillRect'?(...a)=>{c.__ops.push(['rect',o.fillStyle,...a]);}:o[k],set:(o,k,v)=>{o[k]=v;return true;}});c.getContext=()=>rec;}return c;}}});
  context.__fiBakeKeepStray=true;/* SEO-REL-21: the bake's chunk meta comes from the uncut island (islandPacksThree.ts strayCutMerged) */
  if(hooks.decoders)Object.assign(context,{TextDecoder,TextEncoder});// snap oracle: islandPacks.ts decodePack in this realm (only lib/town/islandPacks.ts / prebuiltIsland.ts read it)
@@ -33,7 +33,7 @@ async function sandbox(search,hooks={}){
   vm.runInContext('(function(exports,module,require){'+code+'\n})',context,{filename:file})(mod.exports,mod,r);cache.set(file,mod.exports);if(hooks.onModule)hooks.onModule(file,mod.exports);return mod.exports;}
  // lag_stadium2 (Dec 10 2026, stadium-land): a switch-on search hands the west extension's numbers over before any island module loads
  // (components/root/gameLoader.ts does it on the page). Switch off: nothing is loaded and the realm is as before.
- if(load('lib/town/stadium2Gate.ts').stadium2On(search??'')){context.__fiStadium2Land=load('lib/town/stadium2Land.ts');load('lib/town/stadium2Lazy.ts').setStadium2Mod(load('lib/town/stadium2/mount.ts'));}/* stadium-join: S1's bowl chunk in too (s2Cut: the old bowl is not baked) */
+ if(load('lib/town/stadium2Gate.ts').stadium2On(search??'')){context.__fiStadium2Land=load('lib/town/stadium2Land.ts');(context.__fiBakeNoPlants=process.env.FI_SHORE==='1',require('./shore-hand.cjs')(load,search));/* ?shore=1 only */load('lib/town/stadium2Lazy.ts').setStadium2Mod(load('lib/town/stadium2/mount.ts'));}/* stadium-join: S1's bowl chunk in too (s2Cut: the old bowl is not baked) */
  return load;}
 /** search: '?look=comic' etc.; null = a window without location (tests/comic-inert.cjs's shipped island). */
 async function bakeWorld(search='?look=comic',opts={}){
@@ -54,7 +54,7 @@ async function bakeWorld(search='?look=comic',opts={}){
  // Chrome's correctly rounded Math while the island builds (scripts/crMath.cjs, lane "exact"): the data must come from the island the packs hold
  scene=new T.Scene();let world;try{world=load('lib/town/world.ts').buildTown(scene);}finally{unMath();}const buildMs=Date.now()-t0;
  TR.createTrainRunning=origTR;lb.beacon=orig;if(opts.snap)opts.snap.end(world,scene);
- const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith(PM.CHUNK_PREFIX))chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
+ const chunks=[];scene.traverse(o=>{if(o.isMesh&&o.name.startsWith(PM.CHUNK_PREFIX)&&(process.env.FI_SHORE!=='1'||o.userData.mergeIndex!==undefined)/* the shore's own meshes are made on the page */)chunks.push(o);});chunks.sort((a,b)=>a.userData.mergeIndex-b.userData.mergeIndex);
  const keyCtx={order:PM.chunkMaterialOrder(chunks)};
  // lamp positions: the merge keeps them in a closure; read them back (prebuiltMeta.probeLampSpots) with lampNear2 replaced
  const origR2=LP.lampNear2;let r2=0;const setR2=v=>{r2=v;LP.lampNear2=()=>r2;};const spots=new Map();
