@@ -76,7 +76,11 @@ export const FISH_GOODS:Good[]=FISH.map(f=>({id:f.id,kind:'fish',name:f.name,plu
 import {SELLABLE_FINDS} from '../beachcombing';
 export const BEACH_GOODS:Good[]=SELLABLE_FINDS.map(f=>({id:f.id,kind:'beach',name:f.name,plural:f.plural,price:f.value,rarity:f.rarity,color:f.color,lesson:f.football}));
 
-export const GOODS:Good[]=[...PRODUCE_GOODS,...FISH_GOODS,...BEACH_GOODS];
+// --- Dug out of the sand (Jan 1 2027, lib/town/digging/digFinds.ts): things, sold as beach finds. The gold coin is money, never a good.
+import {DIG_BASKET} from '../digging/digFinds';
+export const DIG_GOODS:Good[]=DIG_BASKET.map(f=>({id:f.id,kind:'beach',name:f.name,plural:f.plural,price:f.value,rarity:f.rarity,color:f.color,lesson:f.football}));
+
+export const GOODS:Good[]=[...PRODUCE_GOODS,...FISH_GOODS,...BEACH_GOODS,...DIG_GOODS];
 export const goodById=(id:string)=>GOODS.find(g=>g.id===id);
 export const isGood=(id:unknown):id is string=>typeof id==='string'&&GOODS.some(g=>g.id===id);
 /** Rare and legendary catches and finds keep their full price however many were sold today (lib/economy.ts ladder). */

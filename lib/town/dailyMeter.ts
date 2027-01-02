@@ -17,7 +17,7 @@ export type TrainingTier='full'|'half'|'tip';
 /** Arcade machines whose payouts count as training (every arcade game, puzzles included). */
 export const TRAINING_GAMES:readonly string[]=['runner','pinball','tennis','live','puzzle'];
 /** Island wallet runs that count as training: job shifts, market sales, card trade-ins, Summit Kick rounds. */
-const TRAINING_ISLAND_RUN=/^(island-job:|market:|market-sale:|card-trade:|summit-kick:|dive:)/;// summit-kick: the Summit Kick rounds (lib/town/summitKick.ts); dive: a diving spot's treasure (lib/town/water/diveSession.ts diveRunId, once ever; NOT its Explore ball, see DIVE_BALL_RUN)
+const TRAINING_ISLAND_RUN=/^(island-job:|market:|market-sale:|card-trade:|summit-kick:|dive:|dig:)/;// dig: a gold coin out of the sand (lib/town/digging/digRules.ts digRunId); summit-kick: the Summit Kick rounds (lib/town/summitKick.ts); dive: a diving spot's treasure (lib/town/water/diveSession.ts diveRunId, once ever; NOT its Explore ball, see DIVE_BALL_RUN)
 /** Whether a wallet run is repeatable training (metered) rather than a one-off grant or a learning reward. */
 /** A reef zone's Explore ball (`dive:<zone>:hidden-ball`, lib/town/water/diveBalls.ts DIVE_BALL_FIND) is a football-tip find, i.e.
  *  learning: never metered (audit Nov 10 2026). Same run id as before, so a ball already paid is never paid again. */

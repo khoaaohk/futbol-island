@@ -76,7 +76,7 @@ export function* buildSeasideCafe__steps(t:CafeTools):Generator<unknown,CafeBuil
  for(const s of CAFE_STEPS){if(paceDue())yield;skip(box(s.w,s.height,s.d,'#c4bdb0',s.x,s.height/2,s.z));skip(box(s.w+.02,.03,s.d+.02,'#d6d0c3',s.x,s.height+.015,s.z));}if(paceDue())yield;
  const pot=(x:number,y:number,z:number,c:string,i:number)=>prop('bush',()=>{skip(cylinder(.2,.32,POT,x,y+.16,z));const b=skip(put(new T.IcosahedronGeometry(.27,0),LEAF,x,y+.43,z));b.scale.y=.75;
   for(let k=0;k<3;k++){const a=k*2.1+i;skip(put(new T.IcosahedronGeometry(.08,0),c,x+Math.cos(a)*.18,y+.55,z+Math.sin(a)*.18));}});if(paceDue())yield;
- if(!comic)[[698.4,0,-94.25],[698.4,0,-89.25],[699.3,.47,-94.1],[699.3,.47,-89.4],[700.5,F,-95],[700.5,F,-88.55],[713.3,F,-88.55],[718.5,F,-95.95]].forEach(([x,y,z],i)=>pot(x,y,z,i%2?PINK:RED,i));if(paceDue())yield;
+ if(!comic)[[700.5,F,-95],[700.5,F,-88.55],[713.3,F,-88.55],[718.5,F,-95.95]].forEach(([x,y,z],i)=>pot(x,y,z,i%2?PINK:RED,i));if(paceDue())yield;
  // ---- The ground floor: timber walls, big warm windows, the door, trims.
  box(C.w,C.wallH,C.d,WOOD,C.x,F+C.wallH/2,C.z);if(paceDue())yield;
  for(const x of [x0+.12,x1-.12])for(const z of [zf-.12,zb+.12])box(.26,C.wallH,.26,WOOD_D,x,F+C.wallH/2,z);if(paceDue())yield;

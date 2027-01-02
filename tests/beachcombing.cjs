@@ -40,7 +40,7 @@ for(const f of F)assert.equal(G.isGood(f.id),f.care==='sell',`${f.id} ${f.care==
 assert(/empty/i.test(B.beachFindById('sand-dollar').fact)&&/leave/i.test(B.beachFindById('sand-dollar').fact),'the sand dollar: only the empty white ones');
 // Prices come from the table only, and sit just under fish of the same rarity (less effort than a catch).
 const fishPrice=r=>FISH.filter(x=>x.rarity===r).map(x=>x.price);
-for(const g of G.GOODS.filter(g=>g.kind==='beach')){const f=B.beachFindById(g.id);assert.equal(g.price,f.value,`${g.id}: the good's price IS BEACH_FINDS.value`);
+for(const g of G.BEACH_GOODS){const f=B.beachFindById(g.id);assert.equal(g.price,f.value,`${g.id}: the good's price IS BEACH_FINDS.value`);
  assert(f.value<=Math.max(...fishPrice(f.rarity)),`${g.id}: no more than a ${f.rarity} fish`);assert.equal(P.pocketCategory(g),'beach');}
 for(const f of ['lib/graphics/beachFinds.ts','components/BeachcombHud.tsx','components/Shellbook.tsx','components/MarketStand.tsx'].map(p=>fs.readFileSync(path.join(base,p),'utf8')))
  assert(!/(?<![.\w])value\s*:\s*\d/.test(f),'no beach value hard-coded outside the table');

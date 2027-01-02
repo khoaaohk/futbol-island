@@ -11,10 +11,11 @@ import {SUMMIT_NAME,SUMMIT_SHORE} from '@/lib/town/summitIsle';
 import {EAST_PIER,JETTY_PATH} from '@/lib/town/eastPier';
 import {onLand} from '@/lib/town/landmass';
 import {QUIET,quietMark} from '@/lib/town/mapSheet';
-import {DIVES,HOME_ANCHORS,ROUND,seaLayout,SIZE,WEST_PLACES,type Name,type SeaData,type SeaLayout} from '@/lib/town/seaMarks';
+import {cave,caveSeen} from '@/lib/cave/gate';
+import {DIVES,HOME_ANCHORS,ROUND,seaLayout,SIZE,CAVE_PLACE,WEST_PLACES,type Name,type SeaData,type SeaLayout} from '@/lib/town/seaMarks';
 let data:SeaData|null=null;
 /** Every coast once, from the world's own outlines. */
-export const seaData=():SeaData=>data??=(()=>{const C=cove(),W=C?.WEST,places=W?WEST_PLACES:[];
+export const seaData=():SeaData=>data??=(()=>{const C=cove(),W=C?.WEST,places=W?cave()&&caveSeen()?[...WEST_PLACES,CAVE_PLACE]:WEST_PLACES:[];
  return {home:'Futbol Island',dives:DIVES,places,anchors:[...HOME_ANCHORS,...places.filter(p=>p.id!=='nando'/* a house in the water, no shore */)],coasts:[{pts:C?.wholeCoast()??ISLAND_SHORE},...(W?.islands()??[]).map(pts=>({pts})),{pts:CAY_SHORE,name:CAY_NAME},{pts:SUMMIT_SHORE,name:SUMMIT_NAME},
   ...SANDBARS.map(s=>({pts:s.outline,name:s.name})),{pts:JETTY_PATH.filter((p,i)=>p.x>=EAST_PIER.wallX&&(i%6===0||i===JETTY_PATH.length-1)),open:true,name:'East Jetty'}]};})();
 const STEP=3;

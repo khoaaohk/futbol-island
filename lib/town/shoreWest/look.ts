@@ -1,5 +1,6 @@
 // The west cliffs as one sees them: one mesh in the cove's own ground program (shoreHills/skinMaterial.ts); its words get one more branch, for rock. The layers of the stone are worked out
 // for each pixel along the same beds the shape steps back by (scripts/west/shape.cjs `beds`), so a ledge and its shadow line lie together and no triangle is spent on them. No picture, no material more.
+import {cave} from '../../cave/gate';
 import type * as THREE from 'three';
 import {DataTexture,Vector4} from 'three';
 import type {Part} from '../coveParts';
@@ -109,7 +110,7 @@ export type Dressed={mesh:THREE.Mesh;/** where a grown thing's corners are (prop
 export const SHADOW={faces:0};
 let near2:()=>number=()=>3600;
 export const setNear=(f:()=>number)=>{near2=f;};
-export function layWest(T:typeof THREE,mesh:THREE.Mesh,grown:readonly Grown[]=[]):Dressed{const L=westParts(),n0=L.reduce((a,p)=>a+p.shore.length,0),n=n0+grown.reduce((a,g)=>a+g.parts.reduce((b,p)=>b+p.n,0),0),pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),mix=new Float32Array(n*4),shore=new Float32Array(n).fill(9),uv=new Float32Array(n*2);
+export function layWest(T:typeof THREE,mesh:THREE.Mesh,grown:readonly Grown[]=[]):Dressed{const whole0=westParts(),L=cave()?.cut(whole0)??whole0/* ?cave=1: the arch is a hole */,n0=L.reduce((a,p)=>a+p.shore.length,0),n=n0+grown.reduce((a,g)=>a+g.parts.reduce((b,p)=>b+p.n,0),0),pos=new Float32Array(n*3),nor=new Float32Array(n*3),col=new Float32Array(n*3),mix=new Float32Array(n*4),shore=new Float32Array(n).fill(9),uv=new Float32Array(n*2);
  const phone=budgetPhone(),list:number[]=[],items:Item[]=[],cast:number[]=[],stretch=new Map<string,number[]>(),starts:{start:number;count:number}[][]=[];let at=0;
  const ball=(ix:readonly number[]|Uint32Array,o:number)=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const i of ix){const q=(i+o)*3;x0=Math.min(x0,pos[q]);x1=Math.max(x1,pos[q]);y0=Math.min(y0,pos[q+1]);y1=Math.max(y1,pos[q+1]);z0=Math.min(z0,pos[q+2]);z1=Math.max(z1,pos[q+2]);}return {x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2};};
  for(const p of L){const m=p.shore.length,P=p.pos;for(let i=0;i<m;i++)if(p.mix[i*4+3]<-.3)uv[(at+i)*2]=-STONE_OWN;pos.set(P,at*3);nor.set(p.nor,at*3);mix.set(p.mix,at*4);shore.set(p.shore,at);for(let i=0;i<m;i++)col.set(p.mix[i*4+3]<0?STONE:p.mix[i*4]>0?LAWN:SAND,(at+i)*3);

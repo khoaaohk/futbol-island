@@ -5,6 +5,7 @@
 import type * as THREE from 'three';
 import {westParts,type Part} from './mesh';
 import {footLine} from './index';
+import {cave} from '../../cave/gate';
 type V=[number,number,number];
 type Look={h:number;n:V;x:number;y:number;z:number;w:number;s:number};
 /** Metres between two cuts through the turf; the same far away; how far off the coarse form starts and how far off there is nothing; a cell that is drawn or not. */
@@ -107,7 +108,7 @@ export function brink():Brink{const pos:number[]=[],nor:number[]=[],mx:number[]=
    /* the grass at its foot */const F=b.foot;for(let i=0;i<F.length;i++){const a=F[i],o=F[(i+1)%F.length],L=Math.hypot(o[0]-a[0],o[2]-a[2]),open=h(260+i)<.22;if(open)continue;for(let k=0,m=Math.max(2,Math.round(L/.17));k<m;k++){const f=(k+.8*dice(seed+i,280+k))/m,X=mix(a[0],o[0],f),Z=mix(a[2],o[2],f),v=Math.hypot(X-x,Z-z)||1,ox=(X-x)/v,oz=(Z-z)/v,R0=.02+.26*dice(seed+i,300+k),bx=X+ox*R0,bz=Z+oz*R0,G=g(bx,bz);if(!G)continue;const tall=.17+.12*dice(seed+i,320+k),lean=.05+.16*dice(seed+i,340+k),wide=.06+.06*dice(seed+i,360+k),N=unit([G.n[0]+ox*.5,G.n[1],G.n[2]+oz*.5]),skew=.16*(dice(seed+i,380+k)-.5),M=(w:number)=>[2.2,6,.62,w],K=cell(x,z);
      const p0=corner([bx+oz*wide,G.h-.05,bz-ox*wide],N,M(.72)),p1=corner([bx-oz*wide,G.h-.05,bz+ox*wide],N,M(.72)),p2=corner([bx+G.n[0]*tall*.6+ox*lean+oz*skew,G.h+tall*(.4+.6*G.n[1]),bz+G.n[2]*tall*.6+oz*lean-ox*skew],N,M(1.3));face(K.near,p0,p1,p2,[ox,.6,oz]);}}});}
  /* fallen blocks at the feet of the faces, in groups: half in the rock, so nobody swims into them (index.ts swimWallAt keeps half a metre clear) */
- footLine(()=>1,2.1).forEach((f,i)=>{if(f.lies==='beach'||wave(f.along/9,f.body+90)<.64)return;const r=.55+1.0*dice(i,81)**1.5;stone(f.x-f.nx*(r*.62-.25),-.5,f.z-f.nz*(r*.62-.25),r,.25+r*(.25+.35*dice(i,82)),1.1,i+7000,rock(f.body*.7,true,[f.x-f.nx*(r*.62-.25),-.7,f.z-f.nz*(r*.62-.25)]));});
+ const arch=cave()?.plan.arch;footLine(()=>1,2.1).forEach((f,i)=>{if(f.lies==='beach'||wave(f.along/9,f.body+90)<.64)return;/* (?cave=1: none in the way in) */if(arch){const x=f.x-arch.x,z=f.z-arch.z;if(Math.abs(x*arch.ax+z*arch.az)<arch.half+1&&Math.abs(x*arch.ix+z*arch.iz)<7)return;}const r=.55+1.0*dice(i,81)**1.5;stone(f.x-f.nx*(r*.62-.25),-.5,f.z-f.nz*(r*.62-.25),r,.25+r*(.25+.35*dice(i,82)),1.1,i+7000,rock(f.body*.7,true,[f.x-f.nx*(r*.62-.25),-.7,f.z-f.nz*(r*.62-.25)]));});
  const at=Float32Array.from(pos);return {pos:at,nor:Float32Array.from(nor),mix:Float32Array.from(mx),shore:Float32Array.from(sh),metres,cells:[...cells.values()].filter(c=>c.near.length).map(c=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;for(const i of c.near){x0=Math.min(x0,at[i*3]);x1=Math.max(x1,at[i*3]);y0=Math.min(y0,at[i*3+1]);y1=Math.max(y1,at[i*3+1]);z0=Math.min(z0,at[i*3+2]);z1=Math.max(z1,at[i*3+2]);}return {...c,x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2};})};}
 /** The mesh: one draw, its list written anew when a cell comes into the picture or changes its form. Throws no shadow (the rock under it does). */
 export function layBrink(T:typeof THREE,material:THREE.Material):THREE.Mesh{const B=brink(),n=B.shore.length,g=new T.BufferGeometry(),put=(k:string,a:Float32Array,w:number)=>g.setAttribute(k,new T.BufferAttribute(a,w)),col=new Float32Array(n*3);for(let i=0;i<n;i++)col.set(B.mix[i*4+3]<0?[.40,.36,.30]:[.12,.20,.10],i*3);

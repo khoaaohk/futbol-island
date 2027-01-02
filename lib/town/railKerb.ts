@@ -1,5 +1,6 @@
 // In rowSlide.ts's chunk (not in the first load): Town reaches it through simulation.ts rowNow().
 import {TRACK,TRACK_DS,TrackKind,trackNearest} from './trainTrack';
+import {swimWall} from './landableDecks';
 import {trainLayout,trainWalkHeight,bridgeHeads,headRocks,KERB,DECK_HALF,HEAD_BACK,HEAD_SEAT,HEAD_HW} from './trainLayout';
 // ---- The deck's kerb (GROUND-CAM-3, Dec 23 2026; drawn by trainWorld.ts): one low beam along both edges of every sea deck and round each
 // bridge head's shoulders. It ALWAYS holds a walker and a ride that is on the deck (a jump goes over it). Before, the edge held or let go
@@ -15,6 +16,7 @@ function pastKerb(x:number,z:number,r:number){
  return d;}
 /** A step from `a` to `p` (moved in place) by a body on the deck at height y: held by the kerb. True = it was held. */
 export function kerbHold(a:{x:number;z:number},p:{x:number;z:number},y:number,r:number){
+ if(swimWall.k&&(swimWall.k(p.x,p.z)||swimWall.k(a.x,a.z)))return false;
  if(!trackNearest(p.x,p.z,3.6)&&!trackNearest(a.x,a.z,3.6))return false;
  const top=trainWalkHeight(a.x,a.z,y),from=pastKerb(a.x,a.z,r);if(!top||y<top-.5||y>top+.15||from>r)return false;
  const ok=Math.max(0,from);let held=false;for(let n=0;n<3;n++){const d=pastKerb(p.x,p.z,r);if(d===Infinity||d<=ok+1e-4)break;p.x+=KP.x*(d-ok);p.z+=KP.z*(d-ok);held=true;}

@@ -3,12 +3,12 @@
  * `about` and `story` are true, every line was read at the source that stands behind it. `play` is ours: what you can copy from this animal on the
  * pitch, a comparison and shown as one. For children from seven: short words, short sentences, no links, no long dashes.
  */
-import type {SeaId} from './seaIds';
+import {MORE,type SeaId} from './seaIds';
 /** [the words, whose they are (shown), where they were read (kept here, never shown)]. */
 export type Fact=readonly [text:string,credit:string,url:string];
 export type SeaPage={/** The animal. */about:readonly Fact[];/** Football: a true story and its headline. */title:string;/** What the animal has to do with it, where the story does not say so itself (our own words: a comparison). */like?:string;story:readonly Fact[];/** The story in 14 letters, for the card. */key:string;/** On the pitch. */play:string};
 const wiki=(page:string)=>['Wikipedia','https://en.wikipedia.org/wiki/'+page] as const;
-export const PAGES:Readonly<Record<SeaId,SeaPage>>={
+export const PAGES:Readonly<Record<SeaId,SeaPage>>={...MORE?.pages,
  turtle:{about:[['Sea turtles breathe air, so they come up to the top again and again. A green turtle eats mostly seagrass and algae. Mothers lay their eggs near the beach where they hatched.','NOAA Fisheries','https://www.fisheries.noaa.gov/species/green-turtle']],
   title:'The Terrapins',key:'Terrapins',story:[['A terrapin is a kind of turtle, and it is the mascot of the University of Maryland in the USA.',...wiki('Testudo_(mascot)')],['So its men’s football team is called the Terrapins. They were college champions in 2005, 2008 and 2018.',...wiki('Maryland_Terrapins_men%27s_soccer')]],
   play:'Save your strength. Jog while the ball is far away, and sprint when it counts.'},
@@ -179,7 +179,8 @@ export const PARTS:readonly Part[]=[
  {tab:'Blue',name:'Open blue',look:'Far out, where the water is wide. Take your time and look all round you.',ids:['sunfish','hammerhead','dolphin','sailfish','tuna','flying-fish','tiger-shark','orca','manta','whale-shark','humpback'],
   title:'The band on the arm',key:'The captain',story:[['Each team must have a captain on the pitch. You know the captain by the band round the arm. That is written in Law 3.',...LAW3]],play:'Everybody can help like a captain. Say something kind to a teammate after a mistake.'},
  {tab:'Deep',name:'Dark deep',look:'Swim down to where it gets dark. Some of them glow.',ids:['jelly','nautilus','lanternfish','angler','dumbo','giant-squid','oarfish'],
-  title:'Seven are enough',key:'Seven players',story:[['A match can only start when both teams have at least seven players. If one team has fewer than that, the game cannot go on. That is Law 3.',...LAW3]],play:'Not enough friends for a big match? Play on a small pitch, and everybody gets the ball more often.'}];
+  title:'Seven are enough',key:'Seven players',story:[['A match can only start when both teams have at least seven players. If one team has fewer than that, the game cannot go on. That is Law 3.',...LAW3]],play:'Not enough friends for a big match? Play on a small pitch, and everybody gets the ball more often.'},
+ ...(MORE?[MORE.part]:[])];
 /** Whose facts these are, each name once, for the line under a text. */
 export const credits=(facts:readonly Fact[])=>[...new Set(facts.map(f=>f[1]))].join(' and ');
 export const words=(facts:readonly Fact[])=>facts.map(f=>f[0]).join(' ');

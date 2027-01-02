@@ -26,6 +26,12 @@ ok('pocket bridges in Node: synchronous, the same rows as in the file',()=>{
  new Function('module','exports',ts.transpileModule(read('lib/town/pocketBridges.data.ts'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText)(m,m.exports);
  const rows=m.exports.POCKET_BRIDGES.length;assert(rows>300&&rows<900,rows+' rows');
 });
+ok('the shop\'s jersey painter and the store\'s ball stay out of the first load: the island takes only the lettering and the saved best (Jan 1 2027)',()=>{
+ assert.match(read('lib/graphics/backNameTexture.ts'),/from '\.\.\/shop\/jerseyType';/);assert.doesNotMatch(read('lib/shop/jerseyType.ts'),/from '(?!\.\/jersey')/);
+ assert.deepEqual(staticImporters(/from '[^']*\/jerseyPaint'/).sort(),['components/shop/JerseyStudio.tsx','components/shop/jerseyScene.ts','lib/shop/jerseyShape.ts','lib/town/stadium2/itemArt.ts']);
+ assert.match(read('components/Town.tsx'),/from '@\/lib\/konbini\/konbiniBallRecord';/);assert.doesNotMatch(read('lib/konbini/konbiniBallRecord.ts'),/^import/m);
+ assert.deepEqual(staticImporters(/from '[^']*\/konbiniBall'/).sort(),['components/KonbiniRoom.tsx','lib/konbini/konbiniScene.ts']);
+});
 ok('arrivePrep (lag_stadpre / beachpre / stationpre, DARK) is reached only through arriveLazy.ts, loaded with a switch on',()=>{
  assert.deepEqual(staticImporters(/from '[^']*\/arrivePrep'/),[]);
  const a=read('lib/town/arriveLazy.ts');assert.match(a,/if\(typeof window!=='undefined'&&arriveSwitchOn\(\)\)import\('\.\/arrivePrep'\)/);

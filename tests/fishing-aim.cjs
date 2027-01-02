@@ -114,7 +114,7 @@ ok(aim.hotAt([],0,0,0)===0,'no hotspots, no boost');
 
 // ---- 8. The world wiring: aim input from the HUD, the landing picked at the cast, the hint, the counters.
 {const world=fs.readFileSync(path.join(ROOT,'lib/town/fishing/fishingWorld.ts'),'utf8'),host=fs.readFileSync(path.join(ROOT,'components/FishingHost.tsx'),'utf8'),sess=fs.readFileSync(path.join(ROOT,'lib/town/fishing/fishingSession.ts'),'utf8');
- ok(/taps\.includes\('cast'\)\)landCast/.test(world)&&/quickCast\(area,Math\.random\)/.test(world)&&/api\.session\.mods=\{hot,spook\}/.test(world),'each cast lands where aimed (or a quick cast) and sets hot / spooked');
+ ok(/taps\.includes\('cast'\)\)landCast/.test(world)&&/quickCast\(area,Math\.random,free\?\.wet\)/.test(world)&&/api\.session\.mods=\{hot,spook\}/.test(world),'each cast lands where aimed (or a quick cast) and sets hot / spooked');
  ok(/castAimed\(\)/.test(host)&&/fishingSession\.aim\(ndc\(e\)\)/.test(host)&&/kind:'polar'/.test(host)&&/charge:k\.space/.test(host),'HUD: drag on the water, drag from Cast, arrows + hold Space');
  ok(/if\(held<200\)\{fishingSession\.aim\(null\);fishingSession\.tap\(\);\}/.test(host)&&/if\(!waiting\)fishingSession\.tap\(\)/.test(host),'a quick tap (Space or the Cast button) is a quick cast');
  ok(/READ_WATER_HINT/.test(sess)&&/SPOOKED_HINT/.test(sess)&&/HOTSPOT_HINT/.test(sess),'the hints are wired');

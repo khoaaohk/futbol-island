@@ -31,7 +31,7 @@ export const caySetSign=(x:number,z:number):1|-1=>CAY_MIRRORED_SETS.some(u=>Math
 /** benches3: Coral Cay sets moved a little (umbrella as built -> + dx, dz; the scatter passes keep the old footprint):
  *  S117 out from under the Island Line viaduct (a trestle post stood 1.5 m in front), S119 off the court scoreboard's back wall,
  *  S124 clear of the palm its mirrored pads would have stood on. */
-export const CAY_SET_NUDGE:readonly {x:number;z:number;dx:number;dz:number}[]=[{x:344,z:-218.5,dx:-1.5,dz:-2},{x:687,z:-198,dx:1.5,dz:0},{x:662.1979,z:-219.8287,dx:2.5,dz:0}];
+export const CAY_SET_NUDGE:readonly {x:number;z:number;dx:number;dz:number}[]=[{x:344,z:-218.5,dx:-1.5,dz:-2},{x:687,z:-198,dx:1.5,dz:0},{x:662.1979,z:-219.8287,dx:2.5,dz:0},/* Jan 1 2027: its left bed looked at a palm trunk three metres off */{x:709.2846,z:-196.7112,dx:1.5,dz:0}];
 export const caySetNudge=(x:number,z:number)=>CAY_SET_NUDGE.find(u=>Math.hypot(u.x-x,u.z-z)<.5)??{dx:0,dz:0};
 /** Every Coral Cay lounger set as built (umbrella x, z after any nudge; s = its sign): tests/seat-view.cjs. */
 export const CAY_SET_SEATS:{x:number;z:number;s:1|-1}[]=[];

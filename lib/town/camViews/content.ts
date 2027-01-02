@@ -157,7 +157,7 @@ type Geo={boundingSphere:{center:V3;radius:number}|null;computeBoundingSphere?()
 export type Node={scale?:{x:number;y:number;z:number};matrixAutoUpdate?:boolean;name:string;visible:boolean;isMesh?:boolean;isInstancedMesh?:boolean;isLight?:boolean;isCamera?:boolean;isSprite?:boolean;geometry?:Geo;material?:unknown;
  children:Node[];parent:Node|null;matrixWorld:{elements:ArrayLike<number>};userData:Record<string,unknown>};
 /** Never content: the land / sea / sky / player / FX roots and the stadium bowl's own meshes (big anyway). */
-const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-foundation|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-(?!boost-ramps)|landing-dust|ball-|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed|match-|island-far)/;
+const KEEP=/^(sky-dome|surrounding-ocean|surrounding-ocean-far|curved-island-foundation|continuous-sandy-shore|main-character|player-|night-atmosphere|flight-trails|jetpack-|ride-(?!boost-ramps)|landing-dust|ball-|dig-marks$|island-boundary-feedback|hidden-player-pin|stadium2-|clear-water-window|swim-seabed|match-|island-far)/;
 /** CAM-FIX-6 (D; owner Dec 18: "the globe needs to be seen from far away"): LANDMARKS a player navigates by: never content (never hidden by
  *  the content distance, never in the far budget), like the bowl itself. A short allow-list of the exact roots their OWNERS make (not a
  *  name pattern), each a few draws: the World Globe's far hologram (stadium2/globe/globeFar.ts 's2-globe-far': 1 draw, 266 triangles;

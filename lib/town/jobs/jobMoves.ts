@@ -66,7 +66,9 @@ export const RIDE_WAIT_NOTE='Island jobs are on foot. Your rides wait until the 
 
 // ---------------- Poses ----------------
 /** Rig poses (lib/graphics/player.ts PlayerMotion.job). One-shots run for POSE_TIME seconds; held poses come every frame. */
-export type JobPoseKind='gpick'|'reachpick'|'headshake'|'carrybasket'|'tipbasket'|'firsttouch'|'pull'|'pop'|'slip'|'twist'|'nope'|'snip'|'pick'|'rake'|'stuff'|'toss'|'scoop'|'carryball'|'throwin'|'carrystack'|'place'|'push'|'mallet'|'drop'|'take'|'carrycard'|'control'|'flaghold'|'flagup'|'flagdown'|'kneel'|'treeshake'|'treekick'|'netswing'|'netcatch'|'netcarry'|'netsneak'|'netshow'|'jarcarry'|'jarsneak'|'jarcup'|'jarcatch'|'jarshow'|'cheer';
+export type JobPoseKind='gpick'|'reachpick'|'headshake'|'carrybasket'|'tipbasket'|'firsttouch'|'pull'|'pop'|'slip'|'twist'|'nope'|'snip'|'pick'|'rake'|'stuff'|'toss'|'scoop'|'carryball'|'throwin'|'carrystack'|'place'|'push'|'mallet'|'drop'|'take'|'carrycard'|'control'|'flaghold'|'flagup'|'flagdown'|'kneel'|'treeshake'|'treekick'|'netswing'|'netcatch'|'netcarry'|'netsneak'|'netshow'|'jarcarry'|'jarsneak'|'jarcup'|'jarcatch'|'jarshow'|'cheer'|DigPose;
+/** The shovel (lib/town/digging/digPose.ts, loaded with it): their times and keyframes are added by addPose / addPoseKeys. */
+export type DigPose='dig'|'digshort'|'digshow'|'digdone'|'digcarry';
 /** Poses that move only the arms, torso and head: the legs keep walking, dribbling or juggling. */
 export const UPPER_POSES=new Set<JobPoseKind>(['netcarry','netsneak','jarcarry','jarsneak','carrybasket','carryball','carrystack','carrycard','push','flaghold','firsttouch']);
 /** `upper`: only the arms, torso and head (the legs keep walking). */
@@ -130,6 +132,8 @@ export function heldPose(r:JobRun|null,clock:number,sinceStroke:number):JobPose|
 export const HANDS_POSES=new Set<JobPoseKind>(['gpick','reachpick','tipbasket','pull','pop','slip','twist','nope','snip','pick','rake','stuff','toss','scoop','throwin','place','mallet','drop','take','kneel','treeshake','treekick','netswing','jarcup','netcatch','jarcatch']);
 /** Poses that hold the player still (they end quickly, or when the button is released). */
 const STILL_POSES=new Set<JobPoseKind>(['cheer','gpick','reachpick','headshake','tipbasket','pull','pop','slip','twist','nope','snip','pick','rake','stuff','toss','scoop','throwin','place','mallet','drop','take','kneel','flagup','flagdown','treeshake','treekick','netswing','jarcup','netcatch','jarcatch']);
+/** A pose that comes with a lazy chunk: how long it lasts; it holds the player still and sets the ball down. */
+export function addPose(kind:JobPoseKind,seconds:number){POSE_TIME[kind]=seconds;STILL_POSES.add(kind);HANDS_POSES.add(kind);}
 /** How close to its target the character steps for a pose (metres, target centre to feet). */
 const STAND_OFF:Partial<Record<JobPoseKind,number>>={gpick:1,reachpick:.55,headshake:1.1,tipbasket:.85,kneel:.6,rake:1.05,pull:.62,twist:.55,nope:.55,snip:.6,scoop:.55,place:.5,mallet:.75,drop:.8,take:.8,stuff:.6,toss:1.1,treeshake:.9};
 
@@ -212,7 +216,7 @@ export function createJobMoves(){
    if(k.phase==='control'){const u=Math.min(1,k.phaseAge/TREE_KICK.control);out.pose={kind:'control',progress:.5+u*.5};out.ball={x:feet.x,y:gy(feet),z:feet.z};if(u>=1){kick=null;out.caught=true;out.still=false;}}
    return out;}
   if(pose&&pose.lead>0){// stepping up to the trunk: the legs walk (the host moves the root), the hands set the ball down on arrival
-   pose.lead-=dt;out.still=true;out.free=true;if(pose.target)out.facing=yawTo(p,pose.target);out.stand=pose.stand;
+   pose.lead-=dt;out.still=true;out.free=true;if(held?.upper)out.pose=held;/* the shovel stays in the hands on the way to the mark */if(pose.target)out.facing=yawTo(p,pose.target);out.stand=pose.stand;
    if(pose.lead<=0&&HANDS_POSES.has(pose.kind))parkBall(p,floor,null);}
   else if(pose){pose.age+=dt;const k=Math.min(1,pose.age/pose.dur);out.pose={kind:pose.kind,progress:k,...(pose.basket?{basket:true}:{})};out.still=STILL_POSES.has(pose.kind);
    if(pose.target){out.facing=yawTo(p,pose.target);out.stand=pose.stand??standFor(pose.kind,p,pose.target);}
@@ -234,6 +238,8 @@ export function createJobMoves(){
   *  (the last toss, basket tip, throw-in, cone, hammer blow or snack drop) plays to its end instead of being cut off. */
  function end(){kick=null;park=null;if(pose&&POSE_TIME[pose.kind]===undefined){pose=null;if(queued){pose={kind:queued.kind,age:0,dur:queued.dur,target:null,basket:false,lead:0,stand:null,lean:0};queued=null;}}}
  return {start,startKick,update,reset,end,parkBall,
-  get busy(){return !!kick||!!pose&&STILL_POSES.has(pose.kind);},get kicking(){return !!kick;},get parked(){return !!park;},get posing(){return pose?.kind??null;}};
+  get busy(){return !!kick||!!pose&&STILL_POSES.has(pose.kind);},get kicking(){return !!kick;},get parked(){return !!park;},get posing(){return pose?.kind??null;},
+  /** The one-shot that plays and how far it is (0..1; 0 while stepping up to it): what a runtime with its own things in the hands follows. */
+  get now():{kind:JobPoseKind;k:number}|null{return pose?{kind:pose.kind,k:pose.lead>0?0:Math.min(1,pose.age/pose.dur)}:null;}};
 }
 export type JobMoves=ReturnType<typeof createJobMoves>;

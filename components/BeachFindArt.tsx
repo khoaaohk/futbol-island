@@ -3,9 +3,10 @@
  * as the 3D finds (lib/graphics/beachFinds.ts). `hidden`: a soft silhouette for a find not discovered yet.
  */
 import type {BeachFind} from '@/lib/town/beachcombing';
+import type {DigShape} from '@/lib/town/digging/digFinds';
 
 const INK='#3d4a3f';
-export default function BeachFindArt({find,size=48,hidden=false}:{find:Pick<BeachFind,'shape'|'color'|'name'>;size?:number;hidden?:boolean}){
+export default function BeachFindArt({find,size=48,hidden=false}:{find:{shape:BeachFind['shape']|DigShape;color:string;name:string};size?:number;hidden?:boolean}){
  const c=hidden?'#cfc4a4':find.color,l=hidden?'#ddd3b6':'#fff3dd',s=hidden?'#bdb293':INK,sw=2.5;
  let art;
  switch(find.shape){
@@ -21,6 +22,17 @@ export default function BeachFindArt({find,size=48,hidden=false}:{find:Pick<Beac
   case 'starfish':art=<path d="M32 8l6 16 17 1-13 11 5 17-15-10-15 10 5-17-13-11 17-1Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/>;break;
   case 'conch':art=<><path d="M8 34 46 14c8 6 10 18 4 26-8 10-26 12-42-6Z" fill={hidden?c:'#f0d2b4'} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M24 36c8-2 18 0 24 6-8 6-20 6-24-6Z" fill={c} stroke={s} strokeWidth="2"/>{[30,38,44].map((x,k)=><path key={x} d={`M${x} ${20-k*2}l2-6`} stroke={s} strokeWidth="2.5" strokeLinecap="round"/>)}</>;break;
   case 'urchin':art=<><circle cx="32" cy="36" r="13" fill={c} stroke={s} strokeWidth={sw}/>{Array.from({length:12},(_,k)=>{const a=k/12*Math.PI*2;return <path key={k} d={`M${32+Math.cos(a)*12} ${36+Math.sin(a)*12}L${32+Math.cos(a)*24} ${36+Math.sin(a)*24}`} stroke={hidden?s:'#6b4482'} strokeWidth="2.5" strokeLinecap="round"/>;})}</>;break;
+  // Dug out of the sand (Jan 1 2027, lib/town/digging/digFinds.ts)
+  case 'bottle':art=<><path d="M26 8h12v10c0 5 8 7 8 15v19c0 4-2 6-6 6H24c-4 0-6-2-6-6V33c0-8 8-10 8-15Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M26 7h12v6H26Z" fill={hidden?l:'#b98a55'} stroke={s} strokeWidth="2"/><path d="M19 36h26v12H19Z" fill={l} stroke={s} strokeWidth="2"/></>;break;
+  case 'key':art=<><circle cx="20" cy="22" r="10" fill="none" stroke={s} strokeWidth="11"/><circle cx="20" cy="22" r="10" fill="none" stroke={c} strokeWidth="6"/><path d="M28 30 52 54M42 44l7-7M48 50l6-6" stroke={s} strokeWidth="10" strokeLinecap="round"/><path d="M28 30 52 54M42 44l7-7M48 50l6-6" stroke={c} strokeWidth="5" strokeLinecap="round"/></>;break;
+  case 'spade':art=<><path d="M32 12v22" stroke={s} strokeWidth="9" strokeLinecap="round"/><path d="M32 12v22M25 10h14" stroke={hidden?l:'#f6d257'} strokeWidth="5" strokeLinecap="round"/><path d="M20 32h24v12c0 8-7 14-12 16-5-2-12-8-12-16Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/></>;break;
+  case 'stud':art=<><path d="M22 14h20l4 26H18Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M12 40h40v8H12Z" fill={hidden?c:'#b9c1c5'} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M28 48h8v9h-8Z" fill={c} stroke={s} strokeWidth="2"/><path d="M27 19l-2 15" stroke={l} strokeWidth="3" strokeLinecap="round"/></>;break;
+  case 'whistle':art=<><path d="M24 20h32v11H42c2 14-4 23-15 23a16 16 0 0 1-3-34Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><circle cx="26" cy="38" r="6" fill={l} stroke={s} strokeWidth="2"/><path d="M38 20v7" stroke={s} strokeWidth="4"/><circle cx="12" cy="20" r="5" fill="none" stroke={s} strokeWidth={sw}/></>;break;
+  case 'badge':art=<><path d="M32 8 52 15v17c0 12-9 19-20 24-11-5-20-12-20-24V15Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M39 25a10 10 0 1 0 0 14" fill="none" stroke={l} strokeWidth="5" strokeLinecap="round"/></>;break;
+  case 'silver':case 'gold':art=<><circle cx="32" cy="33" r="22" fill={c} stroke={s} strokeWidth={sw}/><circle cx="32" cy="33" r="15" fill={l} opacity=".6"/><path d="M32 23l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1Z" fill={c} stroke={s} strokeWidth="1.5" strokeLinejoin="round"/></>;break;
+  case 'medal':art=<><path d="M20 6h10l4 20H26Z" fill={hidden?l:'#c0453c'} stroke={s} strokeWidth="2"/><path d="M44 6H34l-4 20h8Z" fill={l} stroke={s} strokeWidth="2"/><circle cx="32" cy="42" r="16" fill={c} stroke={s} strokeWidth={sw}/><circle cx="32" cy="42" r="9" fill={l} opacity=".55"/></>;break;
+  case 'compass':art=<><circle cx="32" cy="10" r="5" fill="none" stroke={s} strokeWidth={sw}/><circle cx="32" cy="36" r="21" fill={c} stroke={s} strokeWidth={sw}/><circle cx="32" cy="36" r="15" fill={l}/><path d="M42 25 35 39l-6-6Z" fill={hidden?c:'#d2443a'}/><path d="M22 47l7-14 6 6Z" fill={hidden?s:'#3c5a74'}/></>;break;
+  case 'trophy':art=<><path d="M18 14H8c0 10 4 16 13 17M46 14h10c0 10-4 16-13 17" fill="none" stroke={s} strokeWidth="4"/><path d="M17 10h30c0 18-4 28-15 28S17 28 17 10Z" fill={c} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M29 38h6v9h-6Z" fill={c} stroke={s} strokeWidth="2"/><path d="M21 47h22v9H21Z" fill={hidden?c:'#2f6b50'} stroke={s} strokeWidth={sw} strokeLinejoin="round"/><path d="M23 15c0 8 1 12 4 16" stroke={l} strokeWidth="3" fill="none" strokeLinecap="round"/></>;break;
  }
  return <svg viewBox="0 0 64 64" width={size} height={size} role="img" aria-label={hidden?'Not found yet':find.name}>{art}</svg>;
 }

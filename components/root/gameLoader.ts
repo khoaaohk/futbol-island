@@ -1,4 +1,5 @@
 'use client';
+import {caveWanted} from '@/lib/cave/gate';
 import {coveWanted,setCove} from '@/lib/town/shoreHills/gate';import {setShore,shoreWanted} from '@/lib/town/shoreAll/gate';
 import {seaMatchWanted,setSeaMatch} from '@/lib/graphics/seaMatchGate';
 import {prebuiltWanted,lineKnown} from '@/lib/prebuiltPath';
@@ -69,7 +70,7 @@ function loadOnce(idle:boolean):Promise<GameModule>{
   /* stadium-merge2 (first-load JS): the ONE stadium entry: a cheap URL test, then the lazy land chunk decides everything (stadium2Land.s2Enter: the exact switch, the switch-on bake, the bowl's chunk) BEFORE the island's modules evaluate; switch off = nothing fetched */
   const math1=!/[?&](lag_stadium2|lag)=0(&|$)/.test(location.search)?(math0??Promise.resolve()).then(()=>import('@/lib/town/stadium2Land')).then(m=>lineKnown(chunksIn()).then(()=>m.s2Enter(m,beacon,prebuiltWanted))):math0;
   /* ?cove=1 (Dec 30 2026): the south cove's rising shore, handed over before the island's modules read their coast; switch off = not fetched */
-  const mathC=coveWanted(location.search)?(math1??Promise.resolve()).then(()=>import('@/lib/town/shoreHills')).then<unknown>(m=>shoreWanted(location.search)?Promise.all([import('@/lib/town/shoreWest/join'),import('@/lib/town/shoreAll')]).then(([J,T])=>{setCove(J.withCliffs(m));setShore(T);return import('@/lib/town/coveHook');}):setCove(m)):math1;/* ?shore=1: the west cliffs, and the raised town known to the one height function before any list of things asks for its ground */
+  const mathC=coveWanted(location.search)?(math1??Promise.resolve()).then(()=>import('@/lib/town/shoreHills')).then<unknown>(m=>shoreWanted(location.search)?Promise.all([import('@/lib/town/shoreWest/join'),import('@/lib/town/shoreAll'),caveWanted(location.search)&&import('@/lib/cave/land')/* ?cave=1: the sea cave behind the cliff */]).then(([J,T,K])=>{const c=J.withCliffs(m);setCove(K?K.enterCave(c):c);setShore(T);return import('@/lib/town/coveHook');}):setCove(m)):math1;/* ?shore=1: the west cliffs, and the raised town known to the one height function before any list of things asks for its ground */
   /* SPEED-1: which island it is stands now; its files start as soon as the code is in, not after a slow phone has evaluated it (1-2 s of an idle line) */
   {const all=chunksIn();if(all)void Promise.all([math1,all]).then(islandKnown,()=>{});}
   /* island-sea-2 (Dec 23 2026): the old sea's shore text is fetched only with lag_islandsea off, BEFORE the island is built (lib/graphics/oldStrip.web.ts) */

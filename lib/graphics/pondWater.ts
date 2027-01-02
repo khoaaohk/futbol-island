@@ -107,13 +107,13 @@ export function createPondBedMaterial(){
   s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform float uWaterTime;uniform vec3 uWaterNight;varying float vBedDepth;varying vec2 vBedXZ;')
    .replace(BED_HOOK(s.fragmentShader),`${BED_HOOK(s.fragmentShader)}
 {float dep=vBedDepth,t=uWaterTime;vec2 p=vBedXZ;
- float near=1.-.45*smoothstep(.5,2.6,dep);${/* the pebbles carry on into the middle (owner shot 220: one clear pond) */''}
+ float near=1.-.9*smoothstep(.5,1.9,dep);${/* the pebbles fade into the deep middle (Jan 1 2027: they read as rings there) */''}
  vec2 ce=floor(p*1.35),fc=fract(p*1.35)-.5;float h=fract(sin(dot(ce,vec2(127.1,311.7)))*43758.55);vec2 o=vec2(fract(h*13.1),fract(h*7.7))-.5;
  vec2 sd=(fc-o*.4)*vec2(1.,1.3);float sl=length(sd),sr=.2+.14*h,st=smoothstep(sr,sr-.07,sl)*step(.4,h);
  ${/* leftovers B: bigger (0.74 m cells), more contrasted stones with a lit top-left rim and a dark contact edge: read at the play camera */''}
  float lit=clamp(dot(sd/max(sl,1e-3),vec2(-.7,-.7)),0.,1.)*smoothstep(sr-.12,sr-.03,sl);
  diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*(.45+.75*fract(h*5.3))*(1.+.55*lit),st*near*.95);
- diffuseColor.rgb*=1.-.35*near*smoothstep(sr+.06,sr,sl)*(1.-st)*step(.4,h);
+ diffuseColor.rgb*=1.-.4*near*smoothstep(sr+.1,sr,length(sd-vec2(.05)))*(1.-st)*step(.4,h);
  float w=sin(p.x*.9+1.7*sin(p.y*.63))*sin(p.y*.81+1.3*sin(p.x*.47));float weed=smoothstep(.35,.7,w)*smoothstep(.05,.45,dep)*(1.-smoothstep(1.8,3.,dep));
  weed*=.6+.4*sin(p.x*7.+p.y*3.+sin(t*.8+p.y)*.6);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.1,.24,.1),weed*.82);
  for(int i=0;i<${POND_FISH};i++){float fi=float(i),sp=.11+.035*fi,ph=fi*2.1+t*sp*(mod(fi,2.)>.5?-1.:1.);
@@ -121,9 +121,12 @@ export function createPondBedMaterial(){
   vec2 dir=normalize(vec2(-sin(ph),cos(ph)+.5*cos(ph*2.))*rad*(mod(fi,2.)>.5?-1.:1.)),d=p-c;float a=dot(d,dir),b=dot(d,vec2(-dir.y,dir.x))+.05*sin(t*6.+fi)*a;
   float body=smoothstep(1.,.55,length(vec2(a/.55,b/.17)))+smoothstep(1.,.4,length(vec2((a+.62)/.18,b/(.08+.15*clamp(-(a+.52)/.25,0.,1.)))));
   diffuseColor.rgb*=1.-.62*clamp(body,0.,1.)*smoothstep(.3,1.1,dep);}
- vec2 q=p*.95;q+=.45*vec2(sin(q.y*1.3+t*.7),sin(q.x*1.2-t*.6));q+=.25*vec2(sin(q.y*2.7-t*.9),sin(q.x*2.5+t*.8));
- float ca=pow(1.-.5*abs(sin(q.x*2.4)+sin(q.y*2.4)),9.);float day=smoothstep(.55,.95,dot(uWaterNight,vec3(.3333)));
- diffuseColor.rgb+=vec3(.95,1.,.86)*ca*day*(.17+.16*(1.-smoothstep(.3,2.2,dep)))*smoothstep(.02,.25,dep);
+ ${/* Jan 1 2027: the light lines no longer lie over the whole pond like a net: they come in drifting patches, mostly over the */''}
+ ${/* shallows, and fade out where they would be thinner than a pixel (px). */''}
+ vec2 q=p*1.2;q+=.5*vec2(sin(q.y*.9+t*.5),sin(q.x*.8-t*.45));q+=.28*vec2(sin(q.y*2.3-t*.8),sin(q.x*2.1+t*.7));float px=max(length(dFdx(q)),length(dFdy(q)));
+ float ca=pow(1.-.5*abs(sin(q.x*2.1)+sin(q.y*2.3)),12.)*(1.-smoothstep(.25,.9,px));
+ ca*=smoothstep(-.25,.75,sin(p.x*.37+1.5*sin(p.y*.23+t*.06))*sin(p.y*.41-1.2*sin(p.x*.19-t*.05))+.25*sin(p.x*.9+p.y*.7));float day=smoothstep(.55,.95,dot(uWaterNight,vec3(.3333)));
+ diffuseColor.rgb+=vec3(.95,1.,.86)*ca*day*(.045+.25*(1.-smoothstep(.25,1.7,dep)))*smoothstep(.02,.25,dep);
  // Underwater boulders (owner shot 220): ${POND_ROCKS} clusters of rounded stones drawn on the bed (0 triangles): a lit crown toward the
  // sun, a dark rim and a soft contact shadow, a little bluer with depth. One bounding test a cluster; stones only inside it.
  for(int i=0;i<${POND_ROCKS};i++){float fi=float(i),a=fi*2.39+.7;vec2 c=vec2(${F(P.x)},${F(P.z)})+vec2(cos(a)*${F(P.rx)},sin(a)*${F(P.rz)})*(.3+.09*mod(fi*3.,4.));
@@ -131,7 +134,7 @@ export function createPondBedMaterial(){
     vec2 q=(d-o)/r;float l=length(q*vec2(1.,1.15));if(l<1.25){float body=smoothstep(1.,.88,l),sh=smoothstep(1.25,.95,length(q-vec2(.18,.22)))*(1.-body);
      float lit=clamp(.55-.75*dot(q,vec2(-.6,-.55)),0.,1.);vec3 st=vec3(.46,.42,.36)*(.32+1.25*(1.-l*l)*lit)*mix(vec3(1.),vec3(.82,.95,1.),smoothstep(.6,2.6,dep));
      diffuseColor.rgb=mix(diffuseColor.rgb*(1.-.55*sh),st,body);}}}}}`);};
- m.customProgramCacheKey=()=>key.call(m)+'-pondbed-v3';
+ m.customProgramCacheKey=()=>key.call(m)+'-pondbed-v4';
  return m;}
 /** The trails' paving: vertex colours (the cream path, blending to the beach sand where a trail runs onto the beach). */
 export function createTrailMaterial(){return applyGroundTint(new T.MeshStandardMaterial({color:'#ffffff',vertexColors:true,roughness:.85}),'trail');}

@@ -86,19 +86,18 @@ export function dressCafeComic(t:ComicCafeTools,place:(k:Kit,x:number,y:number,z
   place(crate(seedAt(x1,z+3),'oranges'),x1+.42,F,z+1.75,.2);}
  // ---- the hanging sign on the sea-side corner
  {const b=new KitBuilder();b.kit(signBracket(S.hang.w,S.hang.h));place(b.done(),x1+.14,F+2.98,zf+.12);}
- // ---- planters: two urns by the door, the deck corners, the foot of the deck, the steps
+ // ---- planters: two urns by the door, the deck corners, the foot of the deck
  const pots:[number,number,number,PotKind|undefined,number][]=[[703.55,F,zf+.32,'tall',1],[705.28,F,zf+.32,'tall',1],[712.0,F,zf+.5,'barrel',1.1],[700.55,F,-95,'crate',1],[700.5,F,-88.6,'terracotta',1.1],[713.3,F,-88.55,'glazed',1],[718.5,F,-95.95,'bucket',1],
   [713.2,F,-94.9,'terracotta',.9],[718.45,F,-105.5,'barrel',1],[712.6,F,-105.45,'glazed',.9],
-  [698.4,0,-94.25,'barrel',1.15],[698.4,0,-89.25,'terracotta',1.2],[699.3,.47,-94.1,'bucket',.9],[699.3,.47,-89.4,'glazed',.9],
   [703.3,0,-87.55,'terracotta',1.2],[703.95,0,-87.35,'bucket',.85],[702.75,0,-87.2,'glazed',.75],[707.6,0,-87.6,'crate',1.1],[712.2,0,-87.55,'barrel',1.2],[711.5,0,-87.3,'terracotta',.8]];
- pots.forEach(([x,y,z,kind,s],i)=>{place(planter(seedAt(x,z)+i,{pot:kind,scale:s}),x,y,z,i*1.3);if(y!==.47)t.obstacles?.push({x,z,w:.46*s,d:.46*s});});// solid pots (the two on the steps' cheeks sit above the walk)
+ // no pots at the steps (Khoa, Jan 1 2027: they blocked the way in and out); k keeps the other pots as they were
+ pots.forEach(([x,y,z,kind,s],i)=>{const k=i<10?i:i+4;place(planter(seedAt(x,z)+k,{pot:kind,scale:s}),x,y,z,k*1.3);t.obstacles?.push({x,z,w:.46*s,d:.46*s});});// solid pots
  // ---- on the sand in front: the Cay Cup poster on an A-frame, a surfboard against the rail, a crate of balls, a loose ball
  place(aFrame(S.poster.w,S.poster.h),S.poster.x,0,S.poster.z,S.poster.yaw);t.obstacles?.push({x:S.poster.x,z:S.poster.z,w:.7,d:.7});
  place(surfboard(seedAt(S.surf.x,S.surf.z)),S.surf.x,.02,S.surf.z,.12,-.2);place(surfboard(seedAt(S.surf.x+.6,S.surf.z)+2,1.8),S.surf.x+.62,.02,S.surf.z+.02,-.1,-.17);
  place(crate(seedAt(700.9,-87.2),'balls'),700.9,0,-87.25,.35);place(football(.11),706.1,.11,-85.9,1);
  // ---- ground detail: dune grass along the deck's foot and round the steps, shells, pebbles and a trail of footprints to the water
  for(let x=700.6;x<713.6;x+=.95){const s=seedAt(x,-87.8);if(rnd(s,1)<.3)continue;place(edgeClump(s,.8+rnd(s,2)*.6),x+(rnd(s,3)-.5)*.5,0,-87.72+rnd(s,4)*.3,s);}
- for(const st of CAFE_STEPS)for(const sd of [-1,1]){const x=st.x,z=st.z+sd*(st.d/2+.3),s=seedAt(x,z);place(edgeClump(s,1),x,0,z,s);}
  for(let i=0;i<8;i++){const s=i*31.7+5,x=699.5+rnd(s,1)*14.5,z=-87.2+rnd(s,2)*6.4;place(sandBits(s,i%5<3?'shells':'pebbles'),x,0,z,s);}
  place(sandBits(11,'prints'),701.2,0,-87.0,2.35);place(sandBits(12,'prints'),706.4,0,-85.2,2.0);
  // ---- the deck's skirt: painted boards over the plain stone base (front and the short sea-side return), a teal fascia

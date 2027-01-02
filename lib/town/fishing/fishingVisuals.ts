@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {FISH_SPOTS,POND_SURFACE_Y,SHADOW_LENGTH,type FishShape,type ShadowSize} from './fishCatalog';
+import {FISH_SPOTS,POND_SURFACE_Y,SHADOW_LENGTH,type FishShape,type FishSpot,type ShadowSize} from './fishCatalog';
 import {createFishingWater} from './shoreWater';
 import {createFishSchools} from './fishSchools';
 import {speciesModel,releaseSpeciesModels,type ShadowKind,type SpeciesModel} from './fishModels';
@@ -40,7 +40,10 @@ export type BobberState={kind:'hanging'}|{kind:'flying';progress:number}|{kind:'
 export type CatchLook={color:string;lengthCm:number;shape?:FishShape;id?:string;/** delight pass: 0 none … 3 legend (fishingDelight RARITY_GLOW) */glow?:number};
 export interface FishingVisuals{
  /** Show the rod/line/float for an angler at `stand` casting along unit `dir` to world point `cast`. */
- begin(stand:Vec2,cast:Vec2,dir:Vec2):void;
+ /** `place`, `drop` (?hands=1): a cast from anywhere and how high over the water it is made from (m). */
+ begin(stand:Vec2,cast:Vec2,dir:Vec2,place?:FishSpot,drop?:number,/** m from the feet to where the catch comes up */out?:number):void;
+ /** The catch is still on its way up a cliff. */
+ readonly climbing?:boolean;
  /** Hide everything of the session (effects may finish fading). */
  end():void;
  /** Arm/rod pose for the current beat. */
@@ -93,6 +96,12 @@ export interface FishingVisuals{
 const SEA_SURFACE=-.398,ROD=1.7,LINE_N=20;let SURFACE=SEA_SURFACE;
 /** B2: the leap lasts LEAP_S; its path parameter pauses near the top for LEAP_HOLD of that time (the freeze-frame). */
 export const LEAP_S=.95,LEAP_HOLD=.16;
+/** From a cliff or a bridge (more than CLIMB_FROM m over the water, ?hands=1): the catch is wound up the wall on the line, CLIMB_PER_M s a metre, then over the edge into the hands. */
+export const CLIMB_FROM=3.4,CLIMB_S=.9,CLIMB_PER_M=.14;
+/** Its way, u 0..1, from `a` (the water) to `b` (the hands): in under the rod, straight up, over the edge. `out`: how far from the angler it hangs. */
+export function climbPath(u:number,a:{x:number;y:number;z:number},b:{x:number;y:number;z:number},dir:{x:number;z:number},out:number,to={x:0,y:0,z:0}){
+ const hx=b.x+dir.x*out,hz=b.z+dir.z*out,top=b.y+.7,e=(k:number)=>{const q=Math.max(0,Math.min(1,k));return q*q*(3-2*q);},i=e(u/.2),up=e((u-.12)/.7),o=e((u-.82)/.18);
+ to.x=a.x+(hx-a.x)*i+(b.x-hx)*o;to.z=a.z+(hz-a.z)*i+(b.z-hz)*o;to.y=a.y+(top-a.y)*up+(b.y-top)*o;return to;}
 /** Leap time (0..1) to path (0..1): even up to the apex, almost still for LEAP_HOLD, then even down into the hands. */
 export function leapPath(a:number){const h0=.5-LEAP_HOLD/2,h1=.5+LEAP_HOLD/2;return a<h0?a/h0*.49:a<h1?.49+(a-h0)/LEAP_HOLD*.02:.51+(a-h1)/(1-h1)*.49;}
 /** The catch material: flat-shaded vertex colours, with a vertex-shader wag (no CPU vertex work) and per-vertex glow. */
@@ -189,8 +198,8 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
  // the float rides the swell; after the catch leaves the water it drips for a moment. `life` = fishingLife (heat tier gate).
  let lineSag=0,lineTwitch=0,restRing=1.5,dripT=9,dripWait=0,life=fishingLife(0,false,2);
  let hotList:readonly Hotspot[]=[],clockT=0,aimTo:Vec2|null=null;
- let active=false,stand:Vec2={x:0,z:0},cast:Vec2={x:0,z:0},dir:Vec2={x:0,z:1},pose:FishingPose='hold',bobState:BobberState={kind:'hanging'},dip=0,shadowOn=false,heldFish:CatchLook|null=null;
- let reelTravel=0,landingAge=1,reelingFish:CatchLook|null=null;const landingFrom=new T.Vector3();
+ let active=false,stand:Vec2={x:0,z:0},cast:Vec2={x:0,z:0},dir:Vec2={x:0,z:1},wanted:FishingPose='hold',bobState:BobberState={kind:'hanging'},dip=0,shadowOn=false,heldFish:CatchLook|null=null;
+ let climb=0/* m up to the hands, 0 = an ordinary catch */,climbOut=2,reelTravel=0,landingAge=1,reelingFish:CatchLook|null=null;const landingFrom=new T.Vector3();
  // Oct 15 2026: the fight's look (line colour, bend, the fish pulling sideways, its wake), the bite's "!" and the leap's size.
  let fight:{tension:number;lateral:Vec2;running:boolean;stun:number}|null=null,lineRed=0,latX=0,latZ=0,bangAge=0,leapBig=0;
  const sunOff={x:0,z:0},shWorld={x:0,z:0,heading:0,alpha:0,rise:1,len:1,mode:'swim' as string,glow:0};
@@ -202,7 +211,8 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
  const spray=(n:number,power:number)=>overlay.burst(floatX(),SURFACE+.02,floatZ(),n,power);
  const ringsBusy=()=>overlay.busy;
  return {
-  begin(s,c,d){const spot=FISH_SPOTS.reduce((a,b)=>Math.hypot(b.x-s.x,b.z-s.z)<Math.hypot(a.x-s.x,a.z-s.z)?b:a);
+  get climbing(){return climb>0&&!!heldFish&&landingAge<1&&!lastReduced;},
+  begin(s,c,d,at,drop=0,out=2){climb=drop>CLIMB_FROM?drop:0;climbOut=Math.max(1.6,out);const spot=at??FISH_SPOTS.reduce((a,b)=>Math.hypot(b.x-s.x,b.z-s.z)<Math.hypot(a.x-s.x,a.z-s.z)?b:a);
    const halfWidth=typeof window!=='undefined'&&window.innerWidth<window.innerHeight?4.5:9;
    // Farther casts (Oct 13 2026): the seabed scatter and the ambient schools reach past the float itself (default 11/15 m
    // when the cast happens to be shorter), so coral, rocks and fish still surround a float cast much farther out.
@@ -221,9 +231,9 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
    if(theme.deep&&!pondOn)column?.begin(s,d,theme);else column?.end();overlay.begin();timeOfDay=readTimeOfDay();ambient.begin(s,d,timeOfDay);spectacle.begin(s,d);biteLen=.7;
    // Bubbles rise now and then from the taller reef pieces in view (from the seabed build; none in open deep water).
    {const pcs=pieces.filter(p=>p.top-p.y>.2);const pick:{x:number;y:number;z:number}[]=[];for(let i=0;i<pcs.length&&pick.length<12;i+=Math.max(1,Math.floor(pcs.length/12)))pick.push({x:pcs[i].x,y:pcs[i].y,z:pcs[i].z});overlay.setBubbleSources(pick);}
-   lineSag=.1;lineTwitch=0;restRing=1.5;dripT=9;hotList=[];aimTo=null;overlay.setHotspots(hotList);overlay.setAim(null);active=true;reelTravel=0;bend=0;rodTilt=.62;rightArm=-1.05;leftArm=0;reelImpulse=0;reelTurn=0;dip=0;reelingFish=null;fight=null;latX=latZ=0;bangAge=0;stand={...s};cast={...c};dir={...d};root.visible=true;rod.visible=line.visible=bobber.visible=true;pose='hold';bobState={kind:'hanging'};},
+   lineSag=.1;lineTwitch=0;restRing=1.5;dripT=9;hotList=[];aimTo=null;overlay.setHotspots(hotList);overlay.setAim(null);active=true;reelTravel=0;bend=0;rodTilt=.62;rightArm=-1.05;leftArm=0;reelImpulse=0;reelTurn=0;dip=0;reelingFish=null;fight=null;latX=latZ=0;bangAge=0;stand={...s};cast={...c};dir={...d};root.visible=true;rod.visible=line.visible=bobber.visible=true;wanted='hold';bobState={kind:'hanging'};},
   end(){water?.end();schools.end();column?.end();overlay.end();aimTo=null;active=false;fight=null;rod.visible=line.visible=bobber.visible=false;shadow.visible=false;catchFish.visible=false;held.visible=false;reeledFish.visible=false;reelingFish=null;shadowOn=false;heldFish=null;if(!ringsBusy())root.visible=false;},
-  setPose(p){pose=p;},
+  setPose(p){wanted=p;},
   setFight(f){fight=f;},
   setLook(l){const top=bobber.material[0] as T.MeshStandardMaterial,tipM=bobber.material[2] as T.MeshStandardMaterial,shaft=rod.material[0] as T.MeshStandardMaterial;
    top.color.set(l.floatColor??'#e0513f');tipM.emissiveIntensity=.18+Math.max(0,Math.min(1,l.floatGlow))*1.1;top.emissive.set(l.floatGlow>.5?l.floatColor??'#e0513f':'#000000');top.emissiveIntensity=l.floatGlow*.35;
@@ -258,13 +268,13 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
     catchFx.material.opacity=Math.min(1,sh.alpha*1.3)*(1-rise*.55);shadowMat.opacity*=1-rise*.8;}
    else catchFresh=true;},
   setReelingFish(f){reelingFish=f;reeledFish.visible=!!f;if(f)reelModel=look(reeledFish,reelFx,f);},
-  holdUpFish(f){if(f&&!heldFish){landingAge=0;landingFrom.copy(bob);leapBig=Math.min(1,f.lengthCm/120);
+  holdUpFish(f){if(f&&!heldFish){landingAge=0;held.position.copy(bob);landingFrom.copy(bob);leapBig=Math.min(1,f.lengthCm/120);
     // The catch leaving the water (B2, Oct 15 2026: a bigger leap for a bigger fish): a splash, rings and a burst of drops where
     // it came out; it drips for a moment after.
     overlay.ring(bob.x,bob.z,1.1+leapBig*.6,1);overlay.ring(bob.x,bob.z,.6,.7);overlay.ring(bob.x,bob.z,1.9+leapBig,1.3);overlay.burst(bob.x,SURFACE+.02,bob.z,14,1.1);if(leapBig>.3)overlay.burst(bob.x,SURFACE+.02,bob.z,4,1.1+leapBig*.5);dripT=0;dripWait=.15;
     if(f.glow)ambient.celebrate(f.glow>=3?8:5,bob.x,SURFACE+.6,bob.z,.8+leapBig*.5);
     // Rare / Legendary: the slow-motion close-up (none with reduced motion), then the HUD's trophy card.
-    spectacle.spotlight(trophyGlow(f.glow)&&!lastReduced);}
+    spectacle.spotlight(trophyGlow(f.glow)&&!lastReduced&&!climb);}
    if(!f&&heldFish)spectacle.spotlight(false);
    heldFish=f;held.visible=!!f;
    if(f){heldModel=look(held,heldFx,f);heldLift=liftWhenHeld(heldModel);}},
@@ -281,7 +291,8 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
    dip=Math.max(0,dip-dt*4);const reelTarget=bobState.kind==='reeling'?Math.min(2.7,Math.hypot(cast.x-stand.x,cast.z-stand.z)*.5)*bobState.progress:0;reelTravel=reduced?reelTarget:reelTravel+(reelTarget-reelTravel)*(1-Math.exp(-dt*14));
    // Face the water and pose the arms (applied after the rig's own update each frame).
    player.rotation.y=Math.atan2(dir.x,dir.z);
-   const reeling=bobState.kind==='reeling',ease=reduced?1:1-Math.exp(-dt*18);
+   const up=climb>0&&!reduced&&!!heldFish&&landingAge<1,pose=up?'strike':wanted;/* the catch on its way up a cliff: the rod stays in the hands */
+   const reeling=bobState.kind==='reeling'||up,ease=reduced?1:1-Math.exp(-dt*18);
    reelImpulse=Math.max(0,reelImpulse-dt*3.6);reelTurn+=reduced?0:dt*reelImpulse*24;
    const armTarget=pose==='holdUp'?-2.7:pose==='windup'?-2.4:pose==='cast'?-.9:pose==='strike'?-1.6:-1.05;
    rightArm+=(armTarget-rightArm)*ease;leftArm+=((pose==='holdUp'?-2.7:reeling?-1.12:0)-leftArm)*ease;
@@ -306,8 +317,9 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
    let sagTarget=.35;const b=bobState;
    // The float rides the swell: a slow 5.6 s rise and fall (the strip's swell period) plus a little chop, and leans with it.
    const swellBob=reduced?0:Math.sin(elapsed*1.122)*.022+Math.sin(elapsed*2.9+1.3)*.008,swellTilt=reduced?0:Math.cos(elapsed*1.122)*.09+Math.sin(elapsed*2.3)*.035;
-   if(b.kind==='hanging'){bob.set(tip.x,tip.y-.45,tip.z);sagTarget=0;}
-   else if(b.kind==='flying'){const k=Math.min(1,b.progress);bob.set(tip.x+(cast.x-tip.x)*k,tip.y+(SURFACE+.06-tip.y)*k+Math.sin(k*Math.PI)*1.6,tip.z+(cast.z-tip.z)*k);sagTarget=.05+k*.25;}
+   if(up){bob.copy(held.position);bob.y+=.12;sagTarget=0;}
+   else if(b.kind==='hanging'){bob.set(tip.x,tip.y-.45,tip.z);sagTarget=0;}
+   else if(b.kind==='flying'){const k=Math.min(1,b.progress);bob.set(tip.x+(cast.x-tip.x)*k,tip.y+(SURFACE+.06-tip.y)*k+Math.sin(k*Math.PI)*(1.6+climb*.16),tip.z+(cast.z-tip.z)*k);sagTarget=.05+k*.25;}
    else if(b.kind==='reeling'){const pull=reelDistance(),lk=reduced?1:1-Math.exp(-dt*3.2);latX+=((fight?.lateral.x??0)-latX)*lk;latZ+=((fight?.lateral.z??0)-latZ)*lk;
     bob.set(cast.x-dir.x*pull+latX,SURFACE+.04-dip*.05+swellBob*.4,cast.z-dir.z*pull+latZ);sagTarget=fight?.04-fight.tension*.05:.05-reelImpulse*.04;}
    else if(b.kind==='under'){bob.set(cast.x,SURFACE-.12+(reduced?0:Math.sin(elapsed*40)*.02),cast.z);sagTarget=0;
@@ -320,7 +332,7 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
    lineTwitch=Math.max(0,lineTwitch-dt*3);
    lineSag=reduced?sagTarget:lineSag+(sagTarget-lineSag)*(1-Math.exp(-dt*(sagTarget<lineSag?10:2.5)));
    const sag=Math.max(0,lineSag-lineTwitch*.12);
-   const showLine=b.kind!=='hidden'&&pose!=='holdUp';bobber.visible=showLine;line.visible=showLine;
+   const showLine=b.kind!=='hidden'&&pose!=='holdUp';bobber.visible=showLine;line.visible=showLine||up;
    // The float's and the line's soft shadow on the seabed (Oct 14 2026 depth pass; drawn by the strip shader: two uniform writes).
    const onWater=showLine&&(b.kind==='floating'||b.kind==='under'||b.kind==='reeling');UW_UNIFORMS.uUwFloatOn.value=onWater?1:0;if(onWater)UW_UNIFORMS.uUwFloat.value.set(bob.x,bob.z,stand.x,stand.z);bobber.position.copy(bob);bobber.rotation.z=reduced?0:swellTilt*.8+dip*.2;bobber.rotation.x=reduced?0:Math.sin(elapsed*1.122+1.7)*.05;
    swimPhase+=Math.min(.05,Math.max(0,dt))*(reelingFish?10+dip*12:7);
@@ -385,10 +397,11 @@ export function createFishingVisuals(scene:T.Scene,player:T.Object3D,renderer?:T
     const fx=bx-mx*.08*L,fz=bz-mz*.08*L,fs=Math.max(.32,.34*L);if(!bodyDrawn)overlay.mark('fin',fx,SURFACE+fs*.42,fz,fs,0,a);
     if(!reduced&&shWorld.mode!=='nibble'&&shWorld.mode!=='bite')overlay.mark('wake',fx-mx*.55*L,SURFACE+.012,fz-mz*.55*L,.75*L,Math.atan2(-mx,-mz),1,.7*a);}
    if(heldFish){const hd=head;if(hd)hd.getWorldPosition(tmp);else tmp.set(stand.x,1.3,stand.z);
-    const len=Math.min(1.3,Math.max(.8,heldFish.lengthCm/70));held.scale.setScalar(len);held.position.set(tmp.x,tmp.y+.55+len*(.2+heldLift)+(reduced?0:Math.sin(elapsed*3)*.02),tmp.z);landingAge=Math.min(1,landingAge+dt*spectacle.leapScale/LEAP_S);
+    const len=Math.min(1.3,Math.max(.8,heldFish.lengthCm/70));held.scale.setScalar(len);held.position.set(tmp.x,tmp.y+.55+len*(.2+heldLift)+(reduced?0:Math.sin(elapsed*3)*.02),tmp.z);landingAge=Math.min(1,landingAge+dt*(climb?1/(CLIMB_S+climb*CLIMB_PER_M):spectacle.leapScale/LEAP_S));
     // B2 (Oct 15 2026): the catch LEAPS out of the water in an arc (higher for a bigger fish), with a ~150 ms freeze at the top
     // (only this fish's own clock slows; the island loop and frame cap are untouched), then lands in the angler's hands.
-    if(!reduced&&landingAge<1){const u=leapPath(landingAge),k=u*u*(3-2*u);held.position.lerpVectors(landingFrom,tmp.copy(held.position),k);held.position.y+=Math.sin(u*Math.PI)*(1.1+leapBig*.9);held.scale.setScalar(len*(.6+.4*k));}// Side-on to the fishing camera (it looks back from over the water, a little to the side): the animal's flank (+Z)
+    if(climb&&!reduced&&landingAge<1){climbPath(landingAge,landingFrom,tmp.copy(held.position),dir,climbOut,held.position);held.scale.setScalar(len*(.75+.25*landingAge));}
+    else if(!reduced&&landingAge<1){const u=leapPath(landingAge),k=u*u*(3-2*u);held.position.lerpVectors(landingFrom,tmp.copy(held.position),k);held.position.y+=Math.sin(u*Math.PI)*(1.1+leapBig*.9);held.scale.setScalar(len*(.6+.4*k));}// Side-on to the fishing camera (it looks back from over the water, a little to the side): the animal's flank (+Z)
     // faces out to sea. Flat animals tip their back toward the camera; the octopus hangs its arms down (model.hold).
     const hm=heldModel;held.rotation.set(hm?.hold.x??0,Math.atan2(dir.x,dir.z)-.3+(reduced?0:Math.sin(elapsed*9)*.12*wriggle),.15+(hm?.hold.z??0)+(reduced?0:Math.sin(leapPath(landingAge)*Math.PI)*.65+Math.sin(elapsed*13)*.1*wriggle),'YZX');
     // Water drips off it for a couple of seconds (a few drops falling to the sand; cool tiers only).

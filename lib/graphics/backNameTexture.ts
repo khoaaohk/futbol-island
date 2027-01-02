@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type {FontId} from '../shop/jersey';
-import {paintBackNameCoverage} from '../shop/jerseyPaint';
+import {paintBackNameCoverage} from '../shop/jerseyType';
 import {BEAN_NAME_W,BEAN_NAME_H,BEAN_NAME_CAP} from './shirtNumbers';
 /**
  * The own player's back name on the in-game bean kit (owner, Oct 29 2026). The bean has no per-player kit texture: its shirt is

@@ -5,7 +5,7 @@ const base=path.resolve(__dirname,'..'),req=require('node:module').createRequire
 let bad=0;const ok=(n,f)=>{try{const s=f();console.log('ok   '+n+(s?' ('+s+')':''));}catch(e){bad++;console.log('FAIL '+n+'\n  '+String(e&&e.message||e).slice(0,400));}};
 const V=vm.createContext({console,Math,Set,Map,WeakMap,Float64Array,Float32Array,URLSearchParams,location:{search:''}}),DEG=180/Math.PI;
 const load=(f,ref)=>{const src=ref?require('node:child_process').execSync('git show '+ref+':'+f,{cwd:base,maxBuffer:1e8}).toString():fs.readFileSync(path.join(base,f),'utf8'),mod={exports:{}};
- vm.runInContext('(function(exports,module,require){'+ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})',V)(mod.exports,mod,id=>{if(id==='./oneArm')return load('lib/town/camViews/oneArm.ts',ref);throw new Error('no import '+id);});return mod.exports;};
+ vm.runInContext('(function(exports,module,require){'+ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText+'\n})',V)(mod.exports,mod,id=>{if(id==='./oneArm')return load('lib/town/camViews/oneArm.ts',ref);if(id==='./cliffClear')return load('lib/town/camViews/cliffClear.ts',ref);throw new Error('no import '+id);});return mod.exports;};
 const C=load('lib/town/camViews/core.ts',process.env.REF||undefined);
 /** fly: at(t) = the flyer's place; the largest step of the lens round the flyer in a frame (m, deg), the least height over the ground */
 function fly({boxes=[],ground=()=>0,at,secs,phone,chute,dt=1/30}){const cam=new T.PerspectiveCamera(66,phone?390/844:1.6,1,2000);let fl=0;const ctx={obs:C.boxGrid(boxes),walls:C.boxGrid([]),roofs:C.boxGrid([]),ground,floor:()=>fl};

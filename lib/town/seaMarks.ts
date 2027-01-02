@@ -70,6 +70,8 @@ export const boxesOf=(l:SeaLayout):{of:string;box:Box}[]=>[...(l.shore&&l.shore.
 export const WEST_PLACES:readonly Place[]=[{id:'north-head',name:'North Head',x:-430,z:-229},{id:'crossbar',name:'Crossbar Arch',x:-462,z:-66},{id:'south-head',name:'South Head',x:-426,z:100},
  {id:'nutmeg',name:'Nutmeg Channel',x:-460,z:104,small:true},{id:'hidden-beach',name:'Hidden Beach',x:-437,z:-195,small:true},{id:'stacks',name:'Stacks',x:-474,z:-37,small:true},{id:'west-beach',name:'Golden Goal Beach',x:-422,z:10},
  {id:'nando',name:'Nando’s home',x:-211,z:-289}];
+/** The sea cave (?cave=1): on the map once one has been in it. */
+export const CAVE_PLACE:Place={id:'echo-cave',name:'Echo Cave',x:-437,z:-207,small:true};
 /** Names for the main island's other shores: those of the big map (tests/small-map-sea-marks.cjs holds them to it). */
 export const HOME_ANCHORS:readonly Place[]=[{id:'north-beach',name:'Kick-about Sands',x:-20,z:-226},{id:'north-beach-east',name:'Long Ball Beach',x:125,z:-226}];
 /** The dive places of the big map, by its names and pictures. */

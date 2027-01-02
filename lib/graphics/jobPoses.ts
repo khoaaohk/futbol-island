@@ -107,6 +107,14 @@ const KEYS:Partial<Record<JobPoseKind,Key[]>>={
  // eyes on the trunk, arms swapped) and follows through before settling. The host stands the root so the toe meets the bark.
  treekick:[[0,{}],[.2,{...KICK_WIND}],[.4,{...KICK_STRIKE}],[.5,{...KICK_STRIKE,fr:[.43,.26]}],[.72,{...KICK_THROUGH}],[1,{}]],
 };
+/** A tool held in both hands along its own line (the shovel): both hand points rig-local from the feet, as they are (not carried by the chest),
+ *  and how firmly each hand holds (0 = the arm follows its keyframes). Writes into `o`. */
+export type ToolGrip=(k:number,o:{h0:[number,number,number];h1:[number,number,number];w0:number;w1:number})=>void;
+const GRIPS=new Map<JobPoseKind,ToolGrip>();
+/** Keyframes (and the tool's grip) that come with a lazy chunk: lib/town/digging/digPose.ts. */
+export function addPoseKeys(kind:JobPoseKind,keys:Key[],grip:ToolGrip){KEYS[kind]=keys;GRIPS.set(kind,grip);}
+export type PoseKey=Key;
+export const toolGrip=(kind:JobPoseKind)=>GRIPS.get(kind);
 /** Tree shake: the push peaks' progress (the canopy gets a shove at each; lib/graphics/fruitTrees.ts reads these). */
 export const TREE_SHAKE_PUSHES=[.3,.62] as const;
 /** Tree kick: the progress at which the boot meets the bark (the thunk, the sway and the leaves; fruitTrees.ts reads it). */
@@ -226,6 +234,7 @@ export function jobPoseTarget(pose:JobPose,time:number,reduced:boolean,gait?:Gai
  if(keys){let i=0;while(i<keys.length-2&&k>keys[i+1][0])i++;const [t0,a]=keys[i],[t1,b]=keys[i+1],u=t1>t0?Math.max(0,Math.min(1,(k-t0)/(t1-t0))):1;mixKeys(a,b,u*u*(3-2*u));
   // Garden: free picking has no basket, so the left arm balances instead; reduced motion keeps the look but not the shake.
   if(GARDEN_POSES.has(pose.kind)&&!pose.basket)for(let j=0;j<4;j++)out.al[j]=BALANCE[j]??0;
+  if(pose.kind==='digcarry'&&gait)out.al[0]-=.42*Math.sin(gait.phase)*gait.amount*wob;/* the free arm swings with the steps */
   if(reduced&&pose.kind==='headshake')out.hy=0;
   if(reduced&&pose.kind==='cheer'){out.py=Math.min(out.py,N.py);out.toe=0;out.fl[1]=out.fr[1]=N.fl[1];}
   return out;}

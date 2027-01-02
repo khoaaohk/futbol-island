@@ -11,7 +11,7 @@ import type {SwimState} from './swim';
 import {foldedPack} from './pack';
 import {whole} from './shapes';
 /** While the submarine or the sailfish opens round you, carries you or folds up: 0..1 whole, 0..1 upright, 0..1 seated, how the seat is turned, the wheel (-1..1); `low` = the racer's seat: legs stretched out into the nose. */
-export type Ride={k:number;up:number;seat:number;turn:T.Quaternion;wheel:number;low?:boolean};
+export type Ride={k:number;up:number;seat:number;turn:T.Quaternion;wheel:number;low?:boolean;/** How big it is (1), and how far you have become as small as it is (0..1). */size?:number;on?:number};
 /** The look chosen on the island, read only. */
 function ownLook():CharacterCustomization{try{const raw=localStorage.getItem('futbol-island-customization-v1');if(raw)return{...sanitizeCustomization(JSON.parse(raw)),costume:'none'} as CharacterCustomization;}catch{/* private browsing */}return{...DEFAULT_CUSTOMIZATION,...BEAN_PRESETS.male} as CharacterCustomization;}
 /** A joint goes so far towards this turn. */
@@ -90,10 +90,10 @@ export function* diverSteps(who?:Who){
    root.position.set(s.x,s.y+q*.10*Math.sin(s.time*1.3),s.z);root.rotation.set(-s.pitch*flat+(I?I.nod:0),s.yaw-rest*2.7*facing*side+(I&&!ride?I.turn:0),s.roll*1.3-turn*(1-rest)+s.spin+(I&&!ride?I.roll:0),'YXZ');rig.root.position.y=-1;
    if(s.loop){const R=.8*Math.max(0,Math.min(1,(-s.y-.4)/2)),f=R*Math.sin(s.loop);root.rotation.x-=s.loop;root.position.x+=Math.sin(s.yaw)*f;root.position.z+=Math.cos(s.yaw)*f;root.position.y+=R*(1-Math.cos(s.loop));}
    rig.update(0,0,dt,s.time,reduced,motion);rig.root.position.set(0,-1,0);
-   if(ride){own.copy(root.quaternion);root.quaternion.slerpQuaternions(own,ride.turn,seat);if(I?.turn)/* round on the seat, to the lens */root.quaternion.multiply(own.setFromAxisAngle(Y,I.turn*seat));root.scale.setScalar(1-.06*seat);/* dry in the dome: the mask comes off, your own face shows */const off=Math.max(.001,1-Math.max(0,seat-.35)/.5);mask.visible=off>.01;mask.scale.setScalar(off);
+   if(ride){own.copy(root.quaternion);root.quaternion.slerpQuaternions(own,ride.turn,seat);if(I?.turn)/* round on the seat, to the lens */root.quaternion.multiply(own.setFromAxisAngle(Y,I.turn*seat));root.scale.setScalar((1-.06*seat)*(1-(1-(ride.size??1))*(ride.on??seat)));/* dry in the dome: the mask comes off, your own face shows */const off=Math.max(.001,1-Math.max(0,seat-.35)/.5);mask.visible=off>.01;mask.scale.setScalar(off);
     // seated: knees up (in the racer the legs lie out into the nose, the fins put away), both hands on the wheel, the head leads into the turn
     const low=ride.low===true;    const m=(o:T.Object3D,x:number,y:number,z:number)=>{o.rotation.x+=(x-o.rotation.x)*seat;o.rotation.y+=(y-o.rotation.y)*seat;o.rotation.z+=(z-o.rotation.z)*seat;};for(let i=0;i<2;i++){const e=i?1:-1;m(hips[i],low?-1.22:-1.35,0,e*(low?.05:.16));m(knees[i],low?.30:1.75,0,0);m(ankles[i],.2,0,0);m(arms[i].shoulder,(low?-.66:-1.02)+e*ride.wheel*(low?.12:.22),0,e*(low?-.12:.20));m(arms[i].elbow,low?-.40:-.62,0,0);if(low)fins[i].scale.setScalar(Math.max(.02,1-seat*1.6));}
-    m(head,-.04-s.pitch*.25,-ride.wheel*.42+.06*Math.sin(s.time*.8),0);}else{root.scale.setScalar(1);mask.visible=true;mask.scale.setScalar(1);}
+    m(head,-.04-s.pitch*.25,-ride.wheel*.42+.06*Math.sin(s.time*.8),0);}else{root.scale.setScalar(/* as small as the manta in the sea cave */1-(1-(s.size??1))*lie);mask.visible=true;mask.scale.setScalar(1);}
    if(s.under>.2&&!reduced&&up<.5){const k=s.under*(.45+.55*s.effort)*(1-.55*rest)*(1-.95*lie);for(let i=0;i<2;i++){const a=phase*1.5+i*Math.PI,w=Math.sin(a);hips[i].rotation.x+=(.17*w*k-.10)*(1-rest)+.16*w*rest;knees[i].rotation.x+=.34*Math.max(0,-Math.sin(a-.8))*k;ankles[i].rotation.x=(.95+.45*s.effort+.42*Math.sin(a-1.3)*k)*(1-.45*rest);}head.rotation.x-=.16*s.under*(1-rest);head.rotation.y+=gaze*(1-.3*rest);}
    if(bobs>=0){bobs+=dt;root.position.y+=.24*Math.exp(-3.4*bobs)*Math.sin(7.6*bobs);if(bobs>1.6)bobs=-1;}
   // head first through the top of the water: the trunk leads, the legs follow

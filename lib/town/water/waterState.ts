@@ -128,7 +128,7 @@ export function createWaterState(probe:WaterProbe,reduced:()=>boolean,seabed?:(x
  const shoreDepth=(raw:number,x:number,z:number,prev:number,wading:boolean)=>{
   let dep=raw;
   if(skirt&&!probe.pond&&probe.d<WADE_SKIRT.reach){const g=skirt(x,z);if(g>WATER_LEVEL)dep=Math.min(dep,Math.max(0,WADE_FOOT_Y-g)+WADE_SKIRT.sink);}
-  if(skirt&&wading&&!probe.pond&&dep>prev&&skX===skX)dep=Math.min(dep,prev+WADE_SKIRT.slope*Math.hypot(x-skX,z-skZ));
+  if(skirt&&wading&&!probe.pond&&dep>prev&&skX===skX&&!Number.isNaN(skirt(x,z))/* NaN = no beach here (the sea cave's pools): as deep as the probe says */)dep=Math.min(dep,prev+WADE_SKIRT.slope*Math.hypot(x-skX,z-skZ));
   skX=x;skZ=z;return dep;};
  /** The swimming root height here (the sea's SWIM_ROOT_Y, or under the pond's surface) and the wading root at a depth. */
  const swimY=()=>probe.level===undefined?SWIM_ROOT_Y:probe.level-SWIM_ROOT_DEPTH,wadeY=(depth:number)=>(probe.foot??WADE_FOOT_Y)-depth;

@@ -17,7 +17,7 @@ export const CLOSE_M=3.4;
 type P={x:number;z:number};
 
 export function createFishingCamera(){
- let rideTarget=0,rideY=0,t=0,dir:0|1|-1=0,arrived:(()=>void)|null=null,aspect=0,shot={stand:{x:0,z:0} as P,d:{x:0,z:1} as P,D:6},nudge:{lift?:number;out?:number;look?:number}={};
+ let rideTarget=0,rideY=0,t=0,dir:0|1|-1=0,arrived:(()=>void)|null=null,aspect=0,shot={stand:{x:0,z:0} as P,d:{x:0,z:1} as P,D:6},nudge:{lift?:number;out?:number;look?:number}={},high=0,land:((x:number,z:number)=>number)|null=null;
  const pos=new T.Vector3(),look=new T.Vector3(),follow=new T.Vector3(),mix=new T.Vector3(),viewDir=new T.Vector3(-16,-23,-33).normalize();
  const oFrom=new T.Vector3(),oTo=new T.Vector3(),v=new T.Vector3(),fwd=new T.Vector3(0,0,1),qa=new T.Quaternion(),qb=new T.Quaternion();
  // Nov 14 2026 look-and-feel pass (fishingSpectacle.ts): the bite's small nudge toward the float, and the Rare / Legendary close-up.
@@ -28,10 +28,24 @@ export function createFishingCamera(){
   const out=D*.75+4.5+portrait*(D*1.1+5)+(nudge.out??0),across=(D*.45+2.6)*T.MathUtils.clamp((k-.5)*2,0,1),lift=3.1+D*.1+portrait*2.2+(nudge.lift??0),f=.45-portrait*.12+portrait*(nudge.lift??0)*.14;
   look.set(stand.x+d.x*D*f,.25+portrait*.3+(nudge.look??0)*(1-portrait),stand.z+d.z*D*f);
   pos.set(look.x+d.x*out+side.x*across,lift,look.z+d.z*out+side.z*across);
+  // ?hands=1, from a cliff or a bridge: further out and more from the side, between the feet and the sea, so the angler above and the float below are both in the picture
+  if(high>1.5){const f2=.5,o2=out+high*(.55+portrait*1.1),a2=across+high*.75*(1-portrait);look.set(stand.x+d.x*D*f2,high*.5,stand.z+d.z*D*f2);pos.set(look.x+d.x*o2+side.x*a2,high*.62+lift*.55,look.z+d.z*o2+side.z*a2);if(land)swing(a);}
  }
+ // A cliff or an arch may stand between that camera and the angler (Hidden Beach, the channel): a few other places round the same point are tried, and the
+ // first with a free view of the angler, the float and the sides of the picture is taken. Once a cast, not a frame.
+ const eye=new T.PerspectiveCamera(40,1,.1,500),from=new T.Vector3();
+ const hidden=(x:number,y:number,z:number)=>{for(let i=0;i<36;i++){const k=i/36*.95;if(land!(eye.position.x+(x-eye.position.x)*k,eye.position.z+(z-eye.position.z)*k)>eye.position.y+(y-eye.position.y)*k-.3)return 1;}return 0;};
+ function swing(a:number){const {stand,d,D}=shot;from.copy(pos).sub(look);let best=Infinity;eye.aspect=a;eye.updateProjectionMatrix();
+  for(const up of [0,.35,.75,1.15])for(const near of [1,.8,.62])for(const turn of [0,.2,-.2,.4,-.4,.62,-.62,.9,-.9]){const c=Math.cos(turn),n=Math.sin(turn);eye.position.set(look.x+(from.x*c+from.z*n)*near,look.y+from.y*near+high*up,look.z+(from.z*c-from.x*n)*near);eye.lookAt(look);eye.updateMatrixWorld();
+   let bad=Math.abs(turn)*.5+(1-near)*.6+up*.9;
+   for(const [x,y,z,w] of [[stand.x,high+.9,stand.z,8],[stand.x+d.x*D,0,stand.z+d.z*D,5]] as const){v.set(x,y,z).project(eye);if(Math.abs(v.x)>.78||v.y>.73||v.y<-.86)bad+=20;bad+=w*2*hidden(x,y,z);}
+   const r=eye.position.distanceTo(look)*Math.tan(Math.PI/9)*a,rx=eye.matrixWorld.elements[0],rz=eye.matrixWorld.elements[2];for(const s of [-.85,-.45,.45,.85])bad+=1.2*hidden(look.x+rx*r*s,look.y,look.z+rz*r*s);
+   if(bad<best){best=bad;pos.copy(eye.position);}if(bad<.01)return;}}
  return {
   /** Ease in toward the shot for an angler at `stand` casting along `d` (unit) to distance `D`; `onArrive` fires once there. */
-  begin(stand:P,d:P,D:number,onArrive?:()=>void,spotNudge:{lift?:number;out?:number;look?:number}={}){shot={stand:{...stand},d:{...d},D};nudge=spotNudge;aim(aspect||1.6);dir=1;arrived=onArrive??null;},
+  begin(stand:P,d:P,D:number,onArrive?:()=>void,spotNudge:{lift?:number;out?:number;look?:number}={},/** m the angler stands over the water (?hands=1) */drop=0,/** height of the land, for a free view from a cliff */ground?:(x:number,z:number)=>number){high=drop;land=ground??null;shot={stand:{...stand},d:{...d},D};nudge=spotNudge;aim(aspect||1.6);dir=1;arrived=onArrive??null;},
+  /** Where the shot stands and looks, for tests. */
+  get shot(){return {pos,look};},
   /** Ease back to the normal follow camera. */
   end(){dir=-1;arrived=null;rideTarget=0;},
   /** Oct 15 2026 (the deep-sea boats ride the swell, ./boatMotion.ts): the deck's heave in metres. The shot follows CAMERA_RIDE of

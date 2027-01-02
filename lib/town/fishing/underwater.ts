@@ -194,15 +194,19 @@ export const UW_LIGHT_GLSL=UW_LIGHT;
  * writing depth and draws after the other opaque meshes (so opaque island geometry below the waterline stays covered). Two render
  * state flags, no shader change, no recompile; restored exactly when the fishing water has faded out.
  */
+export const SKY_BEFORE_SEA=.2;
 export function createOceanClear(scene:T.Scene){
- let ocean:T.Mesh|null=null,saved:{depthWrite:boolean;renderOrder:number}|null=null;
+ let ocean:T.Mesh|null=null,saved:{depthWrite:boolean;renderOrder:number}|null=null,sky:T.Object3D|null=null,skyOrder=0;
  return {
   set(on:boolean){
    if(on===!!saved)return;
    ocean??=(scene.getObjectByName('surrounding-ocean') as T.Mesh|undefined)??null;const m=ocean?.material as T.Material|undefined;if(!ocean||!m||Array.isArray(m))return;
    // renderOrder is shared with swimClear.ts (a late-draw count + the base order in userData), so the two never restore a stale value.
-   if(on){const u=ocean.userData;u.oceanBaseOrder??=ocean.renderOrder;u.oceanLate=(u.oceanLate??0)+1;saved={depthWrite:m.depthWrite,renderOrder:ocean.renderOrder};m.depthWrite=false;ocean.renderOrder=Math.max(u.oceanBaseOrder,.25);}
-   else if(saved){const u=ocean.userData;m.depthWrite=saved.depthWrite;u.oceanLate=Math.max(0,(u.oceanLate??1)-1);if(!u.oceanLate)ocean.renderOrder=u.oceanBaseOrder;saved=null;}
+   if(on){const u=ocean.userData;u.oceanBaseOrder??=ocean.renderOrder;u.oceanLate=(u.oceanLate??0)+1;saved={depthWrite:m.depthWrite,renderOrder:ocean.renderOrder};m.depthWrite=false;ocean.renderOrder=Math.max(u.oceanBaseOrder,.25);
+    // the sky dome is drawn last, wherever no depth was written: over a sea without depth it would paint the sea away (the surf deck, Jan 1 2027).
+    // So it goes before the sea while that lasts (after everything solid on land, so it costs only the sea's own pixels).
+    sky=scene.getObjectByName('sky-dome')??null;if(sky){skyOrder=sky.renderOrder;sky.renderOrder=Math.min(skyOrder,SKY_BEFORE_SEA);}}
+   else if(saved){const u=ocean.userData;m.depthWrite=saved.depthWrite;u.oceanLate=Math.max(0,(u.oceanLate??1)-1);if(!u.oceanLate)ocean.renderOrder=u.oceanBaseOrder;saved=null;if(sky){sky.renderOrder=skyOrder;sky=null;}}
   },
  };
 }

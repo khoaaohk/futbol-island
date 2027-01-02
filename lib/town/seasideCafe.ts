@@ -88,7 +88,7 @@ export function cafeSwimBlocked(x:number,z:number){
  return false;
 }
 /** Swimmers vs the deck: its over-water footprint is not land to a swimmer (they swim under it, between the posts), except the ladder. */
-export const cafeDeckSwimWall=(x:number,z:number)=>!!swimWall.f?.(x,z)||inBox(CAFE_WATER_DECK,x,z)&&!onCafeLadder(x,z,.15);
+export const cafeDeckSwimWall=(x:number,z:number)=>!!swimWall.f?.(x,z)||!!swimWall.h?.(x,z)||inBox(CAFE_WATER_DECK,x,z)&&!onCafeLadder(x,z,.15);
 /** Walk surfaces (rooftopTravel: floors with step access) and their colliders: the two deck rectangles, the steps and the ladder strip. */
 export function cafeWalkSurfaces(){
  const out:(CafeBox&{height:number;stepAccess:true})[]=[];

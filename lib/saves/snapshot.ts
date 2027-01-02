@@ -52,6 +52,7 @@ export const SYNC_KEYS:readonly string[]=[
  'fi2-fishing-comeback-v1',// Fishing "come back tomorrow" (Nov 14 2026, docs/fishing.md): the last day / week the fish of the day / weekly visitor was caught, and how many; ~120 bytes
  'fi2-fishing-secrets-v1',// Fishing delight pass (Nov 7 2026, docs/fishing.md "Delight pass"): two found-once secret stamps (message in a bottle, golden glint); ~50 bytes
  'fi2-beachcomb-v1',// Beachcombing (Oct 14 2026, docs/beachcombing.md): the Shellbook, today's taken spots, the tips seen
+ 'fi2-dig-v1',// Digging with the shovel (Jan 1 2027, lib/town/digging/digRules.ts): today's dug marks, the book "From the sand", the first line read
  'fi2-island-stamps-v1',// The Island stamp book (Nov 23 2026, lib/town/islandStamps.ts): which of the 8 eki stamps, when, their tilt (≤ ~600 bytes)
  'fi2-bug-book-v1',// The Bug book (Oct 20 2026, lib/town/jobs/bugBook.ts): catch counts for the 8 Summit bugs + 8 fireflies and the reward flag (≤ ~130 bytes)
  'fi2-dive-finds-v1',
@@ -76,6 +77,7 @@ export const DEVICE_KEYS:readonly string[]=['fi-game-end-v1'/* the match clock p
  // The energy bar (Oct 12 2026): refilled on each device's first visit of the day and redrawn as the player walks (a float),
  // so it changed on every visit without any progress and made a second copy of the island look different. Per device now.
  'fi2-fuel-v1',
+ // The tool button (Jan 1 2027, lib/town/handTool.ts): pole or shovel, the last one chosen on this device.
  // The Kit Shop studios' phone panel size (Oct 14 2026): a per-device layout preference.
  'fi2-studio-sheet-v1',
  // Ball Studio (Oct 26 2026): the once-per-device "how to draw on the ball" intro (components/shop/BallStudio.tsx DRAW_INTRO_KEY).

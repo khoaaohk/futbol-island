@@ -2,7 +2,7 @@
 //  1. the name is bigger than before (6.4 cm cap, was 4.2 cm), fits between the number and the neck sign-off;
 //  2. a text colour too close to the shirt (contrast < 3) gets an automatic rim in the opposite tone; a readable one keeps the
 //     design's own outline choice;
-//  3. it stays a texture print (painted by the same printText call, no new meshes or materials).
+//  3. it stays a texture print (painted by the same printText call, lib/shop/jerseyType.ts, no new meshes or materials).
 // usage: node tests/jersey-back-name.cjs
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),ts=require('typescript');
 require.extensions['.ts']=(m,f)=>m._compile(ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,f);
@@ -34,7 +34,7 @@ const base={primary:'#1d3a8a',accent:'#f2c14e',textColor:'#ffffff',outline:false
 // 4. In-game kit (owner, Oct 29 2026): the own player's bean shows the worn jersey's back name. One cached coverage texture painted
 //    when the name/font changes (never per frame), sampled only under BEAN_NAME on the own rig's body material, placed between the
 //    number and the collar band; batched players (other players, NPCs) never get the define.
-{const tex=read('lib/graphics/backNameTexture.ts'),skin=read('lib/graphics/beanSkin.ts'),nums=read('lib/graphics/shirtNumbers.ts'),town=read('components/Town.tsx'),paint=read('lib/shop/jerseyPaint.ts');
+{const tex=read('lib/graphics/backNameTexture.ts'),skin=read('lib/graphics/beanSkin.ts'),nums=read('lib/graphics/shirtNumbers.ts'),town=read('components/Town.tsx'),paint=read('lib/shop/jerseyType.ts');
  assert(/if\(cached\?\.key===key\)return cached\.texture;/.test(tex),'name texture cached by name+font');
  assert(/cached\?\.texture\.dispose\(\)/.test(tex),'the previous name texture is disposed');
  assert(/export function paintBackNameCoverage[\s\S]*?backNamePrint\(/.test(paint),'coverage uses the studio print (same tracking)');

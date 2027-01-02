@@ -10,6 +10,7 @@ import {fishById} from '@/lib/town/fishing/fishCatalog';
 import FishArt from './FishArt';
 import ProduceArt from './ProduceArt';
 import BeachFindArt from './BeachFindArt';
+import {digFindById} from '@/lib/town/digging/digFinds';
 import {BEACH_FINDS,beachFindById,OPEN_SHELLBOOK} from '@/lib/town/beachcombing';
 import {useArcadeWallet} from '@/lib/arcade/arcadeWallet';
 import {DAILY_PLAY_COINS,DAILY_PLAY_SECONDS,localPlayDay} from '@/lib/town/dailyPlay';
@@ -50,7 +51,7 @@ export default function IslandBalanceDrawer({onClose}:{onClose:()=>void}){
  // Training meter (lib/town/dailyMeter.ts): read on open from the wallet snapshot; no countdown, no timers.
  const training=trainingMeterView(coins.training.day===localPlayDay(Date.now())?coins.training.earned:0);
  const items=(g:PocketGroup)=><ul className={styles.items} data-pocket-group={g.category}>{g.rows.map(r=>{const fish=r.category==='fish'?fishById(r.id):undefined;return <li key={r.id} data-pocket-item={r.id} data-count={r.count}>
-  <span className={styles.itemArt} aria-hidden="true">{fish?<FishArt fish={fish} size={52}/>:r.category==='beach'&&beachFindById(r.id)?<BeachFindArt find={beachFindById(r.id)!} size={40}/>:<ProduceArt good={r.good} size={38}/>}</span>
+  <span className={styles.itemArt} aria-hidden="true">{fish?<FishArt fish={fish} size={52}/>:r.category==='beach'&&(beachFindById(r.id)??digFindById(r.id))?<BeachFindArt find={(beachFindById(r.id)??digFindById(r.id))!} size={40}/>:<ProduceArt good={r.good} size={38}/>}</span>
   <span className={styles.itemName}><b>{r.name}</b><small>{perItemText(r.each)}</small></span>
   <b className={styles.itemCount} aria-label={`${r.count} in your basket`}>×{r.count}</b>
   <span className={styles.itemValue} aria-label={`worth ${r.value} coins`}>{r.value}<small>coins</small></span>

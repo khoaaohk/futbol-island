@@ -48,6 +48,8 @@ import {countSummitFishCatch} from '../../analytics/summitEvents';
 import {HOTSPOT_HINT,READ_WATER_HINT,SPOOKED_HINT} from './fishingAim';
 import {fightStats,running,setHold,type FightStats,FULL_SPIN_S} from './fishingFight';
 
+/** A cast from anywhere: the place, the area and the water (./anywhere.ts), and who says that the player still stands there. */
+export type LiveCast=import('./anywhere').Cast&{stands:()=>boolean};
 export type CatchView={id:FishId;size:number;isNew:boolean;isBiggest:boolean;inBasket:boolean;
  /** Nov 14 2026: this species' best size before this catch (0 = the first one), for the "New record!" line. */
  prevBest?:number};
@@ -118,7 +120,7 @@ export const SPIN_CLICKS_PER_REV=4;
 
 type Lander=(id:FishId,size:number)=>Omit<CatchView,'id'|'size'>;
 export function createFishingSession(land:Lander,cue:(kind:FishCue,strength?:number)=>void=()=>{}){
- let view=IDLE,session:Session=createSession(),pending:string|null=null,stopRequested=false,lessonKey=0,tapEvents:SessionEvent[]=[];const shown=new Set<string>();
+ let view=IDLE,session:Session=createSession(),pending:string|null=null,pendingCast:LiveCast|null=null,stopRequested=false,lessonKey=0,tapEvents:SessionEvent[]=[];const shown=new Set<string>();
  let paused=false,aimInput:AimInput|null=null,aimCast:AimInput|null=null,water:FishingView['water']='calm';
  let options:FishingOptions={lure:null},roll:CatchRoll|null=null,fightHint:string|null=null;
  // The spin input (the HUD's pointer circles): the last rate and when it came; a steady hold (Space / Enter) is rate 1.
@@ -197,6 +199,9 @@ export function createFishingSession(land:Lander,cue:(kind:FishCue,strength?:num
   get catchRoll(){return roll;},
   /** HUD: start fishing at a spot (the world picks it up on its next frame). */
   start(spotId:string){if(!spotById(spotId))return;pending=spotId;stopRequested=false;},
+  /** ?hands=1: a cast from anywhere (./anywhere.ts). Its place may be no spot of the catalogue (id 'open-water'): saves keep its species and no place. */
+  startCast(c:LiveCast){pendingCast=c;stopRequested=false;},
+  takeCast(){const c=pendingCast;pendingCast=null;return c;},
   /** HUD / Space / tap on the water. Hooking always starts the spin fight. Nov 6 2026 ("wait honest"): while a shadow swims in or
       *  nibbles the button reads Wait… and every input is ignored with no penalty (no scare), and so is Cast during the catch's read
       *  time (castLock). The core's scare on a nibble tap stays for other callers. */
@@ -229,7 +234,7 @@ export function createFishingSession(land:Lander,cue:(kind:FishCue,strength?:num
   setWater(w:FishingView['water']){if(water===w)return;water=w;if(view.active&&(session.phase==='floating'||session.phase==='casting'))publish({water,hint:session.phase==='floating'?floatHint(w):view.hint});else publish({water});},
   /** World: taps since the last frame (for splash rings on hook / scare). */
   drainTapEvents(){const e=tapEvents;tapEvents=[];return e;},
-  stop(){if(view.active||pending)stopRequested=true;pending=null;},
+  stop(){if(view.active||pending)stopRequested=true;pending=pendingCast=null;},
   // ---- world side ----
   takePending(){const p=pending;pending=null;return p;},
   takeStop(){const s=stopRequested;stopRequested=false;return s;},

@@ -94,7 +94,7 @@ export function mountUnder(root:HTMLElement,o:{base?:string;first?:Promise<Respo
    else if(e==='stream-out'){place.removeAttribute('data-on');sound.rush(.5);if(sayL.textContent===GETOUT)say.removeAttribute('data-on');}
    else if(e==='stream-pool'){if(once('pool'))speak('','The next stream starts straight ahead. Swim to the side to stay here.',3600,true);}
    else if(e==='stream-push'){sound.rush(.8);sound.bubbles(6);speak('Way out only','The water shoots out here. Go in at the other end.',3200);}
-   else if(e==='sub-tight'||e==='sail-tight')speak('',`No room for the ${e==='sub-tight'?'submarine':'sailfish'} here. Swim out a little.`,2800);
+   else if(e==='cave-out')speak('','It is small in here. You swim the last bit.',2600);else if(e==='sub-tight'||e==='sail-tight')speak('',`No room for the ${e==='sub-tight'?'submarine':'sailfish'} here. Swim out a little.`,2800);
    else if(e==='sail-late')speak('','The sailfish could not come. Check your connection, then try again.',3200);
    else if(e==='heavy')speak('','Too heavy to carry. Take the submarine.',3000);
    else if(e==='goal-ball'){sound.find();speak('Goal!',once('goal')?'You saw the gap and picked it out.':'',2200);}

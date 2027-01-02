@@ -169,3 +169,17 @@ legend-home
 home-ways
 map-nando
 sea-first-piece
+# Jan 2 2027: the sea cave, fishing anywhere, digging (on by default from this release, lib/newIsland.ts)
+cave-plan
+cave-walk
+cave-whole
+cave-swim
+cave-rides
+cave-rock
+cave-lens
+cave-mount
+cave-life
+fish-anywhere
+hands-town
+hand-tool
+digging

@@ -67,6 +67,8 @@ export type StadiumTouches={readonly touches:readonly {readonly serial:number;re
 export const STADIUM_SINGING=false;
 export const STADIUM_SOUND={fullD:3,plazaD:30,edgeD:110,plazaLevel:.5,roofH:28,deadband:.08,quantum:.05,tc:.8,tick:.1,stopAfter:4,
  teardown:30,chantFade:2,chantIn:1.2,rate:22050,goalHold:3,tail:1.8} as const;
+/** The whole stadium beside the island's music (Khoa, Jan 1 2027: "lower the volume a little more to match with the island music"): 3 dB down. */
+export const STADIUM_LEVEL=.7;
 /** Live mix (before the island effects bus). */
 export const STADIUM_MIX={out:1,murmur:.2,roar:.3,rumble:.35,chant:.75,wave:.32,goal:.75,react:.42,lite:.85,
  /** the recordings (each file is normalised: bed -20, roar -18, goal -16, reactions -18/-20 dB RMS) */
@@ -543,7 +545,7 @@ export function createStadiumSound(host:StadiumSoundHost){
  function pan(c:AudioContext,v:number):Pan{if(typeof c.createStereoPanner==='function'){const p=c.createStereoPanner();p.pan.value=v;return p;}return c.createGain();}
  function graph(c:AudioContext,master:AudioNode){
   const nodes:AudioNode[]=[],gain=(v=0)=>{const n=c.createGain();n.gain.value=v;nodes.push(n);return n;},filt=(type:BiquadFilterType,hz:number,q:number)=>{const f=c.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=q;nodes.push(f);return f;};
-  const b=bank!,out=gain(0);out.connect(master);rumble??=rumbleBuffer(c);
+  const b=bank!,out=gain(0),trim=gain(STADIUM_LEVEL);out.connect(trim);trim.connect(master);rumble??=rumbleBuffer(c);
   const bed=b.rec.bed??b.syn.murmur!,roar=b.rec.roar??b.syn.roar!;
   const gMur=gain(),gRoar=gain(),fRoar=filt('lowpass',1200,.5),gRum=gain(),fRum=filt('lowpass',110,.8);gMur.connect(out);fRoar.connect(gRoar);gRoar.connect(out);fRum.connect(gRum);gRum.connect(out);
   const side=(sg:GainNode,v:number):Side=>{const gg=gain(1),p=pan(c,v);nodes.push(p);gg.connect(p);p.connect(sg);return {g:gg,p};};

@@ -10,7 +10,7 @@ import {LIFE} from './life';
 import {createShoal,shoalMaterial} from './life/shoal';
 import type {GiantKind} from './life/giants';
 import type {Life,LifeOptions,V3} from './life/kit';
-import {NEAR,type SeaId} from './seaIds';
+import {MORE,NEAR,type SeaId} from './seaIds';
 /** How an animal is shown. */
 type View={/** How far it looks away from you (degrees: 0 = at you, 90 = to the left), how far the lens stands over it. */turn:number;over:number;/** How many, how big, how wide they stand; or each one's place (jellies, seahorses). */n?:number;scale?:number;range?:number;spots?:readonly (readonly number[])[];seed?:number;/** Seconds it lives before it is drawn (its pose). */live?:number;/** Numbers of its own set after that: [which of iA (0-3) or iB (4-7), value]. */set?:readonly (readonly [number,number])[];/** It lives on the floor: what is under the sand is not drawn. */low?:boolean;/** ... but it is up over the sand now, all of it. */up?:boolean;/** From so deep that its own lamps shine (paint.ts lights them with the depth). */deep?:boolean;/** It keeps the slant it has as it swims (else it lies level). */free?:boolean};
 const FROM:View={turn:62,over:12},VIEWS:Partial<Record<SeaId,View>>={
@@ -67,7 +67,7 @@ export function createArt(o:{renderer:T.WebGLRenderer;/** The sea's own light on
    const big=g.value,m=big.mesh as T.InstancedMesh,M=new T.Matrix4().makeTranslation(0,at[1],0),q=(m.material as T.ShaderMaterial).uniforms;m.visible=true;if(m.isInstancedMesh){m.count=1;m.setMatrixAt(0,M);m.matrix.identity();}else m.matrix.copy(M);m.matrixWorldNeedsUpdate=true;q.uBeat.value.set(1.1,.85,0,0);q.uCr.value.set(40,0,22,0);
    return{it:m,at:mid,/* built along x, the others along z */yaw:Math.PI/2,r:9,floor:null,done:()=>big.dispose()};}
   if(SHOAL.has(id)){const m=shoalMaterial(U,id as 'snapper'),X=v.seed??13,s=createShoal(m,{kind:id as 'snapper',/* the place throws the dice: here five of them lie well */x:X,y:at[1],z:0,rx:2,rz:1,ry:.06,turn:0,n:5,fill:.11,w:1.15,speed:1,size:.9},1,0);/* so far along its round that it is in front of you, side on */U.uTime.value=(Math.PI/2-.11*Math.PI)*1.5;mid.x=X;s.look({x:X,y:at[1],z:3},1e3);return{it:s.mesh,at:mid,yaw:0,r:2.4,floor:null,done(){s.dispose();m.dispose();}};}
-  const make=(LIFE as unknown as Record<string,((o:LifeOptions&{range?:number;spots?:unknown})=>Life)|undefined>)[MAKER[id]??id];if(!make)return null;
+  const make=(LIFE as unknown as Record<string,((o:LifeOptions&{range?:number;spots?:unknown})=>Life)|undefined>)[MAKER[id]??id]??(MORE?.ids.includes(id)?(await import('../cave/caveArt')).ART[id]:undefined);if(!make)return null;
   const floor=low??at[1]-40,life=make({U,tier:0,at,floor:()=>floor,seed:v.seed??3,n:v.n??1,...(v.spots?{spots:v.spots}:{}),...(v.scale?{scale:v.scale}:{}),...(v.range!==undefined?{range:v.range}:{})}),far={x:60,y:at[1],z:60,yaw:0},P=new T.Vector3(...at);
   const bodies=()=>{const l:T.InstancedMesh[]=[];life.group.traverse(c=>{const m=c as T.InstancedMesh;if(m.isInstancedMesh&&m.count>0&&m.visible)l.push(m);});return l;};
   /* the lens stands near enough for the fine shape and not so near that the animal makes way for it */

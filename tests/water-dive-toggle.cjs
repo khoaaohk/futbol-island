@@ -120,7 +120,7 @@ ok('shore (user, Oct 19 2026: "when diving and headed to the shore, diver goes m
  assert.equal(water.state.phase,'land','swam out onto the beach');
  // Dive is greyed over a bed with no room (the shore band), live again further out; the no-seabed host keeps the old behaviour.
  assert(S.diveBedRoom(2.5)===0&&S.diveBedRoom(4.2)===S.DIVE.depth&&S.diveBedRoom(3.4)>0&&S.diveBedRoom(3.4)<S.DIVE.depth);
- const T=fs.readFileSync('components/Town.tsx','utf8');assert.match(T,/createWaterState\(waterProbe,\(\)=>reduced,\(x,z\)=>\{const f=world\.islandShore\.field;return f\?clearBedDepthAt\(f,x,z\)/,'Town feeds the drawn bed');
+ const T=fs.readFileSync('components/Town.tsx','utf8');assert.match(T,/createWaterState\(waterProbe,\(\)=>reduced,\(x,z\)=>\{const f=world\.islandShore\.field;return f&&!CV\?\.here\?clearBedDepthAt\(f,x,z\)/,'Town feeds the drawn bed');
 });
 
 ok('clearBedDepthAt: the bed mesh as drawn (lattice vertices at uwDepthAt of the field distance, the PlaneGeometry triangle split)',()=>{

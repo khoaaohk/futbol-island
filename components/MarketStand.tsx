@@ -11,6 +11,7 @@ import {DoneButton} from './DoneButton';
 import FishArt from './FishArt';
 import ProduceArt from './ProduceArt';
 import BeachFindArt from './BeachFindArt';
+import {digFindById} from '@/lib/town/digging/digFinds';
 import MarketCardsSection from './MarketCardsSection';
 import shell from './ModalShell.module.css';
 import styles from './MarketStand.module.css';
@@ -93,7 +94,7 @@ function Goods({kind,lines,busy,onOne,onAll,seller}:{kind:'fish'|'produce'|'beac
  const total=islandMarket.quote(kind).coins;
  return <section className={styles.goods} aria-label={kind==='fish'?'Sell fish':kind==='beach'?'Sell beach finds':'Sell produce'}>
   <ul>{lines.map(({good,count,each,eachText,full,plenty,fotd})=>{const fish=kind==='fish'?fishById(good.id):undefined;return <li key={good.id} data-good={good.id} data-plenty={plenty||undefined}>
-   <span className={styles.art}>{fish?<FishArt fish={fish} size={64}/>:kind==='beach'&&beachFindById(good.id)?<BeachFindArt find={beachFindById(good.id)!} size={44}/>:<ProduceArt good={good} size={40}/>}</span>
+   <span className={styles.art}>{fish?<FishArt fish={fish} size={64}/>:kind==='beach'&&(beachFindById(good.id)??digFindById(good.id))?<BeachFindArt find={(beachFindById(good.id)??digFindById(good.id))!} size={44}/>:<ProduceArt good={good} size={40}/>}</span>
    <span className={styles.name}><b>{count>1?good.plural:good.name} × {count}</b>{fish&&<small>{fish.club.name}</small>}{plenty&&<small className={styles.plenty} data-plenty-note>{`${seller} already has plenty of ${good.plural.toLowerCase()} today: ${eachText}. Fresh tomorrow!`}</small>}</span>
    <span className={styles.price} data-market-price={good.id}><b>{eachText}</b>{fotd&&<small className={styles.fotdTag} data-fotd-price>Fish of the day: double</small>}{each<full&&<small>full price {full}</small>}</span>
    <button type="button" className={styles.one} disabled={busy} onClick={()=>onOne(good.id)} aria-label={`Sell one ${good.name} (${eachText})`}>Sell 1</button>

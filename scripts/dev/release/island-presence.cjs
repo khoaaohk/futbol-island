@@ -63,7 +63,8 @@ for (const v of variants) if (!(v in VARIANTS)) { console.error('unknown variant
 const AREA_S = c.num('area-s', 60);
 for (const p of profs) if (!PROFILES[p]) { console.error('unknown profile ' + p + ' (' + Object.keys(PROFILES).join(',') + ')'); process.exit(2); }
 // local builds call the live party relay, which refuses a localhost origin (CORS): that noise is allowed on non-production hosts only
-const LOCAL_NOISE = /futbol-party-relay\.[\w.-]+\.workers\.dev.*(CORS|blocked|access control checks)|^[\d.]+ Failed to load resource: net::ERR_FAILED$|^[\d.]+ (Failed to load resource: )?Origin https?:\/\/(localhost|127\.0\.0\.1|192\.168\.[\d.]+|10\.[\d.]+)(:\d+)? is not allowed by Access-Control-Allow-Origin/; // rc-lag6: + WebKit's wording ('Origin http://localhost:<port> is not allowed by Access-Control-Allow-Origin. Status code: 403', '... due to access control checks.')
+// Jan 2 2027: the world globe's store is not set up on a local server (503 from /api/globe, and only that address)
+const LOCAL_NOISE = /status of 503 .*<https?:\/\/[\w.:-]+\/api\/globe>$|futbol-party-relay\.[\w.-]+\.workers\.dev.*(CORS|blocked|access control checks)|^[\d.]+ Failed to load resource: net::ERR_FAILED$|^[\d.]+ (Failed to load resource: )?Origin https?:\/\/(localhost|127\.0\.0\.1|192\.168\.[\d.]+|10\.[\d.]+)(:\d+)? is not allowed by Access-Control-Allow-Origin/; // rc-lag6: + WebKit's wording ('Origin http://localhost:<port> is not allowed by Access-Control-Allow-Origin. Status code: 403', '... due to access control checks.')
 const ALLOW = c.str('allow-err', '') ? new RegExp(c.str('allow-err')) : (/^https?:\/\/(localhost|127\.|192\.168\.|10\.)/.test(BASE) ? LOCAL_NOISE : null);
 const { say, out } = L.reporter(c.opt);
 const PAGE = fs.readFileSync(path.join(__dirname, 'island-presence-page.js'), 'utf8');
@@ -109,10 +110,21 @@ async function areaIdle(p, maxMs = 5000, minMs = 800) {
   return await ev(p, () => (window.__fiArea ? window.__fiArea() : null));
 }
 // one inventory: OBSERVE (no movement) then VISIT (teleport per spot) when the hooks allow it
+// Jan 2 2027: on the first round the player still glided in from the start of the game, 17 m off and in the air at EVERY spot, so A looked at the
+// stadium from above and B / C from the pitch ("10,000 triangles lost"). Nothing is measured before the player stands on the ground.
+async function land(p, maxMs = 25000) {
+  const t = Date.now(); let prev = null, still = 0, ride = null;
+  while (Date.now() - t < maxMs) {
+    await walkMode(p); ride = await ev(p, () => { const f = window.__fi2; return f.rideRef ? f.rideRef.current : 'walk'; });
+    const q = await pos(p); if (q && !q.__err) { still = prev && ride === 'walk' && Math.hypot(q.x - prev.x, q.y - prev.y, q.z - prev.z) < .05 ? still + 1 : 0; prev = q; }
+    if (still >= 3) break; await p.waitForTimeout(300);
+  }
+  return { ride, still: still >= 3, s: Math.round((Date.now() - t) / 100) / 10 };
+}
 async function inventory(p, tag, move) {
-  const t0 = Date.now(), obs = await ev(p, s => window.__ipInv(s), SPOTS); const visit = {}, shots = {};
+  const t0 = Date.now(), obs = await ev(p, s => window.__ipInv(s), SPOTS); const visit = {}, shots = {}; let onFoot = null;
   if (move) {
-    await walkMode(p); await p.waitForTimeout(600);
+    onFoot = await land(p);
     for (const s of SPOTS) {
       // rc-lag6 (Dec 3 2026): a visit that did not arrive (iPhone rc-lag5: summit, 677 m away = the player was put back elsewhere while the
       // far area streamed in) is retried up to 3 times with a longer settle; only then does the row fail
@@ -132,7 +144,7 @@ async function inventory(p, tag, move) {
     }
   }
   say(`  inventory ${tag} ${((Date.now() - t0) / 1000).toFixed(0)} s`);
-  return { tag, obs, visit, shots };
+  return { tag, obs, visit, shots, onFoot };
 }
 // keys like a player: camera-relative arrows (Up = where the camera looks, Right = its right), the held combination chosen each tick as the
 // one of the 8 whose direction is closest to the next waypoint (the camera direction is read, not set). Boost = Space tapped every 0.7 s.
@@ -277,7 +289,7 @@ function invChecks(rows, A, X, label, lowMem) {
   rows.push(...namedRows(A, X, label)); // presence-named.cjs: view-culled stadium roofs (westShown false) are not "missing"
   if (X.obs && A.obs && X.obs.total && !lowMem && low(X.obs.total.filled, A.obs.total.filled, 0.02)) rows.push({ spot: '(island)', kind: 'chunks filled total', expected: A.obs.total.filled, [label]: X.obs.total.filled, vs: 'A' });
 }
-const slim = inv => ({ tag: inv.tag, obs: inv.obs, visit: inv.visit });
+const slim = inv => ({ tag: inv.tag, obs: inv.obs, visit: inv.visit, onFoot: inv.onFoot });
 const pathOf = inv => (inv.obs && inv.obs.pb && /^true/.test(inv.obs.pb) ? 'prebuilt' : 'device');
 
 let PHONE_NOW = false;

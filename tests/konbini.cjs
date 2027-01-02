@@ -392,7 +392,7 @@ const {BOOK_PRICE}=require('../lib/books/catalog.ts');
   mem.set(B.BALL_RECORD_KEY,'{bad');assert.equal(B.readBallRecord(st).best,0,'corrupt → fresh');mem.set(B.BALL_RECORD_KEY,'{"v":2,"best":99}');assert.equal(B.readBallRecord(st).best,0,'other version ignored');
   assert.equal(B.readBallRecord(null).best,0,'no storage (private mode) still works');
   // No charge or save changes: the module and the room's ball handler never touch coins, purchases, stamps or collections.
-  const ballSrc=fs.readFileSync(path.join(__dirname,'../lib/konbini/konbiniBall.ts'),'utf8'),room=fs.readFileSync(path.join(__dirname,'../components/KonbiniRoom.tsx'),'utf8');
+  const ballSrc=['konbiniBall','konbiniBallRecord'].map(f=>fs.readFileSync(path.join(__dirname,`../lib/konbini/${f}.ts`),'utf8')).join('\n'),room=fs.readFileSync(path.join(__dirname,'../components/KonbiniRoom.tsx'),'utf8');
   assert(!/wallet|spend|ledger|buyFood|buyVending|stamp|collection|purchase/i.test(ballSrc.replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm,'')),'konbiniBall has no economy access');
   const handler=room.slice(room.indexOf('ballEvent.current=e=>'),room.indexOf('};',room.indexOf('ballEvent.current=e=>')));
   assert(handler.length>50&&!/buy|pay|wallet|stamp|resolveFood|credit|recordExplore/i.test(handler),'the room’s ball handler only shows bubbles and saves the best');

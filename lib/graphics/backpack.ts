@@ -171,8 +171,8 @@ export function createBackpack(){
     // A very light body (white shorts) reads as a blank blob: lean it to the shirt-trim side a touch.
     if(palette[BACKPACK_ROLE.body].getHSL({h:0,s:0,l:0}).l>.82)palette[BACKPACK_ROLE.body].lerp(palette[BACKPACK_ROLE.trim],.18);
     const c=mesh.geometry.attributes.color as T.BufferAttribute|undefined;if(!c)return;
-    const P=mesh.geometry.attributes.position,B=palette[BACKPACK_ROLE.body];
-    for(let i=0;i<roles.length;i++){const o=roles[i],col=palette[o],k=quiet&&(o===BACKPACK_ROLE.white||o===BACKPACK_ROLE.black||o===BACKPACK_ROLE.trim&&P.getY(i)<.06)?quiet:0;c.setXYZ(i,col.r+(B.r-col.r)*k,col.g+(B.g-col.g)*k,col.b+(B.b-col.b)*k);}c.needsUpdate=true;
+    const P=mesh.geometry.attributes.position,B=palette[BACKPACK_ROLE.body],S=palette[BACKPACK_ROLE.trim];/* a swimmer's straps in the shirt's colour: dark, they made goggles of the pack */
+    for(let i=0;i<roles.length;i++){const o=roles[i],col=palette[o],strap=o===BACKPACK_ROLE.strap,to=strap?S:B,k=quiet&&(strap||o===BACKPACK_ROLE.white||o===BACKPACK_ROLE.black||o===BACKPACK_ROLE.trim&&P.getY(i)<.06)?quiet:0;c.setXYZ(i,col.r+(to.r-col.r)*k,col.g+(to.g-col.g)*k,col.b+(to.b-col.b)*k);}c.needsUpdate=true;
   };
   const shape:BeanShape={...DEFAULT_BEAN_SHAPE},built:BeanShape={...DEFAULT_BEAN_SHAPE,H:-1};const centre=new T.Vector3();
   const rebuild=()=>{

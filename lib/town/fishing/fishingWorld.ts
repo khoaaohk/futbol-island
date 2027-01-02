@@ -2,6 +2,7 @@ import * as T from 'three';import type {Conductor} from '../../conductor';
 import {comicOn} from '../../graphics/comicLook';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import {createBuildingGlow} from '../../graphics/buildingGlow';
+import type {LiveCast} from './fishingSession';
 import {FISH_SPOTS,MARKET_STAND,POND_SURFACE_Y,type FishSpot} from './fishSpots';
 import type {FishingVisuals} from './fishingVisuals';
 import {markFishingNear} from './fishingSignals';
@@ -13,7 +14,7 @@ const VISUALS_PREFETCH=100;
 let visualsModule:typeof import('./fishingVisuals')|null=null,visualsLoading:Promise<void>|null=null;
 // QA Nov 14 2026: a failed load (offline at the pier) is retried at most every 5 s, not every frame (lib/retryGate.ts).
 const visualsRetry=retryGate();
-const loadFishingVisuals=()=>{markFishingNear();if(!visualsLoading&&!visualsRetry.ready())return Promise.resolve();visualsLoading??=import('./fishingVisuals').then(m=>{visualsModule=m;},()=>{visualsLoading=null;visualsRetry.fail();});return visualsLoading;};
+export const loadFishingVisuals=()=>{markFishingNear();if(!visualsLoading&&!visualsRetry.ready())return Promise.resolve();visualsLoading??=import('./fishingVisuals').then(m=>{visualsModule=m;},()=>{visualsLoading=null;visualsRetry.fail();});return visualsLoading;};
 import {createFishingCamera} from './fishingCamera';
 import {comicKioskPaint} from '../../graphics/comicFishing';
 import {buildKioskGeometry,kioskAt,kioskVariant,stallColliders,stallType,stallYaw,STALL_TYPES} from './fishingKiosk';
@@ -103,19 +104,21 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  const fightLook={tension:0,lateral:{x:0,z:0},running:false,stun:0},arcShown={t:-1,p:-1};
  /** The deep-sea boat the player is fishing from (null on shore). */
  const liveBoat=()=>liveSpot>=0&&FISH_SPOTS[liveSpot].boat?boatOf.get(FISH_SPOTS[liveSpot].id)??null:null;
+ /** ?hands=1: the cast from anywhere that is on (./anywhere.ts); null at a spot. Its `wet` says which water the float and the fish may use. */
+ let free:LiveCast|null=null;const liveAt=():FishSpot=>free?.place??FISH_SPOTS[liveSpot];
  const cam=createFishingCamera();let liveSpot=-1,visuals:FishingVisuals|null=null,fishing=false,stand={x:0,z:0},cast:Landing=castPoint(FISH_SPOTS[0],FISH_SPOTS[0]);const labelPoint=new T.Vector3();
  // Aimed casting (Oct 14 2026, fishingAim.ts): the aim area, this session's hotspots (re-placed every few minutes), the aim
  // preview, the recent casts (spooked water) and the session clock for the hotspots' drift. All per session, none at rest.
  let area:AimArea|null=null,hotspots:Hotspot[]=[],hotBucket=-1,sessionNo=0,aimLanding:Landing|null=null,clock=0;const castMarks:CastMark[]=[];
  const aimRay=new T.Raycaster(),aimPlane=new T.Plane(new T.Vector3(0,1,0),.43),aimHit=new T.Vector3(),aimNdc=new T.Vector2();
- const replanHotspots=(s:FishSpot,nowS:number)=>{if(!area)return;hotBucket=Math.floor(nowS/HOTSPOT_RESEED);hotspots=planHotspots(s,area,hotspotSeed(s.id,nowS,sessionNo));visuals?.setHotspots?.(hotspots);};
+ const replanHotspots=(s:FishSpot,nowS:number)=>{if(!area)return;hotBucket=Math.floor(nowS/HOTSPOT_RESEED);hotspots=planHotspots(s,area,hotspotSeed(s.id,nowS,sessionNo),free?.wet);visuals?.setHotspots?.(hotspots);};
  /** A cast just started: where it lands (aimed or quick), and what the water there is like (hotspot, spooked). */
  /** Where an aim input lands (a screen point is cast onto the sea plane through the camera), clamped to the spot's water. */
  const landingFor=(input:NonNullable<FishingSessionApi['aimInput']>,camera:T.Camera):Landing|null=>{if(!area)return null;
-  if(input.kind==='polar')return clampAim(area,aimPolar(area,input.u,input.charge!==undefined?aimCharge(performance.now()-input.charge):input.v));
-  aimNdc.set(input.x,input.y);aimRay.setFromCamera(aimNdc,camera);return aimRay.ray.intersectPlane(aimPlane,aimHit)?clampAim(area,{x:aimHit.x,z:aimHit.z}):null;};
+  if(input.kind==='polar')return clampAim(area,aimPolar(area,input.u,input.charge!==undefined?aimCharge(performance.now()-input.charge):input.v),free?.wet);
+  aimNdc.set(input.x,input.y);aimRay.setFromCamera(aimNdc,camera);return aimRay.ray.intersectPlane(aimPlane,aimHit)?clampAim(area,{x:aimHit.x,z:aimHit.z},free?.wet):null;};
  const landCast=(api:FishingSessionApi,s:FishSpot,nowS:number,camera:T.Camera)=>{if(!area)return;
-  const aimed=api.takeAimedCast();cast=(aimed&&landingFor(aimed,camera))||quickCast(area,Math.random);aimLanding=null;
+  const aimed=api.takeAimedCast();cast=(aimed&&landingFor(aimed,camera))||quickCast(area,Math.random,free?.wet);aimLanding=null;
   const hot=hotAt(hotspots,cast.x,cast.z,clock),spook=spookAt(castMarks,cast.x,cast.z,nowS);rememberCast(castMarks,cast.x,cast.z,nowS);
   api.session.mods={hot,spook};api.setWater(spook>=.3?'spooked':hot>=.3?'hot':'calm');visuals?.setCast?.(cast,cast.dir);};
  /** Near a spot (45 m) or fishing: the visuals exist; 80 m away and idle: they are disposed (docs/fishing-visuals-HANDOFF.md). */
@@ -126,19 +129,21 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
  const nearAnySpot=(x:number,z:number,r:number)=>FISH_SPOTS.some(s=>Math.abs(x-s.x)<r&&Math.abs(z-s.z)<r);
  const makeVisuals=()=>{if(visualsModule&&player)return visualsModule.createFishingVisuals(scene,player,renderer);void loadFishingVisuals();return null;};
  const beat=(e:SessionEvent)=>{if(!visuals)return;if(e==='run')visuals.splash('small');else if(e==='leap')visuals.splash('hook');else if(e==='slip')visuals.nibble();if(e==='splash')visuals.splash('land');else if(e==='reel')visuals.nibble();else if(e==='nibble')visuals.nibble();else if(e==='bite')visuals.splash('bite');else if(e==='hooked')visuals.splash('hook');else if(e==='scared'||e==='escaped')visuals.splash('small');};
- const stopFishing=(api:FishingSessionApi)=>{liveBoat()?.ride(false);cam.ride(0);fishing=false;cam.end();visuals?.end();api.end();hideFloat(liveSpot,false);liveSpot=-1;area=null;hotspots=[];aimLanding=null;};
+ const stopFishing=(api:FishingSessionApi)=>{liveBoat()?.ride(false);cam.ride(0);fishing=false;cam.end();visuals?.end();api.end();hideFloat(liveSpot,false);liveSpot=-1;free=null;area=null;hotspots=[];aimLanding=null;};
  const driver=player&&session?(c:FishingUpdate,near:number):number=>{
   // Paused under the Fishbook / market stand: the island renders one last frame after the player rig has re-posed,
   // so re-apply the frozen angler pose (arms, rod, line) with no time step instead of skipping it (the character used to snap).
   // Leaving ends the session BEFORE the pause check (Oct 15 2026, user: "fishing hud is showing when flying"): a stop, a walk
   // away, any ride / launch / teleport / water (onFoot false) ends it even under a dialog or the balances. canEnter only counts
   // unpaused: the Fishbook / stand / balances themselves make it false (Town's settingsRef) and must not end the session.
-  if(fishing&&(session.takeStop()||Math.hypot(c.x-stand.x,c.z-stand.z)>1.3||!c.onFoot||!c.canEnter&&!session.paused))stopFishing(session);
+  if(fishing&&(session.takeStop()||Math.hypot(c.x-stand.x,c.z-stand.z)>1.3||!(free?free.stands():c.onFoot)||!c.canEnter&&!session.paused))stopFishing(session);
   // The HUD only lives while THIS world fishes: a session left active by a previous world (a Fast Refresh / remount of Town
   // while fishing, "it happened when i was in the water and it refreshed") is ended here instead of floating over the island.
   if(!fishing&&session.getView().active)session.end();
   if(session.paused){if(fishing&&visuals)visuals.frame(0,c.elapsed,c.reduced);return near;}
-  const pending=session.takePending();
+  const pending=session.takePending(),from=session.takeCast();
+  if(from&&!fishing){free=from;const s=from.place;fishing=true;stand={x:c.x,z:c.z};area={...from.area,stand,phone:c.height>c.width};cast=area.base;session.begin(s.id);sessionNo++;clock=0;aimLanding=null;
+   visuals??=makeVisuals();visuals?.begin(stand,cast,cast.dir,s,from.drop,from.area.min-1);visuals?.setLook?.(session.look);lookSeen=session.lookRev;replanHotspots(s,c.now/1000);cam.begin(stand,cast.dir,cast.distance,undefined,s.camera,from.drop,from.ground);}
   if(pending&&!fishing){const i=FISH_SPOTS.findIndex(s=>s.id===pending),s=FISH_SPOTS[i];
    if(s&&near===i){liveSpot=i;fishing=true;stand={x:c.x,z:c.z};area=aimArea(s,stand,c.height>c.width);cast=area.base;session.begin(s.id);if(i===discoverSpot)countRippleStart();hideFloat(i,true);
     sessionNo++;clock=0;aimLanding=null;liveBoat()?.ride(true);
@@ -149,10 +154,10 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
   if(fishing){
    if(session.takeStop())stopFishing(session);
    else{const o=session.options;if(session.session.phase==='reeling')session.tickSpin(c.now);/* the finger's spin rate fades once it stops */
-    events.push(...stepSession(session.session,FISH_SPOTS[liveSpot],c.dt,Math.random,{easy:c.reduced||session.easyBite||isNewAngler(),out:cast.dir,approach:(r,f)=>planApproach(cast,r,f),lure:o.lure,roll:session.catchRoll??undefined}));if(events.length||session.session.phase==='reeling')session.handle(events);}
+    events.push(...stepSession(session.session,liveAt(),c.dt,Math.random,{easy:c.reduced||session.easyBite||isNewAngler(),out:cast.dir,approach:(r,f)=>planApproach(cast,r,f,free?.wet),lure:o.lure,roll:session.catchRoll??undefined}));if(events.length||session.session.phase==='reeling')session.handle(events);}
   }else session.takeStop();
   const taps=session.drainTapEvents();events.push(...taps);
-  if(fishing){const s=FISH_SPOTS[liveSpot],nowS=c.now/1000,ph=session.session.phase;clock+=c.dt;
+  if(fishing){const s=liveAt(),nowS=c.now/1000,ph=session.session.phase;clock+=c.dt;
    // A lure (or float skin) chosen mid-session recolours the float within a frame: setLook bumps lookRev.
    if(session.lookRev!==lookSeen){lookSeen=session.lookRev;visuals?.setLook?.(session.look);}
    if(Math.floor(nowS/HOTSPOT_RESEED)!==hotBucket&&ph!=='approach'&&ph!=='nibble'&&ph!=='bite'&&ph!=='reeling')replanHotspots(s,nowS);
@@ -172,7 +177,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
   // Visuals lifecycle + drive (no logic in the visuals; they only show the current state).
   const around=fishing||nearAnySpot(c.x,c.z,45);
   if(!visualsModule&&nearAnySpot(c.x,c.z,VISUALS_PREFETCH))void loadFishingVisuals();
-  if(!visuals&&around&&!SAND.i/* not in the first beat above the sea: when you are really up */){visuals=makeVisuals();if(visuals&&fishing){visuals.begin(stand,cast,cast.dir);visuals.setLook?.(session.look);visuals.setHotspots?.(hotspots);}}
+  if(!visuals&&around&&!SAND.i/* not in the first beat above the sea: when you are really up */){visuals=makeVisuals();if(visuals&&fishing){visuals.begin(stand,cast,cast.dir,free?.place,free?.drop,free?free.area.min-1:undefined);visuals.setLook?.(session.look);visuals.setHotspots?.(hotspots);}}
   if(visuals&&!fishing&&!visuals.busy&&!nearAnySpot(c.x,c.z,80)){visuals.dispose();visuals=null;}
   if(visuals){
    visuals.setCoastVisible(around);
@@ -190,7 +195,7 @@ export function createFishingWorld(scene:T.Scene,player?:T.Object3D,session?:Fis
   if(fishing)cam.ride(liveBoat()?.motion.heave??0);
   cam.closeUp(fishing?visuals?.closeUp??null:null);// the Rare / Legendary landing's slow-motion close-up
   const label=c.ui<HTMLElement>('[data-fish-catch]');
-  if(label){const show=fishing&&!!visuals&&session.session.phase==='caught';
+  if(label){const show=fishing&&!!visuals&&session.session.phase==='caught'&&!visuals.climbing;
    if(show){visuals!.labelAnchor(labelPoint).project(c.camera);const narrow=c.width<560,px=(labelPoint.x+1)*c.width/2,py=(1-labelPoint.y)*c.height/2;
     // Beside the angler (the held-up fish stays visible); on narrow phones, docked just above the big reel (160 px at bottom
     // 28 px + safe area, see FishingHost.module.css .controls) so it never covers the angler or the reel.

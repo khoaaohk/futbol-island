@@ -112,7 +112,7 @@ async function persistentContext(profile, { eng } = {}) {
 function watch(p, t0 = Date.now()) {
   const L = { errs: [], warns: [], island: [], packReqs: 0 }; const ts = () => ((Date.now() - t0) / 1000).toFixed(1);
   p.on('pageerror', e => L.errs.push(ts() + ' PAGEERR ' + String(e.message).slice(0, 200)));
-  p.on('console', m => { const t = m.type(); if (t === 'error') L.errs.push(ts() + ' ' + m.text().slice(0, 200)); else if (t === 'warning') L.warns.push(ts() + ' ' + m.text().slice(0, 160)); });
+  p.on('console', m => { const t = m.type(); if (t === 'error') { const u = / responded with a status of /.test(m.text()) && m.location().url; L.errs.push(ts() + ' ' + m.text().slice(0, 200) + (u ? ' <' + u.slice(0, 160) + '>' : '')); } else if (t === 'warning') L.warns.push(ts() + ' ' + m.text().slice(0, 160)); });
   p.on('request', r => { const u = r.url(); if (/\/island\//.test(u)) { L.island.push(ts() + ' ' + u.replace(/^https?:\/\/[^/]+/, '').slice(0, 90)); if (isPack(u)) L.packReqs++; } });
   return L;
 }

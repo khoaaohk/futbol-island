@@ -7,7 +7,7 @@ import {SHOALS} from './shoals';
 import {SEA_NAMES} from './seaFinds';
 import {ORIGIN} from './stretch';
 import {BAY} from './coveBay';
-import {BOOK,idOf,type SeaId} from './seaIds';
+import {BOOK,idOf,MORE,type SeaId} from './seaIds';
 export type Home={x:number;z:number;/** Its name on the sea's map. */place:string};
 /** The places by the names of the large map. */
 const PLACES=[{name:'Ball Crate Reef',x:0,z:0,r:44},...SEA_NAMES],/** So far round a place still counts as there (m). */ROUND=20;
@@ -18,7 +18,7 @@ const placeAt=(x:number,z:number)=>{let b='',d=ROUND;for(const p of PLACES){cons
 let all:Map<SeaId,Home[]>|null=null;
 /** Every home of an animal that has a name on the map: whoever the cast has round the places (castList.ts `around`: all of its lists). */
 export function homesOf(id:SeaId):readonly Home[]{if(!all){all=new Map();const been=new Set<string>(),put=(key:string,kind:string,x:number,z:number)=>{if(been.has(key))return;been.add(key);const i=idOf(kind),place=placeAt(x,z);if(!i||!place)return;const l=all!.get(i);if(l)l.push({x,z,place});else all!.set(i,[{x,z,place}]);};
-  for(const p of PLACES)for(const c of around(p.x+ORIGIN.x,p.z+ORIGIN.z,p.r+ROUND))put(c.id,c.kind,c.x-ORIGIN.x,c.z-ORIGIN.z);SHOALS.forEach((s,i)=>put('shoal'+i,s.kind,s.x,s.z));for(const g of GREAT)all.set(g,DEEP_SPOTS.map(([x,z])=>({x,z,place:DEEP})));}return all.get(id)??[];}
+  for(const p of PLACES)for(const c of around(p.x+ORIGIN.x,p.z+ORIGIN.z,p.r+ROUND))put(c.id,c.kind,c.x-ORIGIN.x,c.z-ORIGIN.z);SHOALS.forEach((s,i)=>put('shoal'+i,s.kind,s.x,s.z));for(const g of GREAT)all.set(g,DEEP_SPOTS.map(([x,z])=>({x,z,place:DEEP})));for(const h of MORE?.homes??[])all.set(h.id,[{x:h.x-ORIGIN.x,z:h.z-ORIGIN.z,place:h.place}]);}return all.get(id)??[];}
 /** Its homes, the nearest to you first, each place once. */
 export function nearest(id:SeaId,you:{x:number;z:number}):Home[]{const far=(h:Home)=>Math.hypot(h.x-you.x,h.z-you.z),out:Home[]=[];for(const h of [...homesOf(id)].sort((a,b)=>far(a)-far(b)))if(!out.some(o=>o.place===h.place))out.push(h);return out;}
 /** The name for a small card. */

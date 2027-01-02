@@ -6,6 +6,8 @@
 import {getSoundVolume,isSoundEnabled} from '../games/sound';
 export function createUnderSound(){
  let ctx:AudioContext|null=null,out:GainNode,low:BiquadFilterNode,hush:GainNode,hum:GainNode,motor:GainNode|null=null,folds:GainNode|null=null,noise:AudioNode|null=null,tone:OscillatorNode[]=[],gone=false,checked=0,touched=false,wetted=false;
+/** The sea's sound under water beside the island's music (Khoa, Jan 1 2027: "it can be a little loud"): .9 before, 4 dB down. */
+const LEVEL=.56;
  const volume=()=>isSoundEnabled()?getSoundVolume():0;
  const build=()=>{const c=ctx=new AudioContext();out=c.createGain();out.gain.value=0;const soft=c.createDynamicsCompressor();out.connect(soft).connect(c.destination);
   // brown noise, four seconds, its ends eased into each other
@@ -30,7 +32,7 @@ export function createUnderSound(){
   /** The sailfish breaks through the top (leapFx.ts): the sea's own noise, bright and short; `k` = how hard (louder, longer), `flat` = on its belly: lower, with a thump. */
   spray(k:number,flat=0,in_=false){if(!on()||!noise)return;const c=ctx!,t=c.currentTime,f=c.createBiquadFilter(),g=c.createGain(),len=.45+.75*k;f.type='bandpass';f.Q.value=.5;f.frequency.setValueAtTime(3400-1500*flat,t);f.frequency.exponentialRampToValueAtTime(620-200*flat,t+len);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.25+1.15*k,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+len);noise.connect(f).connect(g).connect(out);window.setTimeout(()=>{try{noise?.disconnect(f);}catch{/* the sound card is shut */}g.disconnect();},(len+.1)*1000);if(in_){this.bump(.25+.5*k*(.5+.5*flat));this.bubbles(5+Math.round(11*k));}},
   /** How much of the glass is under water (0..1), told while you go through: the sea is heard as far as it is seen, bright at the line and dull below it, and the bubbles are those one sees. */
-  wet(k:number){if(!on())return;const t=ctx!.currentTime;if(k>.02&&!wetted){wetted=true;this.bubbles(14);}else if(k<=0)wetted=false;low.frequency.setTargetAtTime(3200*Math.pow(.1125,k),t,.03);out.gain.setTargetAtTime(volume()*.9*k,t,.04);},
+  wet(k:number){if(!on())return;const t=ctx!.currentTime;if(k>.02&&!wetted){wetted=true;this.bubbles(14);}else if(k<=0)wetted=false;low.frequency.setTargetAtTime(3200*Math.pow(.1125,k),t,.03);out.gain.setTargetAtTime(volume()*LEVEL*k,t,.04);},
   /** Something comes out of the backpack (or goes back in): the pack pops, a row of soft panel clicks upward (or down), a round knock as it shuts. */
   fold(out_:boolean){if(!on())return;const c=ctx!,t=c.currentTime;if(folds){const f=folds;f.gain.cancelScheduledValues(t);f.gain.setTargetAtTime(0,t,.02);}const g=folds=c.createGain();g.gain.value=1;g.connect(out);
    const tap=(at:number,f:number,v:number,len:number)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.setValueAtTime(f*1.3,at);o.frequency.exponentialRampToValueAtTime(f,at+.04);a.gain.setValueAtTime(0,at);a.gain.linearRampToValueAtTime(v,at+.006);a.gain.exponentialRampToValueAtTime(.0004,at+len);a.gain.linearRampToValueAtTime(0,at+len+.01);o.connect(a).connect(g);o.start(at);o.stop(at+len+.02);};
@@ -49,7 +51,7 @@ export function createUnderSound(){
   find(){if(!on())return;const c=ctx!,t=c.currentTime;[523.3,659.3,784,1046.5].forEach((f,i)=>{const o=c.createOscillator(),a=c.createGain();o.type='triangle';o.frequency.value=f;a.gain.setValueAtTime(0,t+i*.11);a.gain.linearRampToValueAtTime(.12,t+i*.11+.02);a.gain.exponentialRampToValueAtTime(.0005,t+i*.11+.9);o.connect(a).connect(out);o.start(t+i*.11);o.stop(t+i*.11+1);});},
   /** A few times a second: how deep (m), how near a find is (0..1), whether under water, how fast the Current rushes by (0..1). */
   tick(depth:number,near:number,under:number,flow=0){if(!ctx||document.hidden)return;const v=volume(),t=ctx.currentTime;if(v===0){if(ctx.state==='running'&&++checked>6){checked=0;void ctx.suspend();}out.gain.setTargetAtTime(0,t,.05);return;}checked=0;if(ctx.state!=='running')return;
-   out.gain.setTargetAtTime(v*.9,t,.3);hush.gain.setTargetAtTime(.28+.34*under+.52*flow,t,.4);low.frequency.setTargetAtTime(Math.max(150,460-depth*13)+(1-under)*900+620*flow,t,.7);hum.gain.setTargetAtTime(near*near*.085*(.75+.25*Math.sin(t*2.2)),t,.25);},
+   out.gain.setTargetAtTime(v*LEVEL,t,.3);hush.gain.setTargetAtTime(.28+.34*under+.52*flow,t,.4);low.frequency.setTargetAtTime(Math.max(150,460-depth*13)+(1-under)*900+620*flow,t,.7);hum.gain.setTargetAtTime(near*near*.085*(.75+.25*Math.sin(t*2.2)),t,.25);},
   get state(){return ctx?ctx.state:'none';},
   dispose(){gone=true;document.removeEventListener('visibilitychange',vis);void ctx?.close().catch(()=>{});ctx=null;},
  };}

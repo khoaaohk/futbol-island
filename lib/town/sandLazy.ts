@@ -9,6 +9,7 @@ import {lagOn} from '../lagSwitches';
 import {surfArea} from '../surf/islandSwitch';
 import {underWanted} from '../under/isleSwitch';
 import {shoreOn} from './shoreHills/shoreGate';
+import {cave} from '../cave/gate';
 import type {createWaterState} from './water/waterState';
 import type {WaterProbe} from './water/waterDepth';
 import type {DiveRuntime} from './water/diveRuntime';
@@ -19,4 +20,4 @@ export type SeaPorts={/** a tap on one of the other players opens their card (Wa
 export type SandSlot={u:((c:SandPromptArgs)=>{key:string;distance:number}|null)|null;/** surf (?surf=1): The Point's prompts, asked first; 170 m from any castle */s?:SandSlot['u'];/** inside the surf (true) or the big sea (1): the island's keys rest */i?:boolean|1;/** surf: what the player's body does on the balance board */t?:import('../graphics/trickPose').TrickPose;/** under (?under=1): the Dive button goes there first; true = taken care of. There from the start, so the old dive room is never fetched */d?:(/** only asked: would it? */ask?:boolean)=>boolean;/** The big sea is being made or you are in it: no room is prepared in the background meanwhile */w?:boolean};
 const UNDER=typeof location!=='undefined'&&underWanted(location.search);
 export const SAND:SandSlot={u:null,...(UNDER?{d:()=>false}:{})};
-export function sandBoot(p:SandPorts,onDispose:(f:()=>void)=>void){if(UNDER)void import('../under/isle').then(m=>onDispose(m.mountUnder(p,SAND))).catch(()=>{});if(shoreOn())void import('./stilt/mount').then(m=>onDispose(m.mountStilt(p,SAND))).catch(()=>{});if(surfArea())void import('../surf/islandPlace').then(m=>onDispose(m.mountSurf(p,SAND))).catch(()=>{});if(lagOn('sand'))void import('../sand/sandIsland').then(m=>onDispose(m.mountSand(p,SAND))).catch(()=>{});}
+export function sandBoot(p:SandPorts,onDispose:(f:()=>void)=>void){if(UNDER)void import('../under/isle').then(m=>onDispose(m.mountUnder(p,SAND))).catch(()=>{});if(shoreOn())void import('./stilt/mount').then(m=>onDispose(m.mountStilt(p,SAND))).catch(()=>{});if(cave())void import('../cave/mount').then(m=>onDispose(m.mountCave(p,SAND))).catch(()=>{});if(surfArea())void import('../surf/islandPlace').then(m=>onDispose(m.mountSurf(p,SAND))).catch(()=>{});if(lagOn('sand'))void import('../sand/sandIsland').then(m=>onDispose(m.mountSand(p,SAND))).catch(()=>{});}

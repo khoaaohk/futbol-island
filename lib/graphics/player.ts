@@ -20,7 +20,7 @@ import {attachBeanSkin} from './beanSkin';
 import {attachBeanCostumes} from './beanCostumes';
 import type {BeanLook,Outfit,BeanExpression} from './beanLook';
 import {createSkillDriver,type SkillMotion} from './skillMoves';
-import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
+import {jobPoseTarget,netGrip,NET_SNEAK_CROUCH,JAR_POSES,toolGrip,type ToolGrip,type PoseTarget,type Gait,type JarGripIn} from './jobPoses';
 import type {JobPose} from '../town/jobs/jobMoves';
 import type {ZipRigPose} from '../town/zipline';
 import {createSwimPoser,type SwimRigPose} from './swimPose';
@@ -583,6 +583,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
   let ws=1,pelvisY=.88,kickSupport=-1,sitBackBlend=0,gaitFwd=1,gaitSide=0,dutyState=.6;
   // Island job pose (docs/island-jobs.md §10): blend weight and the last target (kept for the fade-out).
   let jobW=0,jobHeld:PoseTarget|null=null;
+  // A tool with its own grip (the shovel): latched with its progress, so the hands let go of it where it was.
+  let tool:ToolGrip|null=null,toolK=0;const toolHands={h0:[0,0,0] as [number,number,number],h1:[0,0,0] as [number,number,number],w0:1,w1:1};
   // Job pose cross-fade between kinds and the net grip (bug-polish): the pose a moment ago, its leg weight, the blend clock.
   const jobFrom:PoseTarget={py:.86,pz:0,tx:0,ty:0,hx:0,hy:0,toe:0,fl:[0,0],fr:[0,0],al:[0,0,0,0],ar:[0,0,0,0],upper:false};
   let jobKind='',jobX=1,jobFromLegs=0,jobLegs=0,netGripW=0,netSneakW=0,netShowW=0,netShowK=0;const jarIn:JarGripIn={w:0,cupW:0,cupK:0,catchW:0,catchK:0};const gaitNow:Gait={phase:0,amount:0,sprint:0};
@@ -849,7 +851,8 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
     // Net grip weight (bug-polish): both hands solved onto the pole (poseNetGrip) while carrying or stalking, eased over .2 s.
     // The firefly jar (Oct 21 2026): every jar pose keeps both hands on the jar (the Cup and the hold-up too), eased like the net's.
     const jarPose=!!pose&&JAR_POSES.has(pose.kind);
-    const netHeld=!!pose&&(pose.kind==='netcarry'||pose.kind==='netsneak'||pose.kind==='netshow'||jarPose);
+    const netHeld=!!pose&&(pose.kind==='netcarry'||pose.kind==='netsneak'||pose.kind==='netshow'||jarPose||!!toolGrip(pose.kind));
+    if(netHeld){tool=toolGrip(pose!.kind)??null;toolK=pose!.progress;}
     const ease=(v:number,on:boolean)=>reduced?(on?1:0):Math.max(0,Math.min(1,v+(on?dt:-dt)/NET_BLEND_S));
     if(netHeld){jarIn.w=ease(jarIn.w,jarPose);const cup=pose!.kind==='jarcup',ct=pose!.kind==='jarcatch';jarIn.cupW=ease(jarIn.cupW,cup);jarIn.catchW=ease(jarIn.catchW,ct);
      if(cup)jarIn.cupK=pose!.progress;if(ct)jarIn.catchK=pose!.progress;}
@@ -892,12 +895,12 @@ export function createPlayer(id: string, team: string, mergeRigidParts=true, art
    *  wind-up and swing take over from it smoothly). No allocation. */
   const poseNetGrip=(reduced:boolean)=>{
     const w=netGripW*netGripW*(3-2*netGripW)*(jobW*jobW*(3-2*jobW));if(w<=0)return;
-    const g=netGrip(netSneakW,gaitNow,reduced,netShowW,netShowK,jarIn);
+    const own=tool?toolHands:null,g=own??netGrip(netSneakW,gaitNow,reduced,netShowW,netShowK,jarIn),all=w;if(own)tool!(toolK,own);
     pelvis.updateMatrix();torso.updateMatrix();lumbar.updateMatrix();chest.updateMatrix();
     zipChest.multiplyMatrices(pelvis.matrix,torso.matrix).multiply(lumbar.matrix).multiply(chest.matrix);zipInv.copy(zipChest).invert();
-    for(let i=0;i<2;i++){const side=i===0?-1:1,arm=arms[i],h=i===0?g.h0:g.h1;
+    for(let i=0;i<2;i++){const side=i===0?-1:1,arm=arms[i],h=i===0?g.h0:g.h1,w=own?all*(i===0?own.w0:own.w1):all;if(w<=0)continue;
       // Targets ride with the chest (its offset from the upright rest, so the lean, the crouch, the bob and the build carry them).
-      zipT.set(h[0]+zipChest.elements[12]-NET_CHEST_REST[0],h[1]+zipChest.elements[13]-NET_CHEST_REST[1],h[2]+zipChest.elements[14]-NET_CHEST_REST[2]).applyMatrix4(zipInv).sub(arm.shoulder.position);
+      (own?zipT.set(h[0],h[1],h[2]):zipT.set(h[0]+zipChest.elements[12]-NET_CHEST_REST[0],h[1]+zipChest.elements[13]-NET_CHEST_REST[1],h[2]+zipChest.elements[14]-NET_CHEST_REST[2])).applyMatrix4(zipInv).sub(arm.shoulder.position);
       let d=zipT.length();const reach=ZIP_UPPER+ZIP_FORE-.003;if(d>reach){zipT.multiplyScalar(reach/d);d=reach;}if(d<.1){zipT.setLength(.1);d=.1;}
       zipN.copy(zipT).divideScalar(d);
       // Elbows out to the side and down (a relaxed hold), a little back for the rear hand.

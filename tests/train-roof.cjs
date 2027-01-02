@@ -73,7 +73,7 @@ console.log('train-roof pure: ok');
    const v={x:0,z:0},pos={x:side.x,z:side.z};for(let f=0;f<120;f++)WD.swimStep(pos,v,{x:-nm.x,z:-nm.z},false,1/30,(x,z)=>pr.allowed(x,z),land);
    assert(Math.hypot(pos.x-side.x,pos.z-side.z)>4,'swims on under the deck and out the other side');
    swimming.on=false;pr.sample(pm.x,pm.z,1,true);assert(pr.land,'on foot the deck is land again');
-   assert(/swimLand=\(x:number,z:number\)=>onLand\(x,z\)&&!\(swimmingNow\(\)&&swimDeckBlocked/.test(read('components/Town.tsx'))&&/createWaterProbe\(distanceToLand,swimLand\)/.test(read('components/Town.tsx')),'Town: the probe and the swim step use the swimmer rule');}
+   assert(/swimLand=\(x:number,z:number\)=>\(CV\?\.land\(x,z\)\?\?onLand\(x,z\)\)&&!\(swimmingNow\(\)&&swimDeckBlocked/.test(read('components/Town.tsx'))&&/createWaterProbe\(CV\?\(x,z\)=>CV\.reach\(x,z\)\?\?distanceToLand\(x,z\):distanceToLand,swimLand\)/.test(read('components/Town.tsx')),'Town: the probe and the swim step use the swimmer rule');}
   // POLISH 4 (owner shots 71 / 72): every bridge head's abutment top is a floor and land (the landable deck's shape); the rip-rap and a low
   // deck near a head are walls to a swimmer; the Town assist follows the line (the input's sideways part dropped within 45°).
   {const LM=LW('lib/town/landmass.ts'),H=TL.bridgeHeads();assert(H.length===6,'six bridge heads ('+H.length+')');for(const h of H){const at=(u,v)=>({x:h.x+h.tx*u+h.tz*v,z:h.z+h.tz*u-h.tx*v});

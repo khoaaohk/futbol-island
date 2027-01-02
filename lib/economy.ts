@@ -146,6 +146,11 @@ export const BEACH_FIND_VALUE:Record<string,number>={
  // living animals: a one-off kindness thank-you for putting them back, not a sale; look-only finds pay nothing
  'shore-crab':1,starfish:1,'hermit-crab':1,'sea-urchin':0,
 };
+/** What the shovel finds (Jan 1 2027, lib/town/digging/digFinds.ts): the shells' prices by rarity. Sold at Rosa's as beach finds (same
+ *  allowance, ladder, meter); the gold coin is paid straight into the wallet as a metered `dig:` run. About 12 marks a day, about 22 coins. */
+export const DIG_FIND_VALUE:Record<string,number>={
+ 'old-bottle':1,'rusty-key':1,'toy-spade':1,'boot-stud':1,'referee-whistle':2,'captains-badge':2,'silver-coin':2,'old-medal':4,'brass-compass':4,'gold-coin':4,'gold-trophy':8,
+};
 /** One find's coins: its own row above, else by care and rarity (a new find the beach agent adds is priced sensibly by default). */
 export function beachFindValue(f:{id?:string;rarity:string;care?:string}):number{
  if(f.id&&typeof BEACH_FIND_VALUE[f.id]==='number')return BEACH_FIND_VALUE[f.id];

@@ -19,7 +19,7 @@
 /* Owner Dec 16 (after the test camera): "only behind, close, and eye level for now. don't worry about sides. keep the original. but be
    able to rotate angles from that same perspective". The button cycles Original -> Close -> Behind you -> Eye level. 'side' stays as a
    code path only (not in the cycle or the list). Every view can be turned round the walker (orbit), keeping its own height / distance. */
-import {ONE,newOne,oneArm,backPlane} from './oneArm';
+import {ONE,newOne,oneArm,backPlane} from './oneArm';import {cliffClear,newCliff,CLIFF,type Hill} from './cliffClear';
 export type ViewId='classic'|'close'|'behind'|'eye'|'side';
 /** CAM-FIX-6 (owner Dec 18: "by default the view should be behind you from now on"): the button's cycle / the list's order starts at the
  *  default, Behind you, then the next-closest look (Close), Original, Eye level. Was Original -> Close -> Behind you -> Eye level. */
@@ -468,7 +468,7 @@ export const ARRIVE_FACE=Math.atan2(16,33),CLASSIC_FWD=Math.atan2(-16,-33);
 export const arrivalHeading=(face:number)=>Math.abs(angWrap(face-ARRIVE_FACE))<.02?CLASSIC_FWD:face;
 /** ONE-ARM: the ease between the arm and the ladder (s); how much of a turn-round is left, signed */
 const REZ_S=.45;const backLeft=(h:number,tg:number,sg:number)=>{let d=angWrap(tg-h);if(sg&&d*sg<0&&Math.abs(d)>.5)d+=sg*2*Math.PI;return d;};
-export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean;ctl?:CtlId;ctlBack?:CtlBack;/** ONE-ARM: the single camera arm on the ground (oneArm.ts, lag_onearm) */one?:boolean;/** PULL-BACK: lag_turnback */pull?:boolean}={}){
+export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:boolean;fast?:boolean;ctl?:CtlId;ctlBack?:CtlBack;/** ONE-ARM: the single camera arm on the ground (oneArm.ts, lag_onearm) */one?:boolean;/** PULL-BACK: lag_turnback */pull?:boolean;/** CLIFF-CAM: the bare ground Original and Close keep out of the way of (cliffClear.ts) */hill?:Hill}={}){
  const oneS=newOne(),rez={t:9,x:0,y:0,z:0,lx:0,ly:0,lz:0};let oneWas=false,cutAt=0,cutP=0,cutOn=false,laid=false;const L4=[0,0,0,0];/* ONE-ARM: the plane behind the player's back: wanted (end()), in the projection (lay .. unlay) */
  /* FEEL-1: the control scheme (CTL); 'a' = today's code path untouched */
  const ctl:CtlId=opt.ctl&&opt.ctl in CTL?opt.ctl:'a',CB=ctl==='a2'||ctl==='c'?{...CTL[ctl],back:opt.ctlBack??CTL[ctl].back}:null,pull=!!opt.pull&&CB?.back==='turn',CBB=ctl==='b'?CTL.b:null;
@@ -503,7 +503,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
  const unstale=(c:Cam)=>{if(!lens.mine&&(c.fov!==lens.fov0||c.far!==lens.far0||c.near!==lens.near0)&&mine(c)){c.fov=lens.fov0;c.far=lens.far0;c.near=lens.near0;c.updateProjectionMatrix();}};
  let eyeShift=0,capE=LEGAL.liftE,capUp=LEGAL.liftUp,liftCap=LEGAL.liftE,eyeTilt=0,liftK=0,liftDownT=0,armLen=6.5,snapArm=true,shoulder=false,nearW=1,carry:{c:number;s:number}|null=null,wasWriting=false;const lastP={x:NaN,z:NaN},hitRec:ArmHit={src:'',box:null},S2=newPose();
  /* CAM-FIX-5: the crane (CRANE) */let craneK=0,craneT=9,craneH=0,archT=0,crownT=0/* REL-9 (9) */,crU=0,crY=0/* CAM-5 (1): the lens under a crown (weight, height over the feet) */;const craneP={x:NaN,y:0,z:0};/* CAM-P0k: the wall slide (SLIDE) */let slideK=0,slideSd=0;const slideP={x:NaN,y:0,z:0},S3=newPose();
- /* CAM-FIX-6 */let aimE=0;const SH={on:false,x:0,z:0,wx:NaN,wz:NaN};
+ /* CAM-FIX-6 */let aimE=0;const SH={on:false,x:0,y:0,z:0,wx:NaN,wy:NaN,wz:NaN};/* CLIFF-CAM */const cliffS=newCliff(),cliff=(P:Pose,f:Frame)=>{if(!opt.hill||f.bits&2/* a dive has its own camera */){cliffS.px=NaN;return false;}return cliffClear(P,cliffS,opt.hill,f.px,f.py,f.pz,f.dt,arriveT>0,!!(f.bits&1)&&(f.jv??0)>CLIFF.fly);};
  /* CAM-FIX-8: the wide lens (WIDE) */let wideA=0,wideT=9;/* CAM-FIX-7: the parachute pose, off a train, the dolly (DOLLY), the sideways shift (SHIFT) */let chuteK=0,offTrain=false,dollyK=0,dollyS=0;const dollyP={x:NaN,y:0,z:0},dollyW={x:NaN,y:0,z:0};let shiftE=0,shiftT=0,shiftSd=0;const S4=newPose();
  /* CAM-FIX-9: the sticky dolly (DOLLY9): on / the eased bearing, distance, height, bearing rate (relative to the head) / side + its age / time hidden / time a better spot won / the hand-over clock / swinging back to the arm / the look blend / skip one spring step / since the last hand-over / time walking */
  let folkQ:{x:number;z:number}|null=null;const folkP={x:0,z:0};let folkT=0,folkE=0,folkSd=0,folkH=0,dlSwT=0,dlTk=0,dlBadT=0,dlWhy=0,dlRef=0,dlDir=0,steerOff=false,dlOn=false,dlB=0,dlR=0,dlY=0,dlW=0,dlSide=0,dlSideT=9,dlBad=0,dlBetter=0,dlHo=0,dlSwing=false,dlLook=0,dlSkip=false,dlCool=9,walkT=0,dlReset=false,hoWhy=0,dlFast=false;const dlPrev={x:0,y:0,z:0};const S5=newPose();
@@ -705,7 +705,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   get cut(){return cutOn;},get hides(){return cutOn||writing&&oneWas&&oneS.near>0;},/* the lens looks out of a bank: index.ts draws the hill once more, lower, under the open foot of the picture */get gap(){return writing&&oneWas&&oneS.gap;},
   lay(cam:Cam){if(!cutOn||laid)return;laid=true;const e=(cam as unknown as {projectionMatrix:{elements:number[]}}).projectionMatrix.elements;for(let i=0;i<4;i++)L4[i]=e[i*4+2];backPlane(e,cutP,cutAt);},
   unlay(cam:Cam){if(!laid)return;laid=false;const e=(cam as unknown as {projectionMatrix:{elements:number[]}}).projectionMatrix.elements;for(let i=0;i<4;i++)e[i*4+2]=L4[i];},
-  pre(cam:Cam){cutOn=false;if(writing)cam.position.set(F.x,F.y,F.z);else if(SH.on){/* CAM-FIX-6: Town's own follow pose back (only if nobody moved the camera since) */if(cam.position.x===SH.wx&&cam.position.z===SH.wz){cam.position.x-=SH.x;cam.position.z-=SH.z;}}SH.on=false;},
+  pre(cam:Cam){cutOn=false;if(writing)cam.position.set(F.x,F.y,F.z);else if(SH.on){/* CAM-FIX-6: Town's own follow pose back (only if nobody moved the camera since) */if(cam.position.x===SH.wx&&cam.position.y===SH.wy&&cam.position.z===SH.wz){cam.position.x-=SH.x;cam.position.y-=SH.y;cam.position.z-=SH.z;}}SH.on=false;},
   /** Town, right after the follow camera's lookAt. */
   post(cam:Cam,f:Frame){
    F.x=cam.position.x;F.y=cam.position.y;F.z=cam.position.z;lastCam=cam;
@@ -752,7 +752,10 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     cam.position.set(env.px+Ld.dx,env.py+Ld.dy,env.pz+Ld.dz);cam.lookAt(env.px+Ld.lx,env.py+Ld.ly,env.pz+Ld.lz);writing=true;freeze=true;near=99;W.x=cam.position.x;W.y=cam.position.y;W.z=cam.position.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;return;}
    freeze=false;
    if(settledClassic||heldHard){if(writing){writing=false;}yaw=Math.atan2(-16,-33);raise=raisePrev=raiseTo=0;if(!(lens.mine&&claims.has('tunnel')))handBackLens(cam);/* OWN-CAM: the tunnel's camera keeps this view's lens (it popped from 66 to 40 deg and back) */
-    if(!heldHard&&aimE){/* CAM-FIX-6: settled Original: Town's own pose moved sideways (same orientation), undone in pre() */SH.x=aimE*AIM_RIGHT.x;SH.z=aimE*AIM_RIGHT.z;cam.position.x+=SH.x;cam.position.z+=SH.z;SH.wx=cam.position.x;SH.wz=cam.position.z;SH.on=true;}
+    if(!heldHard&&aimE){/* CAM-FIX-6: settled Original: Town's own pose moved sideways (same orientation), undone in pre() */SH.x=aimE*AIM_RIGHT.x;SH.z=aimE*AIM_RIGHT.z;SH.y=0;cam.position.x+=SH.x;cam.position.z+=SH.z;SH.on=true;}
+    /* CLIFF-CAM: ... and off a cliff that stands in the way (the follow pose itself stays Town's: pre() takes all of it back) */
+    if(heldHard)cliffS.px=NaN;else{const c=cam.position;D.x=c.x;D.y=c.y;D.z=c.z;D.lx=c.x-16;D.ly=c.y-23;D.lz=c.z-33;if(cliff(D,f)){if(!SH.on)SH.x=SH.z=0;SH.x+=D.x-c.x;SH.y=D.y-c.y;SH.z+=D.z-c.z;SH.on=true;c.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);}}
+    SH.wx=cam.position.x;SH.wy=cam.position.y;SH.wz=cam.position.z;
     return;}
    // the pose: frozen snapshot -> live target, smootherstep on the fixed clock
    live(target,al,B);
@@ -1124,6 +1127,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
     c6H.x=D.x;c6H.y=D.y;c6H.z=D.z;c6H.lx=D.lx;c6H.ly=D.ly;c6H.lz=D.lz;c6H.px=env.px;c6H.py=env.py;c6H.pz=env.pz;if(!ok)c6H.t=0;}
    if(opt.one){if(oneOn!==oneWas&&target==='behind'&&u>=1&&Ld.ok&&writing&&arriveT<=0){rez.t=0;rez.x=Ld.dx-(D.x-env.px);rez.y=Ld.dy-(D.y-env.py);rez.z=Ld.dz-(D.z-env.pz);rez.lx=Ld.lx-(D.lx-env.px);rez.ly=Ld.ly-(D.ly-env.py);rez.lz=Ld.lz-(D.lz-env.pz);if(Math.hypot(rez.x,rez.y,rez.z)<.03||Math.hypot(rez.x,rez.y,rez.z)>9)rez.t=9;}oneWas=oneOn;
     if(rez.t<REZ_S){rez.t+=f.dt;const q=1-smoother(Math.min(1,rez.t/REZ_S));D.x+=rez.x*q;D.y+=rez.y*q;D.z+=rez.z*q;D.lx+=rez.lx*q;D.ly+=rez.ly*q;D.lz+=rez.lz*q;}}
+   if(target==='close'||target==='classic')cliff(D,f);else if(oneOn&&opt.hill&&ue>=1&&!(f.bits&2)){if(cliffClear(D,cliffS,opt.hill,f.px,f.py,f.pz,f.dt,arriveT>0,false,oneS.clip,1.5)){const r=Math.hypot(D.x-env.px,D.z-env.pz);if(r-oneS.clip<.2)oneS.clip=0;}}else{cliffS.e=cliffS.ev=cliffS.kv=0;cliffS.k=1;cliffS.px=env.px;cliffS.pz=env.pz;cliffS.vx=cliffS.vz=0;}/* CLIFF-CAM: the last word on the far views' lens (Behind you: oneArm.ts) */
    cam.position.set(D.x,D.y,D.z);cam.lookAt(D.lx,D.ly,D.lz);setLens(cam,D.fov,D.far,nearW);writing=true;near=Math.hypot(D.x-env.px,D.y-env.py-ARM.pivot,D.z-env.pz);if(oneOn&&oneS.clip>0&&ue>=1){cutAt=Math.hypot(D.x-env.px,D.z-env.pz)-oneS.clip;cutP=Math.atan2(D.ly-D.y,Math.hypot(D.lx-D.x,D.lz-D.z));}else cutAt=0;
    W.x=D.x;W.y=D.y;W.z=D.z;W.qx=cam.quaternion.x;W.qy=cam.quaternion.y;W.qz=cam.quaternion.z;W.qw=cam.quaternion.w;
    {const fx=D.lx-D.x,fz=D.lz-D.z,l=Math.hypot(fx,fz);if(l>1e-6){yaw=Math.atan2(fx,fz);
@@ -1134,7 +1138,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   end(cam:Cam){
    let moved:boolean;const q=cam.quaternion;livePos=false;const wasDet=lastDetected,wasDetected=(_c:Cam)=>wasDet&&!detected&&[...claims,...frameClaims].every(k=>k==='stadium');
    if(writing){moved=Math.abs(cam.position.x-W.x)+Math.abs(cam.position.y-W.y)+Math.abs(cam.position.z-W.z)>1e-3||Math.abs(q.x*W.qx+q.y*W.qy+q.z*W.qz+q.w*W.qw)<1-1e-7||!freeze&&(cam.fov!==lens.fov||cam.far!==lens.far);livePos=moved;}
-   else{unstale(cam);const sx=SH.on?SH.x:0,sz=SH.on?SH.z:0,pm=Math.abs(cam.position.x-F.x-sx)+Math.abs(cam.position.y-F.y)+Math.abs(cam.position.z-F.z-sz)>1e-3,ld=cam.fov!==lens.fov0||cam.far!==lens.far0,hard=claims.size>0||frameClaims.size>0;livePos=pm;
+   else{unstale(cam);const sx=SH.on?SH.x:0,sy=SH.on?SH.y:0,sz=SH.on?SH.z:0,pm=Math.abs(cam.position.x-F.x-sx)+Math.abs(cam.position.y-F.y-sy)+Math.abs(cam.position.z-F.z-sz)>1e-3,ld=cam.fov!==lens.fov0||cam.far!==lens.far0,hard=claims.size>0||frameClaims.size>0;livePos=pm;
     moved=chosen!=='classic'&&(pm||ld);lensOnly=moved&&!pm&&!hard?lensOnly+1:0;}
    if(moved!==detected){detected=moved;if(moved){held=true;heldHard=true;}emit();}
    /* CAM-FIX-5 (audit 3B fault 7: walking out of the Main / NW / NE gates in Behind / Eye, ONE high Original frame): the bowl's camera
@@ -1156,6 +1160,7 @@ export function createDirector(ctxOf:()=>ArmCtx|undefined=()=>undefined,opt:{b?:
   /** Distance (m) from the walker's head to the camera this frame (99 = the view is not writing). */
   get near(){return near;},
   /** For scripts and tests. */
+  get cliff(){return cliffS;},
   debug(){if(opt.one&&oneS.on)return {...api.debug0(),one:[+oneS.r.toFixed(3),+oneS.goal.toFixed(3),+oneS.hard.toFixed(3),+oneS.y.toFixed(3),+oneS.cut.toFixed(3),+oneS.v.toFixed(2),+oneS.clip.toFixed(2),+oneS.near.toFixed(2),oneS.gap?1:0]};return api.debug0();},
   debug0(){const hd=lerpHeading(hPrev,h,acc/STEP),b=hitRec.box as (Box&{name?:string})|null;return {c6:[+(c6.o*180/Math.PI).toFixed(0),c6.sd,c6.rel?1:0,+c6.k.toFixed(2),+c6.r.toFixed(1)],cw:+cwS.k.toFixed(2),gov:[+(gvOff*180/Math.PI).toFixed(1),+(gvW*180/Math.PI).toFixed(0)],ho:hoWhy,crane:+craneK.toFixed(2),slide:+slideK.toFixed(2),dolly:+dollyK.toFixed(2),swing:dlSwing,dside:dlSide,why:dlWhy,tk:dlTk,bad:+dlBadT.toFixed(2),dw:[dollyW.x,dollyW.y,dollyW.z].map(v=>+v.toFixed(1)),db:[dlB,dlR,dlY].map(v=>+v.toFixed(2)),walkT:+walkT.toFixed(2),shift:+shiftE.toFixed(2),folk:+folkE.toFixed(2),slideSd,hd,view:chosen,target,u,writing,held,owners:api.owners(),arm,h,side,fov:lens.fov,far:lens.far,near:lens.near,lead,turnW,locked:!!lockAx,lift:+liftK.toFixed(2),shoulder,hit:hitRec.src?hitRec.src+(b?':'+(b.name||'')+'@'+b.x.toFixed(1)+','+b.z.toFixed(1)+' '+b.w.toFixed(1)+'x'+b.d.toFixed(1)+(b.top!==undefined?' top'+(+b.top).toFixed(1):''):''):'',carry:!!carry};},
  };

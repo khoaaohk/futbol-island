@@ -1,0 +1,15 @@
+/* The hand tool button (?hands=1). The free cell of the island's action grid: app/globals.css "3 columns x 2 rows" (phones), left of the grid on a computer. */
+.root{position:absolute;right:calc(100% + 12px);bottom:0;width:var(--action-size);height:var(--action-size);z-index:1}
+.root button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+/* the same face, rim and edge as the round buttons beside it (app/globals.css, "island-control-face") */
+.main{display:grid;place-items:center;width:var(--action-size);height:var(--action-size);min-width:44px;min-height:44px;padding:0;border-radius:50%;border:3px solid #fff2cd;background:#f4cc7c url('/stories/films/assets/entry-grain.png');background-blend-mode:soft-light;color:#244d40;box-shadow:0 5px 0 #b08d45,0 0 0 4px #fff2cd40}
+.main>svg{width:30px;height:30px}
+.main:active{translate:0 2px;box-shadow:0 3px 0 #b08d45,0 0 0 4px #fff2cd40}
+/* jobs, rides on a rope, trains and swimming have their own buttons in this grid */
+:global(.travel-actions:is([data-job-buttons],[data-zipline-actions],[data-water-actions],[data-train-actions])) .root{display:none}
+:global(.controls-flipped) .root{right:auto;left:calc(100% + 12px)}
+@media(max-width:600px),(pointer:coarse){
+ /* top row, first column: right = the two columns beside it (the last one carries the extra room between Keep-up and Shoot) */
+ .root{position:relative;right:auto;bottom:auto;grid-column:1;grid-row:1}
+ :global(.controls-flipped) .root{left:auto;grid-column:3;grid-row:1}
+}

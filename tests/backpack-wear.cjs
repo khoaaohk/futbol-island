@@ -87,7 +87,7 @@ reduced=true;step('jetpack',{jetpack:'classic'},1);assert.equal(pack.morph,1,'re
 // swim tucks it flatter
 {const C=()=>pack.mesh.geometry.attributes.color,at=role=>pack.roles.indexOf(role),same=(i,j)=>['getX','getY','getZ'].every(k=>Math.abs(C()[k](i)-C()[k](j))<1e-6),R=BP.BACKPACK_ROLE;
  step('walk',{},1,{},true,1);assert(pack.root.visible,'a swimmer wears the pack: it turns into the vehicles (owner, Jan 1 2027)');assert(Math.abs(pack.root.scale.z-.7)<1e-6&&pack.root.scale.x===1,'swimming tucks the pack');
- assert(same(at(R.white),at(R.body))&&same(at(R.black),at(R.body)),'its ball patch is quiet in the water: it looked like a face');
+ assert(same(at(R.white),at(R.body))&&same(at(R.black),at(R.body)),'its ball patch is quiet in the water: it looked like a face');{const P=pack.mesh.geometry.attributes.position,flap=[...pack.roles].findIndex((r,i)=>r===R.trim&&P.getY(i)>.08);assert(same(at(R.strap),flap),'its straps wear the shirt: dark, they made goggles of the pack');}
  step('jetpack',{},1,{},true,1);assert(pack.root.visible&&pack.root.scale.z===1&&!same(at(R.white),at(R.body)),'up out of the water by jetpack: the whole pack at once');
  step('walk',{},1);assert.equal(pack.root.scale.z,1);assert(!same(at(R.white),at(R.body)),'and on land the patch is back');}
 // flush on the back (front face within a couple of cm of the shell, never deep inside)

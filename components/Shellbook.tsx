@@ -2,15 +2,19 @@
 /**
  * The Shellbook (docs/beachcombing.md): every beach find, found or not yet, how many, where it lives, its care rule, a true sea
  * fact and a football tip. The Fishbook's look and drawer (Fishbook.module.css). Opened with OPEN_SHELLBOOK from the pocket, Rosa's
- * stand or the beach HUD. Reads the save when it opens; no timers but the close slide.
+ * stand or the beach HUD. With ?hands=1 a second part "Dug up" (DigBook.tsx, its own chunk): what the shovel found. Reads the save when it opens; no timers but the close slide.
  */
 import {useEffect,useRef,useState} from 'react';
+import dynamic from 'next/dynamic';
+import {retryImport} from '@/lib/retryImport';
 import {DoneButton} from './DoneButton';
 import BeachFindArt from './BeachFindArt';
 import shell from './ModalShell.module.css';
 import styles from './Fishbook.module.css';
 import {BEACH_FINDS,BEACH_RARITY_LABEL,BEACH_TIP,emptyBeach,findPlaces,readBeach,speciesFound,type BeachCare,type BeachSave} from '@/lib/town/beachcombing';
+import {handsWanted} from '@/lib/town/handTool';
 
+const DigBook=dynamic(()=>retryImport(()=>import('./DigBook')),{ssr:false});
 const CARE:Record<BeachCare,string>={sell:'Empty: yours to keep or sell',putBack:'Alive: put it back gently',look:'Alive and spiny: look, don’t touch'};
 const SECTIONS:{id:BeachCare;title:string}[]=[{id:'sell',title:'Shells and treasures'},{id:'putBack',title:'Living sea creatures'},{id:'look',title:'Look, don’t touch'}];
 
@@ -40,6 +44,7 @@ export default function Shellbook({open,onClose}:{open:boolean;onClose:()=>void}
       :<><h3>Not found yet</h3><p className={styles.eyebrow}>{BEACH_RARITY_LABEL[f.rarity]}</p><p className={styles.found}>Look on: {findPlaces(f).join(', ')}</p></>}
      </li>;})}</ul>
     </section>;})}
+    {handsWanted(window.location.search)&&<DigBook/>}
     <section className={styles.keeper}><h3>The beach rule</h3><p><b>{BEACH_TIP}</b> A starfish, a crab or a sand dollar that is still alive belongs in the sea, and hermit crabs need empty shells for their next home.</p></section>
     <p className={styles.help}>Sea facts and the Laws of the Game are real. Which beach each find turns up on is an island story (game fiction).</p>
    </div>}</div>

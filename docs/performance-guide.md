@@ -9822,3 +9822,23 @@ Every second street string carries glass bulbs (`lib/town/comicStreetBunting.ts`
 
 **What.** 15 curved coconut palms in groups of 2 and 3 and alone, 60 low plants along the lawn's edge and three groups of stones between z -130 and 10 (`lib/town/shoreAll/eastGreen.ts`), laid by `northGreen.ts` in one mesh of their own, `island-chunk-east-green`, in the island's own paint: near, plain and far forms by distance as on the north shore.
 **Cost, counted in Node (`tests/east-green.cjs`).** One draw while the strip is in the picture, none when it is not, and one more in the shadow pass when that is redrawn. At most about 7,100 triangles beside them, 2,600 from 100 m on; 21,600 corners in memory. Not measured: heat, frame time, a real iPhone.
+
+## The sea cave's way in (`?shore=1&cave=1`, Jan 1 2027, branch `sea-cave`, not deployed, no browser or phone test yet)
+
+**What.** `lib/cave`: an arch cut into the west cliff's own triangles on the page, a hall behind it, its pool, the walk and the lens inside. The switch's test is all that is in the first download; the plan and the land answers come before the island is built, the walk and the hall as their own chunks after it. Without the switch: the same meshes and the same answers about land, water and height at every place asked on and round the headland (`tests/cave-walk.cjs`).
+**Cost, counted in Node (`tests/cave-cost.cjs`, `cave-cut.cjs`).** The cut adds 129 triangles to the cliff. The plain hall has about 3,100 triangles in at most 5 draws, no light, no shadow caster, no picture file; made in bites of 2.5 ms within 70 m of the arch; from over 45 m only the throat and a plate are drawn.
+**Less drawn inside.** With the lens under the rock, the island's large still pieces are hidden from the eye alone (`lib/cave/mount.ts`): given back before the shadow pass and after the picture, so shadows do not change with the view. Looking out of the arch, the sea, the sky, the cliffs and what stands within 60 m stay.
+**Not measured:** heat, frame time, draws in the real renderer.
+**Joined (Jan 2 2027).** The plain hall above is gone; the real one has about 9,000 triangles (`tests/cave-cost.cjs`). `tests/cave-whole.cjs` plays the round trip through the joined code in Node: beach, hall, pool, all caverns, the north sea and back, the Dressing Room, out again. The plan's sums make no garbage (`lib/cave/cavePlan.ts`). The rock below is made in 581 bites of at most 5 ms on the Mac, its animals in the sea's own queue after it. Still not measured on a phone.
+
+## The far views keep clear of the cliffs (Jan 1 2027, branch `cliff-cam`, not deployed, no phone test)
+
+**What.** At the foot of raised ground Original and Close (42 m / 21 m off, fixed direction) stood over the clifftop and its edge hid the player. `lib/town/camViews/cliffClear.ts` (in the lazy camera chunk) lifts the lens round the player just over the edge and brings it nearer as it gets steeper; Behind you takes the same way out only after the player has stood hidden for half a second.
+**Cost, counted in Node (`tests/cliff-camera.cjs`).** No object is made per frame. The ground is read on grids, each corner once: none while the player stands, 0.2 reads a picture on a street walk, about 2 in the cove, never more than 8. On level land the pose is unchanged to the last bit. Not measured: heat, frame time, a real iPhone.
+
+## Jan 2 2027: the sea cave, fishing anywhere, digging (release-jan2, not live when written)
+
+- On by default through `lib/newIsland.ts` (`cave`, `hands`; `?cave=0`, `?hands=0` take them out). All of it is fetched after the island is built; the cave's rock and animals only when one comes near. At most four kinds of cave animals are awake.
+- First-frame JS after a trim: 2,700,984 B gzip / 7,742,888 B raw (limits 2,706,275 / 7,751,680). Trimmed: the rejected `?haze=1|2` code, the shirt painter (`lib/shop/jerseyType.ts` keeps the back-name letters) and the Konbini ball (`lib/konbini/konbiniBallRecord.ts` keeps the record) leave the first load. `tests/bundle-trim.cjs` guards it.
+- Below, phone-sized page on a Mac: 19 to 23 draws and 18,000 to 37,000 triangles in the caverns, 36 to 37 draws and about 45,000 triangles at the way out (the heaviest place), 30 frames a second, single frames up to about 85 ms when a place is first shown.
+- Not measured: a real phone's heat or frame times.

@@ -20,6 +20,12 @@ const pick=(a,c,ctx=walk,now=0)=>a.choose(c,ctx,now)?.kind??null;
  assert(FOCUS_TIER['hop-off']<FOCUS_TIER.talk&&FOCUS_TIER.talk<FOCUS_TIER.spot&&FOCUS_TIER.spot<FOCUS_TIER.hint&&FOCUS_TIER.hint<FOCUS_TIER.learn);
  assert(WORLD_ANCHORED.has('enter')&&WORLD_ANCHORED.has('fish')&&!WORLD_ANCHORED.has('talk'));}
 
+// ---- A shop door beside a vending machine (Jan 2 2027): the nearer one wins, and the machine outranks nothing where there is no stamp ----
+{const a=createFocusArbiter(),door=d=>({kind:'enter',key:'konbini',distance:d}),machine=d=>({kind:'vending',key:'plaza',distance:d,pri:0});
+ assert.equal(pick(a,[door(1),machine(2.6)]),'enter','at the Konbini door, Enter wins over the machine beside it');
+ a.reset();assert.equal(pick(a,[door(3),machine(.8)]),'vending','at the machine, Go wins');
+ assert(/vending\.targetDistance,pri:stampWant\?PRI_STAMP:0/.test(fs.readFileSync(path.resolve(__dirname,'../components/Town.tsx'),'utf8')),'the machine is raised only beside a station stamp');}
+
 // ---- Context rules ----
 {const a=createFocusArbiter(),busy=[{kind:'talk',key:'x',distance:1},{kind:'hint',distance:0},{kind:'learn',distance:Infinity},{kind:'enter',key:'arcade',distance:2}];
  assert.equal(pick(a,[...busy,{kind:'hop-off',distance:0}],{...walk,ridingTruck:true}),'hop-off','in a truck: Hop off first');

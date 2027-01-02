@@ -8,7 +8,7 @@ import * as T from 'three';
  *  - a faint warm contact glow lying on the sand under it, so the marker reads as belonging to the thing on the ground.
  * Per instance: the matrix = the find's ground point (translation only) and `aGlint` = (lift above the ground in m, twinkle 0..1).
  * Cost: 4 triangles an instance (was 8), ≤ 12 instances, a few ALU a pixel on ~20x20 px quads; no texture, no light. Reduced motion:
- * the caller passes a still lift and twinkle 1.
+ * the caller passes a still lift and twinkle 1. Under a third the twinkle also fades the whole glint (the dig marks' sparkles come and go).
  */
 export const GLINT_SIZE=.13,GLOW_RADIUS=.5,GLINT_LIFT=.34;
 export function createPickupGlints(max:number,name='pickup-glints'){
@@ -30,7 +30,7 @@ void main(){float d=length(vP);vec3 col;
  if(vKind<.5){float core=exp(-d*d*16.),rx=max(0.,1.-abs(vP.y)*10.)*(1.-abs(vP.x)),ry=max(0.,1.-abs(vP.x)*10.)*(1.-abs(vP.y));
   col=vec3(1.,.95,.78)*(core*1.1+(rx+ry)*(.35+.6*vTw));}
  else col=vec3(1.,.86,.55)*exp(-d*d*4.5)*(1.-smoothstep(.75,1.,d))*(.16+.1*vTw);
- gl_FragColor=vec4(col,1.);}`});
+ gl_FragColor=vec4(col*min(1.,vTw*3.),1.);}`});
  mat.name='pickup-glint';
  const mesh=new T.InstancedMesh(g,mat,max);mesh.name=name;mesh.frustumCulled=false;mesh.count=0;mesh.renderOrder=2;
  const M=new T.Matrix4();

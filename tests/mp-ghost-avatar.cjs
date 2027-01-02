@@ -3,8 +3,9 @@
 // body meshes kept the last frame's count. This drives the REAL playerBatch with a stub rig (one real mesh) and counts what is drawn.
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),ts=require('typescript'),T=require('three');
 const root=path.join(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8');
-function load(file,over={}){
- const m={exports:{}},full=path.join(root,file);
+const KEPT=new Map();
+function load(file,over={}){const key=file+'|'+Object.keys(over).join();/* each file once, like a real loader: files that import one another went round for ever */if(KEPT.has(key))return KEPT.get(key).exports;
+ const m={exports:{}},full=path.join(root,file);KEPT.set(key,m);
  const out=ts.transpileModule(read(file),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
  vm.runInNewContext(out,{module:m,exports:m.exports,process:{env:{}},document:{createElement:()=>({getContext:()=>null,width:0,height:0})},
   Date,Math,Number,Set,Map,WeakMap,Float64Array,Float32Array,Int32Array,Uint8Array,Promise,JSON,Array,Object,Error,console,
